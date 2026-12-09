@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -16,6 +18,31 @@ class Sesi extends ChangeNotifier {
   bool get talent => peran == 'talent';
   bool get customer => peran == 'customer';
   String get nama => (profil?['nama'] ?? '').toString();
+
+  String? get kunciFavorit {
+    final id = profil?['id'];
+    return masuk && customer && id is num && id > 0 ? 'favorit_talent_${id.toInt()}' : null;
+  }
+
+  Future<Map<String, String>> bacaFavorit(String kunci) async {
+    final raw = await _simpan.read(key: kunci);
+    return raw == null ? {} : Map<String, String>.from(jsonDecode(raw) as Map);
+  }
+
+  Future<bool> ubahFavorit(String kunci, int id, String nama) async {
+    if (kunci != kunciFavorit) throw StateError('Akun sudah berubah.');
+    final daftar = await bacaFavorit(kunci);
+    final ditambah = !daftar.containsKey('$id');
+    if (ditambah && daftar.length >= 50) throw StateError('Maksimal 50 talent favorit.');
+    if (ditambah) {
+      daftar['$id'] = nama;
+    } else {
+      daftar.remove('$id');
+    }
+    if (kunci != kunciFavorit) throw StateError('Akun sudah berubah.');
+    await _simpan.write(key: kunci, value: jsonEncode(daftar));
+    return ditambah;
+  }
 
   Future<void> muat() async {
     Api.i.saatTokenMati = () => keluarLokal();

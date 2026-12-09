@@ -157,7 +157,9 @@ class _CangkangState extends State<Cangkang> with WidgetsBindingObserver {
       s.talent ? const TalentDasbor() : const Beranda(),
       const LayarStatus(),
       const LayarChat(),
-      s.talent ? const OrderMasuk() : const LayarPesanan(),
+      s.talent
+          ? const OrderMasuk()
+          : LayarPesanan(key: ValueKey((s.masuk, s.profil?['id']))),
       const LayarAkun(),
     ];
     return PopScope(

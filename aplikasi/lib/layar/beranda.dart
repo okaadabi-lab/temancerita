@@ -26,6 +26,7 @@ class _BerandaState extends State<Beranda> {
   bool _memuat = false, _habis = false;
   Object? _galat;
   int _total = 0;
+  int _generasi = 0;
   String _saring = 'semua';
 
   static const _saringan = [
@@ -56,10 +57,17 @@ class _BerandaState extends State<Beranda> {
   }
 
   Future<void> _muat({bool ulang = false}) async {
-    if (_memuat || (!ulang && _habis)) return;
+    if (!mounted || (!ulang && (_memuat || _habis || (_tunda?.isActive ?? false)))) return;
+    if (ulang) _tunda?.cancel();
+    final generasi = ++_generasi;
     setState(() {
       _memuat = true;
-      if (ulang) _galat = null;
+      if (ulang) {
+        _galat = null;
+        _daftar.clear();
+        _habis = false;
+        _total = 0;
+      }
     });
     try {
       final q = <String, String>{'batas': '20', 'lewati': ulang ? '0' : '${_daftar.length}'};
@@ -68,28 +76,31 @@ class _BerandaState extends State<Beranda> {
       if (_saring == 'P' || _saring == 'L') q['gender'] = _saring;
       if (['sleep_call', 'voice_call', 'chat'].contains(_saring)) q['layanan'] = _saring;
       final d = await Api.i.get('talent', q);
+      if (!mounted || generasi != _generasi) return;
       final baru = (d['talent'] as List).cast<Map<String, dynamic>>();
       setState(() {
-        if (ulang) _daftar.clear();
         _daftar.addAll(baru);
         _total = (d['total'] as num).toInt();
         _habis = _daftar.length >= _total || baru.isEmpty;
       });
     } catch (e) {
-      setState(() => _galat = e);
+      if (mounted && generasi == _generasi) setState(() => _galat = e);
     } finally {
-      if (mounted) setState(() => _memuat = false);
+      if (mounted && generasi == _generasi) setState(() => _memuat = false);
     }
   }
 
   void _ubahCari(String _) {
     _tunda?.cancel();
+    ++_generasi;
+    setState(() => _memuat = true);
     _tunda = Timer(const Duration(milliseconds: 450), () => _muat(ulang: true));
   }
 
   @override
   Widget build(BuildContext context) {
     final s = context.watch<Sesi>();
+    final kunciFavorit = s.kunciFavorit;
     final sapa = s.masuk ? 'Hai, ${s.nama.split(' ').first}' : 'Hai, teman cerita';
     return SafeArea(
       bottom: false,
@@ -166,6 +177,19 @@ class _BerandaState extends State<Beranda> {
                 ),
               ),
             ),
+            if (kunciFavorit != null)
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: TextButton.icon(
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => LayarFavorit(kunci: kunciFavorit)),
+                    ),
+                    icon: const Icon(Icons.favorite_border_rounded),
+                    label: const Text('Talent favorit'),
+                  ),
+                ),
+              ),
             if (_daftar.isNotEmpty)
               SliverToBoxAdapter(
                 child: Padding(

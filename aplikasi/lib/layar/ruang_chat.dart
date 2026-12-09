@@ -192,6 +192,8 @@ class _RuangChatState extends State<RuangChat> with WidgetsBindingObserver {
                         ? 'Sesi selesai'
                         : s['belum_mulai'] == true
                         ? '${d!['order']['layanan_label']} · menunggu ${talent ? 'kamu mulai' : 'talent'}'
+                        : sisa != null && sisa! <= 300
+                        ? 'Segera berakhir · ${_jam(sisa!)}'
                         : '${d!['order']['layanan_label']} · sisa ${_jam(sisa ?? 0)}',
                     style: TextStyle(
                       fontFamily: 'DMSans',

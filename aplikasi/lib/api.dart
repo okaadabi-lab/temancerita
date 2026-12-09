@@ -4,7 +4,7 @@ import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
-const versiAplikasi = '2.2.0';
+const versiAplikasi = '2.3.0';
 const situs = 'https://temanceritaa.com';
 
 class ApiGalat implements Exception {

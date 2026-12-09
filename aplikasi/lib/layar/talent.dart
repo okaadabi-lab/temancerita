@@ -32,12 +32,13 @@ class _DetailTalentState extends State<DetailTalent> {
   Future<void> _muat() async {
     try {
       final d = await Api.i.get('talent/${widget.id}');
+      if (!mounted) return;
       setState(() {
         t = (d['talent'] as Map).cast<String, dynamic>();
         ulasan = ((d['ulasan'] as List?) ?? []).cast<Map<String, dynamic>>();
       });
     } catch (e) {
-      setState(() => galat = e);
+      if (mounted) setState(() => galat = e);
     }
   }
 
@@ -60,6 +61,8 @@ class _DetailTalentState extends State<DetailTalent> {
     if (data == null) {
       return Scaffold(appBar: AppBar(), body: galat != null ? Kosong(judulnya: 'Talent tidak ditemukan', isi: '$galat', pose: 'kaget') : const Memuat());
     }
+    final sesi = context.watch<Sesi>();
+    final kunci = sesi.kunciFavorit;
     final online = data['online'] == true;
     final rating = (data['rating'] as num?) ?? 0;
     final selesai = (data['order_selesai'] as num?)?.toInt() ?? 0;
@@ -70,6 +73,11 @@ class _DetailTalentState extends State<DetailTalent> {
           expandedHeight: MediaQuery.of(context).size.width * 1.05,
           pinned: true,
           backgroundColor: W.latar,
+          actions: [
+            if (kunci != null)
+              _TombolFavorit(key: ValueKey((kunci, widget.id)), kunci: kunci,
+                id: widget.id, nama: '${data['nama']}'),
+          ],
           flexibleSpace: FlexibleSpaceBar(
             background: Stack(fit: StackFit.expand, children: [
               Hero(
@@ -267,4 +275,109 @@ class _LembarPesanState extends State<LembarPesan> {
       ),
     );
   }
+}
+
+class _TombolFavorit extends StatefulWidget {
+  const _TombolFavorit({super.key, required this.kunci, required this.id, required this.nama});
+  final String kunci;
+  final int id;
+  final String nama;
+
+  @override
+  State<_TombolFavorit> createState() => _TombolFavoritState();
+}
+
+class _TombolFavoritState extends State<_TombolFavorit> {
+  bool favorit = false;
+  bool sibuk = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _muat();
+  }
+
+  Future<void> _muat() async {
+    try {
+      final daftar = await context.read<Sesi>().bacaFavorit(widget.kunci);
+      if (mounted) setState(() => favorit = daftar.containsKey('${widget.id}'));
+    } catch (_) {
+      if (mounted) kabar(context, 'Favorit belum bisa dimuat.');
+    } finally {
+      if (mounted) setState(() => sibuk = false);
+    }
+  }
+
+  Future<void> _ubah() async {
+    setState(() => sibuk = true);
+    try {
+      final hasil = await context.read<Sesi>().ubahFavorit(widget.kunci, widget.id, widget.nama);
+      if (mounted) setState(() => favorit = hasil);
+    } catch (e) {
+      if (mounted) kabar(context, e is StateError ? e.message.toString() : 'Favorit belum bisa diperbarui.');
+    } finally {
+      if (mounted) setState(() => sibuk = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+    tooltip: favorit ? 'Hapus dari favorit' : 'Simpan ke favorit',
+    onPressed: sibuk ? null : _ubah,
+    icon: Icon(favorit ? Icons.favorite_rounded : Icons.favorite_border_rounded),
+  );
+}
+
+class LayarFavorit extends StatefulWidget {
+  const LayarFavorit({super.key, required this.kunci});
+  final String kunci;
+
+  @override
+  State<LayarFavorit> createState() => _LayarFavoritState();
+}
+
+class _LayarFavoritState extends State<LayarFavorit> {
+  late Future<Map<String, String>> daftar;
+
+  @override
+  void initState() {
+    super.initState();
+    daftar = context.read<Sesi>().bacaFavorit(widget.kunci);
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Talent favorit')),
+    body: context.watch<Sesi>().kunciFavorit != widget.kunci
+      ? const Center(child: Text('Masuk untuk melihat favorit.'))
+      : FutureBuilder<Map<String, String>>(
+        future: daftar,
+        builder: (context, hasil) {
+          if (hasil.connectionState != ConnectionState.done) return const Memuat();
+          if (hasil.hasError) {
+            return Center(child: TextButton(
+              onPressed: () => setState(() => daftar = context.read<Sesi>().bacaFavorit(widget.kunci)),
+              child: const Text('Gagal memuat. Coba lagi'),
+            ));
+          }
+          final isi = hasil.data!.entries.toList();
+          if (isi.isEmpty) return const Center(child: Text('Belum ada talent favorit.'));
+          return ListView.builder(
+            itemCount: isi.length,
+            itemBuilder: (context, i) => ListTile(
+              title: Text(isi[i].value),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () async {
+                final id = int.tryParse(isi[i].key);
+                if (id == null) return;
+                await Navigator.of(context).push(MaterialPageRoute(builder: (_) => DetailTalent(id: id)));
+                if (mounted && this.context.read<Sesi>().kunciFavorit == widget.kunci) {
+                  setState(() => daftar = this.context.read<Sesi>().bacaFavorit(widget.kunci));
+                }
+              },
+            ),
+          );
+        },
+      ),
+  );
 }

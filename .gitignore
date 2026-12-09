@@ -22,3 +22,4 @@ aplikasi/android/local.properties
 # Situs uji (staging) dan cadangan lama tidak ikut repo publik
 situs/uji/
 situs/cadangan/
+aplikasi/test/failures/

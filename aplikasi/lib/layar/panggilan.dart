@@ -373,7 +373,7 @@ class _LayarPanggilanState extends State<LayarPanggilan> {
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
                         decoration: BoxDecoration(color: (sisa! <= 300 ? W.emas : W.permukaan2).withValues(alpha: .9), borderRadius: BorderRadius.circular(999)),
-                        child: Text('Sisa sesi ${_jam(sisa!)}',
+                        child: Text(sisa! <= 300 ? 'Segera berakhir · ${_jam(sisa!)}' : 'Sisa sesi ${_jam(sisa!)}',
                             style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: sisa! <= 300 ? W.latar : W.teks)),
                       ),
                     ),
