@@ -18,6 +18,14 @@ class DetailTalent extends StatefulWidget {
 }
 
 class _DetailTalentState extends State<DetailTalent> {
+  final _gulir = ScrollController();
+
+  @override
+  void dispose() {
+    _gulir.dispose();
+    super.dispose();
+  }
+
   Map<String, dynamic>? t;
   List<Map<String, dynamic>> ulasan = [];
   Object? galat;
@@ -65,14 +73,29 @@ class _DetailTalentState extends State<DetailTalent> {
     final kunci = sesi.kunciFavorit;
     final online = data['online'] == true;
     final rating = (data['rating'] as num?) ?? 0;
-    final selesai = (data['order_selesai'] as num?)?.toInt() ?? 0;
+    final jumlahUlasan = (data['jumlah_rating'] as num?)?.toInt() ?? 0;
     final paket = ((data['paket'] as List?) ?? []).cast<Map<String, dynamic>>();
     return Scaffold(
-      body: CustomScrollView(slivers: [
+      body: CustomScrollView(controller: _gulir, slivers: [
         SliverAppBar(
           expandedHeight: MediaQuery.of(context).size.width * 1.05,
           pinned: true,
           backgroundColor: W.latar,
+          surfaceTintColor: Colors.transparent,
+          scrolledUnderElevation: 0,
+          title: _Judul(gulir: _gulir, batas: MediaQuery.of(context).size.width * 0.9, teks: '${data['nama']}'),
+          leading: Padding(
+            padding: const EdgeInsets.all(8),
+            child: Material(
+              color: Colors.black.withValues(alpha: .35),
+              shape: const CircleBorder(),
+              child: InkWell(
+                customBorder: const CircleBorder(),
+                onTap: () => Navigator.of(context).maybePop(),
+                child: const Icon(Icons.arrow_back_rounded, size: 22),
+              ),
+            ),
+          ),
           actions: [
             if (kunci != null)
               _TombolFavorit(key: ValueKey((kunci, widget.id)), kunci: kunci,
@@ -84,13 +107,34 @@ class _DetailTalentState extends State<DetailTalent> {
                 tag: 'foto-${data['id']}',
                 child: data['foto'] == null
                     ? Container(color: W.permukaan2, alignment: Alignment.center, child: Avatar(nama: '${data['nama']}', ukuran: 120))
-                    : CachedNetworkImage(imageUrl: '${data['foto']}', fit: BoxFit.cover),
+                    : GestureDetector(
+                        onTap: () => LihatFoto.buka(context, '${data['foto']}', 'foto-${data['id']}'),
+                        child: CachedNetworkImage(imageUrl: '${data['foto']}', fit: BoxFit.cover),
+                      ),
               ),
-              const DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x660B1330), Colors.transparent, W.latar], stops: [0, .4, 1]),
+              const IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x660B1330), Colors.transparent, W.latar], stops: [0, .4, 1]),
+                  ),
                 ),
               ),
+              if (data['foto'] != null)
+                Positioned(
+                  right: 14,
+                  bottom: 18,
+                  child: IgnorePointer(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      decoration: BoxDecoration(color: Colors.black.withValues(alpha: .45), borderRadius: BorderRadius.circular(999)),
+                      child: const Row(mainAxisSize: MainAxisSize.min, children: [
+                        Icon(Icons.zoom_in_rounded, size: 16),
+                        SizedBox(width: 4),
+                        Text('Ketuk untuk perbesar', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                      ]),
+                    ),
+                  ),
+                ),
             ]),
           ),
         ),
@@ -107,8 +151,10 @@ class _DetailTalentState extends State<DetailTalent> {
               const SizedBox(height: 12),
               Wrap(spacing: 8, runSpacing: 8, children: [
                 Lencana(online ? '● Online sekarang' : ((data['jadwal_teks'] ?? '').toString().isEmpty ? 'Jadwal menyesuaikan' : '${data['jadwal_teks']}'), warna: online ? W.hijau : W.teks2),
-                Lencana(selesai > 0 ? '$selesai order selesai' : 'Talent baru', warna: W.emas),
-                if (rating > 0) Lencana('★ ${rating.toStringAsFixed(1)} · ${data['jumlah_rating']} ulasan', warna: W.aksen),
+                Lencana(
+                  jumlahUlasan > 0 ? (rating > 0 ? '★ ${rating.toStringAsFixed(1)} · $jumlahUlasan ulasan' : '$jumlahUlasan ulasan') : 'Talent baru',
+                  warna: W.emas,
+                ),
               ]),
               if ((data['bio'] ?? '').toString().trim().isNotEmpty) ...[
                 const JudulBagian('Tentang'),
@@ -117,6 +163,25 @@ class _DetailTalentState extends State<DetailTalent> {
               if ((data['hobi'] ?? '').toString().trim().isNotEmpty) ...[
                 const JudulBagian('Suka ngobrolin'),
                 Text('${data['hobi']}', style: const TextStyle(fontSize: 15, height: 1.6, color: W.teks2)),
+              ],
+              if (((data['jadwal'] as Map?) ?? {}).isNotEmpty) ...[
+                const JudulBagian('Jam aktif'),
+                Kartu(
+                  child: Column(children: [
+                    for (final e in (((data['jadwal'] as Map).entries.toList())..sort((a, b) => int.parse('${a.key}').compareTo(int.parse('${b.key}')))))
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        child: Row(children: [
+                          Expanded(child: Text(const ['', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'][int.tryParse('${e.key}') ?? 0], style: const TextStyle(color: W.teks2))),
+                          Text('${(e.value as Map)['mulai']} – ${(e.value as Map)['selesai']}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                        ]),
+                      ),
+                    if ('${data['catatan_jadwal'] ?? ''}'.trim().isNotEmpty) ...[
+                      const Divider(height: 18),
+                      Text('${data['catatan_jadwal']}', style: const TextStyle(color: W.teks2, fontSize: 13.5, height: 1.5)),
+                    ],
+                  ]),
+                ),
               ],
               const JudulBagian('Layanan & tarif'),
               Kartu(
@@ -380,4 +445,125 @@ class _LayarFavoritState extends State<LayarFavorit> {
         },
       ),
   );
+}
+
+
+/// Nama talent di bilah atas, baru muncul setelah foto tergulir habis.
+class _Judul extends StatelessWidget {
+  const _Judul({required this.gulir, required this.batas, required this.teks});
+  final ScrollController gulir;
+  final double batas;
+  final String teks;
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+        animation: gulir,
+        builder: (_, __) {
+          final tampil = gulir.hasClients && gulir.offset > batas;
+          return AnimatedOpacity(
+            opacity: tampil ? 1 : 0,
+            duration: const Duration(milliseconds: 180),
+            child: Text(teks, style: const TextStyle(fontFamily: 'DMSans', fontSize: 18, fontWeight: FontWeight.w800)),
+          );
+        },
+      );
+}
+
+/// Foto layar penuh: cubit atau ketuk dua kali untuk memperbesar,
+/// geser ke bawah atau tekan X untuk menutup.
+class LihatFoto extends StatefulWidget {
+  const LihatFoto({super.key, required this.url, required this.tag});
+  final String url;
+  final String tag;
+
+  static Future<void> buka(BuildContext c, String url, String tag) => Navigator.of(c).push(PageRouteBuilder(
+        opaque: false,
+        barrierColor: Colors.black,
+        pageBuilder: (_, __, ___) => LihatFoto(url: url, tag: tag),
+        transitionsBuilder: (_, a, __, child) => FadeTransition(opacity: a, child: child),
+      ));
+
+  @override
+  State<LihatFoto> createState() => _LihatFotoState();
+}
+
+class _LihatFotoState extends State<LihatFoto> with SingleTickerProviderStateMixin {
+  final _ubah = TransformationController();
+  late final AnimationController _anim = AnimationController(vsync: this, duration: const Duration(milliseconds: 220));
+  Animation<Matrix4>? _gerak;
+  TapDownDetails? _ketuk;
+  double _turun = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _anim.addListener(() {
+      if (_gerak != null) _ubah.value = _gerak!.value;
+    });
+  }
+
+  @override
+  void dispose() {
+    _anim.dispose();
+    _ubah.dispose();
+    super.dispose();
+  }
+
+  bool get _diperbesar => _ubah.value.getMaxScaleOnAxis() > 1.01;
+
+  void _ketukDua() {
+    final akhir = _diperbesar
+        ? Matrix4.identity()
+        : (Matrix4.identity()
+          ..translateByDouble(-(_ketuk?.localPosition.dx ?? 0) * 1.5, -(_ketuk?.localPosition.dy ?? 0) * 1.5, 0, 1)
+          ..scaleByDouble(2.5, 2.5, 1, 1));
+    _gerak = Matrix4Tween(begin: _ubah.value, end: akhir).animate(CurvedAnimation(parent: _anim, curve: Curves.easeOut));
+    _anim.forward(from: 0);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final redup = (1 - (_turun.abs() / 400)).clamp(0.0, 1.0);
+    return Scaffold(
+      backgroundColor: Colors.black.withValues(alpha: redup),
+      body: Stack(children: [
+        GestureDetector(
+          onDoubleTapDown: (d) => _ketuk = d,
+          onDoubleTap: _ketukDua,
+          onVerticalDragUpdate: (d) {
+            if (!_diperbesar) setState(() => _turun += d.delta.dy);
+          },
+          onVerticalDragEnd: (d) {
+            if (_diperbesar) return;
+            if (_turun.abs() > 120 || (d.primaryVelocity ?? 0).abs() > 900) {
+              Navigator.of(context).maybePop();
+            } else {
+              setState(() => _turun = 0);
+            }
+          },
+          child: Transform.translate(
+            offset: Offset(0, _turun),
+            child: InteractiveViewer(
+              transformationController: _ubah,
+              minScale: 1,
+              maxScale: 5,
+              child: SizedBox.expand(
+                child: Hero(
+                  tag: widget.tag,
+                  child: CachedNetworkImage(imageUrl: widget.url, fit: BoxFit.contain),
+                ),
+              ),
+            ),
+          ),
+        ),
+        Positioned(
+          top: MediaQuery.of(context).padding.top + 8,
+          right: 8,
+          child: IconButton.filledTonal(
+            onPressed: () => Navigator.of(context).maybePop(),
+            icon: const Icon(Icons.close_rounded),
+          ),
+        ),
+      ]),
+    );
+  }
 }

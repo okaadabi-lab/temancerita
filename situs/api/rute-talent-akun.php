@@ -64,7 +64,7 @@ function rute_talent_dashboard(): void
         'profil'      => auth_profil_talent($sesi['akun']),
         'saldo'       => saldo_talent($pdo, $id),
         'level'       => level_talent($pdo, $id),
-        'rating'      => ['nilai' => round((float) ($rating['avg'] ?? 0), 1), 'jumlah' => (int) ($rating['count'] ?? 0)],
+        'rating'      => ['nilai' => round((float) ($rating['average'] ?? 0), 1), 'jumlah' => (int) ($rating['count'] ?? 0)],
         'order_baru'  => $baru,
         'jumlah_order'=> count($order),
         'layanan'     => talent_services($sesi['akun']),

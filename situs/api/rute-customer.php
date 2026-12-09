@@ -100,7 +100,9 @@ function cust_kartu_talent(array $t, array $rating, array $tarifKhusus = []): ar
             ], service_durations($l['kode'])),
         ], $tarifPerLayanan),
         'order_selesai' => cust_order_selesai((int) $t['id']),
-        'rating'        => round((float) ($r['avg'] ?? 0), 1),
+        /* get_talent_rating_stats / get_rating_stats_bulk memakai kunci
+           'average'. Dulu dibaca 'avg', jadi rating selalu tampil 0. */
+        'rating'        => round((float) ($r['average'] ?? $r['avg'] ?? 0), 1),
         'jumlah_rating' => (int) ($r['count'] ?? 0),
     ];
 }
@@ -126,6 +128,8 @@ function rute_talent_daftar(): void
     $offline = api_boolean('offline');
     $batas   = max(1, min(50, api_angka('batas', 20)));
     $lewati  = max(0, api_angka('lewati', 0));
+    $umurMin = api_angka('umur_min', 0);
+    $umurMaks = api_angka('umur_maks', 0);
 
     /* akun_uji = 0: akun percobaan milik pemilik tidak ikut tampil di daftar. */
     $syarat = ['is_approved = 1', 'is_active = 1', 'arsip_pada IS NULL', 'akun_uji = 0'];
@@ -135,6 +139,8 @@ function rute_talent_daftar(): void
     if ($verif)   { $syarat[] = "ktp_status = '" . KTP_TERVERIFIKASI . "'"; }
     if ($offline) { $syarat[] = offline_syarat_sql(); }
     if ($minat !== '') { $syarat[] = 'minat = ?'; $nilai[] = $minat; }
+    if ($umurMin >= 17) { $syarat[] = 'age >= ?'; $nilai[] = $umurMin; }
+    if ($umurMaks >= 17 && $umurMaks < 99) { $syarat[] = 'age <= ?'; $nilai[] = $umurMaks; }
 
     if ($layanan !== '' && service_valid($layanan)) {
         $syarat[] = '(services = ? OR services LIKE ? OR services LIKE ? OR services LIKE ?)';
@@ -337,8 +343,8 @@ function rute_customer_order_daftar(): void
     $daftar = get_customer_orders(api_db(), (int) $sesi['akun']['id']);
     api_jawab([
         'order' => array_map(static fn ($o) => cust_bentuk_order($o, (string) ($o['talent_name'] ?? '')) + [
-            'sudah_dinilai' => !empty($o['rating']),
-            'nilai'         => isset($o['rating']) ? (int) $o['rating'] : null,
+            'sudah_dinilai' => !empty($o['rating_id']),
+            'nilai'         => isset($o['rating_value']) ? (int) $o['rating_value'] : null,
         ], $daftar),
     ]);
 }

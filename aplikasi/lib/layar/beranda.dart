@@ -28,10 +28,13 @@ class _BerandaState extends State<Beranda> {
   int _total = 0;
   int _generasi = 0;
   String _saring = 'semua';
+  bool _verif = false;
+  RangeValues _umur = const RangeValues(_umurMin, _umurMaks);
+  static const double _umurMin = 18, _umurMaks = 45;
+  bool get _umurDipakai => _umur.start > _umurMin || _umur.end < _umurMaks;
 
   static const _saringan = [
     ('semua', 'Semua'),
-    ('online', 'Online'),
     ('P', 'Perempuan'),
     ('L', 'Laki-laki'),
     ('sleep_call', 'Sleep Call'),
@@ -72,7 +75,11 @@ class _BerandaState extends State<Beranda> {
     try {
       final q = <String, String>{'batas': '20', 'lewati': ulang ? '0' : '${_daftar.length}'};
       if (_cari.text.trim().isNotEmpty) q['cari'] = _cari.text.trim();
-      if (_saring == 'online') q['online'] = '1';
+      if (_verif) q['terverifikasi'] = '1';
+      if (_umurDipakai) {
+        q['umur_min'] = '${_umur.start.round()}';
+        if (_umur.end < _umurMaks) q['umur_maks'] = '${_umur.end.round()}';
+      }
       if (_saring == 'P' || _saring == 'L') q['gender'] = _saring;
       if (['sleep_call', 'voice_call', 'chat'].contains(_saring)) q['layanan'] = _saring;
       final d = await Api.i.get('talent', q);
@@ -95,6 +102,42 @@ class _BerandaState extends State<Beranda> {
     ++_generasi;
     setState(() => _memuat = true);
     _tunda = Timer(const Duration(milliseconds: 450), () => _muat(ulang: true));
+  }
+
+  Future<void> _pilihUmur() async {
+    var nilai = _umur;
+    final hasil = await showModalBottomSheet<RangeValues>(
+      context: context,
+      showDragHandle: true,
+      builder: (c) => StatefulBuilder(
+        builder: (c, atur) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(22, 0, 22, 18),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('Umur talent', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 4),
+              Text('${nilai.start.round()} – ${nilai.end >= _umurMaks ? '${_umurMaks.round()}+' : nilai.end.round()} tahun', style: const TextStyle(color: W.teks2)),
+              RangeSlider(
+                values: nilai,
+                min: _umurMin,
+                max: _umurMaks,
+                divisions: (_umurMaks - _umurMin).round(),
+                labels: RangeLabels('${nilai.start.round()}', nilai.end >= _umurMaks ? '${_umurMaks.round()}+' : '${nilai.end.round()}'),
+                onChanged: (v) => atur(() => nilai = v),
+              ),
+              Row(children: [
+                TextButton(onPressed: () => Navigator.pop(c, const RangeValues(_umurMin, _umurMaks)), child: const Text('Semua umur')),
+                const Spacer(),
+                FilledButton(onPressed: () => Navigator.pop(c, nilai), child: const Text('Terapkan')),
+              ]),
+            ]),
+          ),
+        ),
+      ),
+    );
+    if (hasil == null || !mounted) return;
+    setState(() => _umur = hasil);
+    _muat(ulang: true);
   }
 
   @override
@@ -155,17 +198,34 @@ class _BerandaState extends State<Beranda> {
                   scrollDirection: Axis.horizontal,
                   padding: const EdgeInsets.fromLTRB(20, 10, 12, 4),
                   children: [
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: FilterChip(
+                        avatar: Icon(Icons.verified_rounded, size: 17, color: _verif ? W.navy : W.aksen),
+                        label: const Text('Terverifikasi'),
+                        selected: _verif,
+                        showCheckmark: false,
+                        onSelected: (v) {
+                          setState(() => _verif = v);
+                          _muat(ulang: true);
+                        },
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: FilterChip(
+                        avatar: Icon(Icons.cake_outlined, size: 17, color: _umurDipakai ? W.navy : W.aksen),
+                        label: Text(_umurDipakai ? 'Umur ${_umur.start.round()}–${_umur.end >= _umurMaks ? '${_umurMaks.round()}+' : _umur.end.round()}' : 'Umur'),
+                        selected: _umurDipakai,
+                        showCheckmark: false,
+                        onSelected: (_) => _pilihUmur(),
+                      ),
+                    ),
                     for (final (k, l) in _saringan)
                       Padding(
                         padding: const EdgeInsets.only(right: 8),
                         child: ChoiceChip(
-                          label: Row(mainAxisSize: MainAxisSize.min, children: [
-                            if (k == 'online') ...[
-                              Container(width: 8, height: 8, decoration: const BoxDecoration(color: W.hijau, shape: BoxShape.circle)),
-                              const SizedBox(width: 6),
-                            ],
-                            Text(l),
-                          ]),
+                          label: Text(l),
                           selected: _saring == k,
                           onSelected: (_) {
                             setState(() => _saring = k);
@@ -225,7 +285,7 @@ class KartuTalent extends StatelessWidget {
   Widget build(BuildContext context) {
     final online = t['online'] == true;
     final rating = (t['rating'] as num?) ?? 0;
-    final selesai = (t['order_selesai'] as num?)?.toInt() ?? 0;
+    final jumlahUlasan = (t['jumlah_rating'] as num?)?.toInt() ?? 0;
     final jadwal = (t['jadwal_teks'] ?? '').toString().split(', ').first;
     return Material(
       color: W.permukaan,
@@ -273,7 +333,7 @@ class KartuTalent extends StatelessWidget {
                   ]),
                   Text('${t['kota']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, color: W.teks2)),
                   const SizedBox(height: 2),
-                  Text(selesai > 0 ? '$selesai order selesai' : 'Talent baru', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: W.emas)),
+                  Text(jumlahUlasan > 0 ? '$jumlahUlasan ulasan' : 'Talent baru', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: W.emas)),
                 ]),
               ),
             ]),

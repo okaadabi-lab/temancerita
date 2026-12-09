@@ -44,6 +44,12 @@ class Sesi extends ChangeNotifier {
     return ditambah;
   }
 
+  /// Token baru setelah ganti password (perangkat lain dikeluarkan server).
+  Future<void> gantiToken(String token) async {
+    Api.i.token = token;
+    await _simpan.write(key: 'token', value: token);
+  }
+
   Future<void> muat() async {
     Api.i.saatTokenMati = () => keluarLokal();
     try {

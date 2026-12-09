@@ -19,6 +19,7 @@ require_once __DIR__ . '/rute-customer.php';
 require_once __DIR__ . '/rute-talent-akun.php';
 require_once __DIR__ . '/rute-aplikasi.php';
 require_once __DIR__ . '/rute-sesi.php';
+require_once __DIR__ . '/rute-dasbor.php';
 
 /* Aplikasi native tidak butuh CORS, tapi mode pengembangan Expo berjalan di
    browser. Izinnya dibatasi ke metode dan header yang memang dipakai. */
@@ -95,6 +96,10 @@ switch (true) {
     case $a === 'customer' && $b === 'profil':   wajib('PATCH'); rute_customer_profil_ubah();
 
     /* ── Talent yang sudah masuk ───────────────────────────────────────── */
+    case $a === 'akun' && $b === 'ringkasan':                              wajib('GET');  rute_dasbor_talent();
+    case $a === 'akun' && $b === 'jadwal':                                 wajib('POST'); rute_dasbor_jadwal();
+    case $a === 'akun' && $b === 'tarif':                                  wajib('POST'); rute_dasbor_tarif();
+    case $a === 'customer' && $b === 'ringkasan':                          wajib('GET');  rute_dasbor_customer();
     case $a === 'akun' && $b === 'dashboard':    wajib('GET');   rute_talent_dashboard();
     case $a === 'akun' && $b === 'order' && $c === 'status': wajib('POST'); rute_talent_order_status();
     case $a === 'akun' && $b === 'order':        wajib('GET');   rute_talent_order_daftar();
