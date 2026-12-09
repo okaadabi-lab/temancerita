@@ -1,0 +1,432 @@
+import 'dart:async';
+
+import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:permission_handler/permission_handler.dart';
+
+import '../api.dart';
+import '../komponen.dart';
+import '../notif.dart';
+import '../tema.dart';
+import 'order_detail.dart';
+import 'panggilan.dart';
+import 'suara.dart';
+
+/// Ruang chat satu sesi. Pesan baru ditanyakan ke server setiap 2,5 detik
+/// selama layar ini terbuka dan aplikasi sedang di depan.
+class RuangChat extends StatefulWidget {
+  const RuangChat({super.key, required this.orderId, this.lawan});
+  final int orderId;
+  final Map<String, dynamic>? lawan;
+
+  static Future<void> buka(BuildContext c, int orderId, {Map<String, dynamic>? lawan}) => Navigator.of(c).push(
+    MaterialPageRoute(
+      builder: (_) => RuangChat(orderId: orderId, lawan: lawan),
+    ),
+  );
+
+  @override
+  State<RuangChat> createState() => _RuangChatState();
+}
+
+class _RuangChatState extends State<RuangChat> with WidgetsBindingObserver {
+  final _ketik = TextEditingController();
+  final _gulir = ScrollController();
+  final pesan = <Map<String, dynamic>>[];
+  Map<String, dynamic>? d;
+  Object? galat;
+  int _sejak = 0;
+  int? sisa;
+  Timer? _tanya;
+  Timer? _detik;
+  bool _mengirim = false;
+  bool _jalan = false;
+  bool _depan = true;
+  bool _merekam = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    Notif.i.chatTerbuka = widget.orderId;
+    _ketik.addListener(() {
+      if (mounted) setState(() {});
+    });
+    _muat();
+    _tanya = Timer.periodic(const Duration(milliseconds: 2500), (_) => _muat());
+    _detik = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (sisa != null && sisa! > 0 && mounted) setState(() => sisa = sisa! - 1);
+    });
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    if (Notif.i.chatTerbuka == widget.orderId) Notif.i.chatTerbuka = null;
+    _tanya?.cancel();
+    _detik?.cancel();
+    _ketik.dispose();
+    _gulir.dispose();
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState s) {
+    _depan = s == AppLifecycleState.resumed;
+    if (_depan) {
+      Notif.i.chatTerbuka = widget.orderId;
+      _muat();
+    } else if (Notif.i.chatTerbuka == widget.orderId) {
+      Notif.i.chatTerbuka = null;
+    }
+  }
+
+  Future<void> _muat() async {
+    if (_jalan || !_depan) return;
+    _jalan = true;
+    try {
+      final j = await Api.i.get('sesi/${widget.orderId}', {'sejak': '$_sejak'});
+      if (!mounted) return;
+      final baru = (j['pesan'] as List).cast<Map<String, dynamic>>();
+      final s = (j['sesi'] as Map).cast<String, dynamic>();
+      setState(() {
+        d = j;
+        galat = null;
+        if (baru.isNotEmpty) {
+          pesan.addAll(baru.where((p) => !pesan.any((x) => x['id'] == p['id'])));
+          _sejak = (baru.last['id'] as num).toInt();
+        }
+        sisa = s['sisa_detik'] == null ? null : (s['sisa_detik'] as num).toInt();
+      });
+      final p = j['panggilan'] as Map?;
+      if (p != null && p['status'] == 'berdering' && p['dari_saya'] != true && mounted) {
+        LayarPanggilan.buka(
+          context,
+          orderId: widget.orderId,
+          panggilanId: (p['id'] as num).toInt(),
+          jenis: '${p['jenis']}',
+          masuk: true,
+          lawan: (j['lawan'] as Map).cast<String, dynamic>(),
+        );
+      }
+    } catch (e) {
+      if (mounted && d == null) setState(() => galat = e);
+    } finally {
+      _jalan = false;
+    }
+  }
+
+  Future<void> _kirim() async {
+    final teks = _ketik.text.trim();
+    if (teks.isEmpty || _mengirim) return;
+    setState(() => _mengirim = true);
+    try {
+      await Api.i.post('sesi/${widget.orderId}/pesan', {'teks': teks});
+      _ketik.clear();
+      await _muat();
+    } catch (e) {
+      if (mounted) kabar(context, e);
+    } finally {
+      if (mounted) setState(() => _mengirim = false);
+    }
+  }
+
+  Future<void> _telepon(String jenis) async {
+    final izin = await [Permission.microphone, if (jenis == 'video') Permission.camera].request();
+    if (!izin.values.every((s) => s.isGranted)) {
+      if (mounted) kabar(context, 'Izinkan mikrofon${jenis == 'video' ? ' dan kamera' : ''} dulu di pengaturan HP.');
+      return;
+    }
+    try {
+      final j = await Api.i.post('sesi/${widget.orderId}/panggil', {'jenis': jenis});
+      final p = j['panggilan'] as Map;
+      if (!mounted) return;
+      await LayarPanggilan.buka(
+        context,
+        orderId: widget.orderId,
+        panggilanId: (p['id'] as num).toInt(),
+        jenis: '${p['jenis']}',
+        masuk: p['dari_saya'] != true,
+        lawan: (d?['lawan'] as Map? ?? widget.lawan ?? {'nama': 'Teman'}).cast<String, dynamic>(),
+        agora: p['dari_saya'] == true ? (j['agora'] as Map?)?.cast<String, dynamic>() : null,
+      );
+      _muat();
+    } catch (e) {
+      if (mounted) kabar(context, e);
+    }
+  }
+
+  String _jam(int detik) {
+    if (detik >= 86400) return '${detik ~/ 86400} hari ${(detik % 86400) ~/ 3600} jam';
+    final j = detik ~/ 3600, m = (detik % 3600) ~/ 60, s = detik % 60;
+    return j > 0 ? '$j:${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}' : '${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final lawan = (d?['lawan'] as Map?) ?? widget.lawan ?? {};
+    final bisa = (d?['bisa'] as Map?) ?? {};
+    final s = (d?['sesi'] as Map?) ?? {};
+    final terbuka = s['terbuka'] == true;
+    final talent = d?['peran'] == 'talent';
+    return Scaffold(
+      appBar: AppBar(
+        titleSpacing: 0,
+        title: Row(
+          children: [
+            Avatar(url: lawan['foto'] as String?, nama: '${lawan['nama'] ?? '…'}', ukuran: 38),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${lawan['nama'] ?? 'Memuat…'}',
+                    style: const TextStyle(fontFamily: 'DMSans', fontSize: 16.5, fontWeight: FontWeight.w800),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  Text(
+                    d == null
+                        ? ''
+                        : !terbuka
+                        ? 'Sesi selesai'
+                        : s['belum_mulai'] == true
+                        ? '${d!['order']['layanan_label']} · menunggu ${talent ? 'kamu mulai' : 'talent'}'
+                        : '${d!['order']['layanan_label']} · sisa ${_jam(sisa ?? 0)}',
+                    style: TextStyle(
+                      fontFamily: 'DMSans',
+                      fontSize: 12.5,
+                      color: (sisa != null && sisa! <= 300 && terbuka) ? W.emas : W.teks2,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          if (bisa['suara'] == true) IconButton(tooltip: 'Telepon', onPressed: () => _telepon('suara'), icon: const Icon(Icons.call_rounded)),
+          if (bisa['video'] == true) IconButton(tooltip: 'Video call', onPressed: () => _telepon('video'), icon: const Icon(Icons.videocam_rounded)),
+          const SizedBox(width: 4),
+        ],
+      ),
+      body: d == null
+          ? (galat != null ? Kosong(judulnya: 'Chat belum bisa dibuka', isi: '$galat', pose: 'kaget', aksi: _muat) : const Memuat())
+          : Column(
+              children: [
+                if (d!['panggilan'] != null && (d!['panggilan'] as Map)['status'] == 'aktif')
+                  _Pita(warna: const Color(0xFF2FB872), ikon: Icons.call_rounded, teks: 'Panggilan sedang berjalan'),
+                if (d!['lambat'] != null && terbuka)
+                  _Pita(
+                    warna: talent ? W.bahaya : W.emas,
+                    ikon: Icons.timer_outlined,
+                    teks: talent
+                        ? 'Customer menunggu ${d!['lambat']['menit']} menit. Balas sekarang ya.'
+                        : ((d!['lambat']['level'] as num) >= 2
+                              ? 'Talent belum membalas ${d!['lambat']['menit']} menit. Admin sudah dikabari dan akan membantu.'
+                              : 'Talent belum membalas. Kami sudah mengingatkannya.'),
+                  ),
+                if (terbuka && s['belum_mulai'] == true)
+                  _Pita(
+                    warna: W.permukaan2,
+                    ikon: Icons.hourglass_top_rounded,
+                    teks: talent
+                        ? 'Jam sesi mulai berjalan saat kamu membalas atau mengangkat telepon.'
+                        : 'Jam sesi baru berjalan setelah talent membalas. Menitmu aman.',
+                    terang: true,
+                  ),
+                Expanded(
+                  child: ListView.builder(
+                    controller: _gulir,
+                    reverse: true,
+                    padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+                    itemCount: pesan.length,
+                    itemBuilder: (_, n) {
+                      final p = pesan[pesan.length - 1 - n];
+                      final sebelum = n + 1 < pesan.length ? pesan[pesan.length - 2 - n] : null;
+                      final dibaca = p['dari'] == 'saya' && (p['id'] as num) <= ((d!['dibaca_lawan_sampai'] ?? 0) as num);
+                      return _Gelembung(orderId: widget.orderId, p: p, rapat: sebelum != null && sebelum['dari'] == p['dari'], dibaca: dibaca);
+                    },
+                  ),
+                ),
+                if (terbuka)
+                  SafeArea(
+                    top: false,
+                    child: Container(
+                      padding: const EdgeInsets.fromLTRB(12, 8, 8, 10),
+                      decoration: const BoxDecoration(
+                        color: W.permukaan,
+                        border: Border(top: BorderSide(color: W.garis)),
+                      ),
+                      child: _merekam
+                          ? PerekamSuara(
+                              orderId: widget.orderId,
+                              selesai: (terkirim) {
+                                if (!mounted) return;
+                                setState(() => _merekam = false);
+                                if (terkirim) _muat();
+                              },
+                            )
+                          : Row(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                Expanded(
+                                  child: TextField(
+                                    controller: _ketik,
+                                    minLines: 1,
+                                    maxLines: 5,
+                                    maxLength: 1000,
+                                    textCapitalization: TextCapitalization.sentences,
+                                    decoration: const InputDecoration(hintText: 'Tulis pesan…', counterText: '', isDense: true),
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                _ketik.text.trim().isEmpty && !_mengirim
+                                    ? IconButton.filled(
+                                        tooltip: 'Pesan suara',
+                                        onPressed: () => setState(() => _merekam = true),
+                                        icon: const Icon(Icons.mic_rounded),
+                                      )
+                                    : IconButton.filled(
+                                        onPressed: _mengirim ? null : _kirim,
+                                        icon: _mengirim
+                                            ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.4, color: W.navy))
+                                            : const Icon(Icons.send_rounded),
+                                      ),
+                              ],
+                            ),
+                    ),
+                  )
+                else
+                  SafeArea(
+                    top: false,
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.fromLTRB(18, 14, 18, 16),
+                      decoration: const BoxDecoration(
+                        color: W.permukaan,
+                        border: Border(top: BorderSide(color: W.garis)),
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            d!['order']['status'] == 'completed' ? 'Sesi sudah selesai. Chat ini hanya bisa dibaca.' : 'Chat ini sudah ditutup.',
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(color: W.teks2),
+                          ),
+                          if (!talent && d!['order']['status'] == 'completed') ...[
+                            const SizedBox(height: 10),
+                            FilledButton.icon(
+                              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => DetailPesanan(id: widget.orderId))),
+                              icon: const Icon(Icons.star_rounded),
+                              label: const Text('Beri rating'),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+    );
+  }
+}
+
+class _Pita extends StatelessWidget {
+  const _Pita({required this.warna, required this.ikon, required this.teks, this.terang = false});
+  final Color warna;
+  final IconData ikon;
+  final String teks;
+  final bool terang;
+  @override
+  Widget build(BuildContext context) {
+    final fg = terang ? W.teks2 : W.latar;
+    return Container(
+      width: double.infinity,
+      color: warna,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+      child: Row(
+        children: [
+          Icon(ikon, size: 18, color: fg),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              teks,
+              style: TextStyle(color: fg, fontWeight: FontWeight.w700, fontSize: 13),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Gelembung extends StatelessWidget {
+  const _Gelembung({required this.orderId, required this.p, required this.rapat, required this.dibaca});
+  final int orderId;
+  final Map<String, dynamic> p;
+  final bool rapat;
+  final bool dibaca;
+  @override
+  Widget build(BuildContext context) {
+    final waktu = DateTime.tryParse('${p['waktu']}')?.toLocal();
+    final jam = waktu == null ? '' : DateFormat('HH:mm').format(waktu);
+    if (p['dari'] == 'sistem') {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        child: Center(
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+            constraints: const BoxConstraints(maxWidth: 320),
+            decoration: BoxDecoration(color: W.permukaan2, borderRadius: BorderRadius.circular(12)),
+            child: Text(
+              '${p['teks']}',
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: W.teks2, fontSize: 12.5, height: 1.4),
+            ),
+          ),
+        ),
+      );
+    }
+    final saya = p['dari'] == 'saya';
+    return Align(
+      alignment: saya ? Alignment.centerRight : Alignment.centerLeft,
+      child: Container(
+        margin: EdgeInsets.only(top: rapat ? 3 : 10, left: saya ? 56 : 0, right: saya ? 0 : 56),
+        padding: const EdgeInsets.fromLTRB(13, 9, 11, 7),
+        decoration: BoxDecoration(
+          color: saya ? W.aksen : W.permukaan2,
+          borderRadius: BorderRadius.only(
+            topLeft: const Radius.circular(18),
+            topRight: const Radius.circular(18),
+            bottomLeft: Radius.circular(saya ? 18 : 5),
+            bottomRight: Radius.circular(saya ? 5 : 18),
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (p['jenis'] == 'suara')
+              PemutarSuara(orderId: orderId, pesanId: (p['id'] as num).toInt(), durasi: ((p['durasi'] ?? 0) as num).toInt(), saya: saya)
+            else
+              SelectableText('${p['teks']}', style: TextStyle(color: saya ? W.latar : W.teks, fontSize: 15, height: 1.38)),
+            const SizedBox(height: 2),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(jam, style: TextStyle(fontSize: 11, color: saya ? W.latar.withValues(alpha: .65) : W.redup)),
+                if (saya) ...[
+                  const SizedBox(width: 3),
+                  Icon(dibaca ? Icons.done_all_rounded : Icons.done_rounded, size: 14, color: dibaca ? W.navy : W.latar.withValues(alpha: .6)),
+                ],
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

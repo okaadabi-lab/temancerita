@@ -1,0 +1,103 @@
+# TemanCerita - root .htaccess (Apache / LiteSpeed di Hostinger)
+
+# Jangan tampilkan isi direktori
+Options -Indexes
+
+RewriteEngine On
+
+# Paksa HTTPS
+RewriteCond %{HTTPS} off
+RewriteRule ^(.*)$ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
+# Satu halaman, satu alamat.
+# /index.php dialihkan permanen ke / supaya Google tidak menemukan dua alamat
+# untuk isi yang sama. Syaratnya membaca THE_REQUEST, yaitu baris permintaan asli
+# dari browser, bukan jalur hasil rewrite. Saat orang membuka /, Apache menyajikan
+# index.php diam-diam lewat DirectoryIndex tetapi THE_REQUEST tetap berbunyi
+# GET / sehingga aturan ini tidak ikut terpicu dan tidak terjadi perulangan.
+# Query string ikut terbawa sendiri karena substitusi tidak memuat tanda tanya.
+RewriteCond %{THE_REQUEST} \s/+index\.php[\s?] [NC]
+RewriteRule ^ / [R=301,L]
+
+# Profil publik talent yang bisa dibagikan ke media sosial:
+# /talent/12 atau /talent/12-nama-talent disajikan oleh talent.php.
+# Nama di belakang angka hanya hiasan; yang dibaca cuma angkanya.
+RewriteRule ^talent/([0-9]+)(-[a-z0-9-]*)?/?$ talent.php?id=$1 [L,QSA]
+
+# Ruang Ceri: alamat pendek untuk bio IG & TikTok (30 Sep 2026)
+RewriteRule ^ceri/?$ ruang-ceri.php [L,QSA]
+RewriteRule ^komik/?$ komik-ceri.php [L,QSA]
+RewriteRule ^curhat/?$ kotak-curhat.php [L,QSA]
+RewriteRule ^baca/?$ artikel.php [L,QSA]
+
+# Masuk satu pintu (13 Okt 2026). Alamat lama /masuk-talent dialihkan permanen
+# ke /masuk supaya tautan yang telanjur beredar tidak putus.
+RewriteRule ^masuk/$ /masuk [R=301,L]
+RewriteRule ^masuk$ masuk.php [L,QSA]
+RewriteRule ^masuk-talent/?$ /masuk [R=301,L]
+
+# Blokir akses langsung ke folder dan file sensitif
+RewriteRule ^includes/ - [F,L]
+RewriteRule ^sql/ - [F,L]
+RewriteRule ^tests/ - [F,L]
+RewriteRule ^tools/ - [F,L]
+# Bukti bayar dan gambar QRIS (13 Nov 2026). Foldernya punya .htaccess
+# sendiri; aturan ini lapisan kedua kalau suatu saat berkas itu terhapus.
+RewriteRule ^berkas-bukti/ - [F,L]
+RewriteRule ^berkas-qris/ - [F,L]
+RewriteRule ^berkas-identitas/ - [F,L]
+RewriteRule ^(README\.md|composer\.(json|lock)|package\.json|\.env|\.git.*|\.user\.ini)$ - [F,L]
+
+# Arsip dan cadangan tidak boleh diunduh langsung dari situs. Paket data talent
+# (berisi data pribadi) pernah tertinggal di sini dan bisa diunduh siapa saja.
+# Kalau butuh berkasnya, unduh lewat File Manager hPanel.
+RewriteRule \.(zip|rar|7z|tar|tgz|bak|sql)$ - [F,L,NC]
+
+# Aset yang alamatnya membawa ?v=<angka> (dibuat aset_ver() dan filemtime)
+# tidak pernah berubah isi di alamat yang sama: begitu berkasnya diubah,
+# angkanya ikut berubah. Jadi aman disimpan browser setahun penuh tanpa
+# bertanya ulang ke server. Aset tanpa ?v tetap memakai aturan Expires di bawah.
+RewriteCond %{QUERY_STRING} (^|&)v=[0-9]+(&|$)
+RewriteRule \.(css|js|svg|png|webp|jpe?g|ico|woff2?)$ - [E=ASET_BERVERSI:1]
+
+# File tersembunyi tidak boleh diakses (kecuali .well-known untuk sertifikat)
+RewriteCond %{REQUEST_URI} !^/\.well-known/
+RewriteRule (^|/)\.[^/]+ - [F,L]
+
+# Header keamanan
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "SAMEORIGIN"
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+    Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains"
+    Header always set Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()"
+    Header always set Cross-Origin-Opener-Policy "same-origin-allow-popups"
+    # Google Analytics 4 (gtag) dan Meta Pixel diizinkan di script-src dan
+    # connect-src. Sampai 30 Sep 2026 keduanya tidak ada di sini, sehingga
+    # skrip GA4 diblokir browser dan tidak satu kunjungan pun tercatat.
+    Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://*.googletagmanager.com https://connect.facebook.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: https:; connect-src 'self' https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com https://www.facebook.com; frame-ancestors 'self'; base-uri 'self'; form-action 'self'; object-src 'none'; upgrade-insecure-requests"
+    Header always unset X-Powered-By
+    Header always unset Server
+    Header set Cache-Control "public, max-age=31536000, immutable" env=ASET_BERVERSI
+</IfModule>
+
+# Sembunyikan versi PHP
+<IfModule mod_php.c>
+    php_flag expose_php Off
+</IfModule>
+
+# Cache statis
+<IfModule mod_expires.c>
+    ExpiresActive On
+    ExpiresByType image/jpeg "access plus 30 days"
+    ExpiresByType image/png "access plus 30 days"
+    ExpiresByType image/webp "access plus 30 days"
+    ExpiresByType text/css "access plus 7 days"
+    ExpiresByType application/javascript "access plus 7 days"
+</IfModule>
+
+# Tipe berkas yang tidak dikenali server secara bawaan.
+<IfModule mod_mime.c>
+    AddType application/manifest+json .webmanifest
+    AddType image/x-icon .ico
+</IfModule>

@@ -1,0 +1,316 @@
+<?php
+/**
+ * TemanCerita - Endpoint autentikasi aplikasi.
+ *
+ * Semua logika sandi, rem percobaan gagal, dan gerbang blokir pendaftaran
+ * memakai fungsi yang sama persis dengan website. Itu disengaja: kalau
+ * aturannya ditulis dua kali, cepat atau lambat keduanya berbeda, dan yang
+ * satu jadi lubang untuk menembus yang lain.
+ */
+
+declare(strict_types=1);
+if (!defined('TC_API')) { http_response_code(404); exit; }
+
+require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../includes/otp.php';
+require_once __DIR__ . '/token.php';
+
+/**
+ * Fungsi auth bawaan menulis ke $_SESSION karena dipakai website.
+ * API tidak butuh sesi, tapi tetap harus dibuka supaya fungsi itu tidak
+ * error, lalu ditutup lagi setelah selesai supaya tidak ada cookie sesi
+ * menggantung untuk permintaan yang sifatnya sekali jalan.
+ */
+function auth_sesi_sementara(callable $kerja)
+{
+    $sudahAda = session_status() === PHP_SESSION_ACTIVE;
+    if (!$sudahAda) { @session_start(); }
+    try {
+        return $kerja();
+    } finally {
+        if (!$sudahAda) {
+            $_SESSION = [];
+            @session_destroy();
+        }
+    }
+}
+
+/** Bentuk profil customer yang dikirim ke aplikasi. */
+function auth_profil_customer(array $c): array
+{
+    return [
+        'id'           => (int) $c['id'],
+        'peran'        => 'customer',
+        'nama'         => (string) $c['name'],
+        'email'        => (string) $c['email'],
+        'hp'           => (string) $c['phone'],
+        'terverifikasi'=> (int) ($c['is_verified'] ?? 0) === 1,
+        'bergabung'    => api_waktu($c['created_at'] ?? null),
+    ];
+}
+
+/** Bentuk profil talent yang dikirim ke aplikasi. */
+function auth_profil_talent(array $t): array
+{
+    return [
+        'id'            => (int) $t['id'],
+        'peran'         => 'talent',
+        'nama'          => (string) $t['name'],
+        'email'         => (string) $t['email'],
+        'hp'            => (string) $t['phone'],
+        'kota'          => (string) $t['city'],
+        'umur'          => (int) $t['age'],
+        'gender'        => (string) $t['gender'],
+        'foto'          => api_url_berkas($t['photo_path'] ?? null),
+        'tarif_per_jam' => (int) $t['rate_per_hour'],
+        'aktif'         => (int) ($t['is_active'] ?? 0) === 1,
+        'terverifikasi' => (int) ($t['is_verified'] ?? 0) === 1,
+        'ktp_status'    => (string) ($t['ktp_status'] ?? 'belum'),
+        'bergabung'     => api_waktu($t['created_at'] ?? null),
+    ];
+}
+
+/** POST /auth/masuk */
+function rute_auth_masuk(): void
+{
+    api_rem('masuk', 20, 300);
+
+    $peran = api_teks('peran');
+    $email = strtolower(api_teks('email'));
+    $sandi = (string) (api_masukan()['password'] ?? '');
+
+    if (!in_array($peran, ['customer', 'talent'], true)) {
+        api_galat('peran_salah', 'Pilih dulu kamu masuk sebagai customer atau talent.');
+    }
+    if ($email === '' || $sandi === '') {
+        api_galat('isian_kurang', 'Email dan kata sandi wajib diisi.');
+    }
+
+    $pdo = api_db();
+    $hasil = auth_sesi_sementara(function () use ($pdo, $peran, $email, $sandi) {
+        $h = $peran === 'talent'
+            ? authenticate_talent($pdo, $email, $sandi)
+            : authenticate_customer($pdo, $email, $sandi);
+        $h['id'] = (int) ($_SESSION[$peran === 'talent' ? 'talent_id' : 'customer_id'] ?? 0);
+        return $h;
+    });
+
+    if (empty($hasil['success'])) {
+        api_galat('masuk_gagal', $hasil['errors'][0] ?? 'Email atau kata sandi salah.', 401);
+    }
+
+    $userId = (int) $hasil['id'];
+    if ($userId <= 0) {
+        api_galat('masuk_gagal', 'Email atau kata sandi salah.', 401);
+    }
+
+    $tabel = $peran === 'talent' ? 'talents' : 'customers';
+    $stmt = $pdo->prepare('SELECT * FROM ' . $tabel . ' WHERE id = ? LIMIT 1');
+    $stmt->execute([$userId]);
+    $akun = $stmt->fetch();
+
+    if ($peran === 'talent' && (int) ($akun['is_approved'] ?? 0) !== 1) {
+        api_galat('belum_disetujui', 'Akun talent kamu belum disetujui admin. Tunggu kabar dari kami ya.', 403);
+    }
+
+    $token = token_terbitkan(
+        $pdo,
+        $peran,
+        $userId,
+        perangkat_ringkas($_SERVER['HTTP_USER_AGENT'] ?? ''),
+        (string) ($_SERVER['HTTP_X_TC_APP'] ?? '')
+    );
+
+    $push = api_teks('push_token');
+    if ($push !== '') {
+        $cari = $pdo->prepare('SELECT id FROM api_token WHERE token_hash = ? LIMIT 1');
+        $cari->execute([token_sidik($token)]);
+        $idToken = (int) $cari->fetchColumn();
+        if ($idToken > 0) { token_simpan_push($pdo, $idToken, $push); }
+    }
+
+    security_log($pdo, 'api_masuk', $peran . ':' . $email, 'aplikasi');
+
+    api_jawab([
+        'token'  => $token,
+        'peran'  => $peran,
+        'profil' => $peran === 'talent' ? auth_profil_talent($akun) : auth_profil_customer($akun),
+    ]);
+}
+
+/** POST /auth/daftar-customer */
+function rute_auth_daftar_customer(): void
+{
+    api_rem('daftar', 10, 600);
+
+    $nama  = api_teks('nama');
+    $email = strtolower(api_teks('email'));
+    $hp    = api_teks('hp');
+    $sandi = (string) (api_masukan()['password'] ?? '');
+
+    if ($nama === '' || $email === '' || $hp === '' || $sandi === '') {
+        api_galat('isian_kurang', 'Nama, email, nomor HP, dan kata sandi wajib diisi.');
+    }
+
+    $pdo = api_db();
+    $hasil = auth_sesi_sementara(fn () => register_customer($pdo, $nama, $email, $hp, $sandi));
+
+    if (empty($hasil['success'])) {
+        api_galat('daftar_gagal', $hasil['errors'][0] ?? 'Pendaftaran gagal.', 422, ['semua' => $hasil['errors'] ?? []]);
+    }
+
+    /* Langsung masuk setelah daftar. Menyuruh orang mengetik sandi yang baru
+       saja mereka buat itu gesekan tanpa manfaat. */
+    $cari = $pdo->prepare('SELECT * FROM customers WHERE email = ? LIMIT 1');
+    $cari->execute([$email]);
+    $akun = $cari->fetch();
+    if (!$akun) { api_galat('daftar_gagal', 'Pendaftaran gagal. Coba lagi ya.', 500); }
+
+    $token = token_terbitkan($pdo, 'customer', (int) $akun['id'], perangkat_ringkas($_SERVER['HTTP_USER_AGENT'] ?? ''), (string) ($_SERVER['HTTP_X_TC_APP'] ?? ''));
+
+    api_jawab([
+        'token'  => $token,
+        'peran'  => 'customer',
+        'profil' => auth_profil_customer($akun),
+    ], 201);
+}
+
+/** GET /auth/saya */
+function rute_auth_saya(): void
+{
+    $sesi = api_wajib_masuk();
+    api_jawab([
+        'peran'  => $sesi['peran'],
+        'profil' => $sesi['peran'] === 'talent'
+            ? auth_profil_talent($sesi['akun'])
+            : auth_profil_customer($sesi['akun']),
+    ]);
+}
+
+/** POST /auth/keluar */
+function rute_auth_keluar(): void
+{
+    api_wajib_masuk();
+    token_cabut(api_db(), token_dari_header());
+    api_jawab(['keluar' => true]);
+}
+
+/** POST /auth/push  -> simpan atau hapus token notifikasi perangkat ini */
+function rute_auth_push(): void
+{
+    $sesi = api_wajib_masuk();
+    token_simpan_push(api_db(), (int) $sesi['token']['id'], api_teks('push_token'));
+    api_jawab(['tersimpan' => true]);
+}
+
+/** POST /auth/ganti-sandi */
+function rute_auth_ganti_sandi(): void
+{
+    api_rem('ganti_sandi', 10, 600);
+    $sesi = api_wajib_masuk();
+    $pdo  = api_db();
+
+    $lama = (string) (api_masukan()['password_lama'] ?? '');
+    $baru = (string) (api_masukan()['password_baru'] ?? '');
+
+    if ($lama === '' || $baru === '') {
+        api_galat('isian_kurang', 'Kata sandi lama dan baru wajib diisi.');
+    }
+    if (mb_strlen($baru) < 8) {
+        api_galat('sandi_pendek', 'Kata sandi baru minimal 8 karakter.');
+    }
+    if (!password_verify($lama, (string) $sesi['akun']['password_hash'])) {
+        api_galat('sandi_salah', 'Kata sandi lama tidak cocok.', 403);
+    }
+
+    $tabel = $sesi['peran'] === 'talent' ? 'talents' : 'customers';
+    $pdo->prepare('UPDATE ' . $tabel . ' SET password_hash = ?, updated_at = NOW() WHERE id = ?')
+        ->execute([password_hash($baru, PASSWORD_DEFAULT), (int) $sesi['akun']['id']]);
+
+    /* Semua perangkat lain dikeluarkan. Kalau sandi diganti karena curiga
+       akunnya dipakai orang lain, membiarkan token lama hidup membuat
+       penggantian sandi jadi percuma. */
+    token_cabut_semua($pdo, $sesi['peran'], (int) $sesi['akun']['id']);
+    $token = token_terbitkan($pdo, $sesi['peran'], (int) $sesi['akun']['id'], perangkat_ringkas($_SERVER['HTTP_USER_AGENT'] ?? ''), (string) ($_SERVER['HTTP_X_TC_APP'] ?? ''));
+
+    security_log($pdo, 'api_ganti_sandi', $sesi['peran'] . ':' . $sesi['akun']['email'], 'aplikasi');
+
+    api_jawab(['token' => $token, 'perangkat_lain_dikeluarkan' => true]);
+}
+
+/** POST /auth/lupa-sandi -> kirim kode ke email */
+function rute_auth_lupa_sandi(): void
+{
+    api_rem('lupa_sandi', 6, 900);
+
+    $peran = api_teks('peran');
+    $email = strtolower(api_teks('email'));
+    if (!in_array($peran, ['customer', 'talent'], true) || $email === '') {
+        api_galat('isian_kurang', 'Pilih peran dan isi email kamu.');
+    }
+
+    $pdo   = api_db();
+    $tabel = $peran === 'talent' ? 'talents' : 'customers';
+    $stmt  = $pdo->prepare('SELECT id, name, email FROM ' . $tabel . ' WHERE email = ? LIMIT 1');
+    $stmt->execute([$email]);
+    $akun = $stmt->fetch();
+
+    /* Jawaban selalu sama, ada atau tidak ada akunnya. Kalau dibedakan,
+       siapa pun bisa memakai endpoint ini untuk mengecek email mana yang
+       terdaftar di TemanCerita, dan itu data yang tidak boleh bocor. */
+    if ($akun) {
+        /* Kegagalan kirim email tidak boleh mengubah jawaban. Kalau gagal
+           kirim membuat endpoint ini balas 500 sementara email asing balas
+           200, maka selisih itu sendiri sudah membocorkan email mana yang
+           terdaftar, persis yang mau dihindari. */
+        try {
+            otp_send($pdo, $peran, (int) $akun['id'], (string) $akun['email'], (string) $akun['name'], 'reset');
+        } catch (Throwable $e) {
+            error_log('[api lupa-sandi] ' . $e->getMessage());
+        }
+    }
+
+    api_jawab([
+        'terkirim' => true,
+        'pesan'    => 'Kalau email itu terdaftar, kode reset sudah kami kirim. Cek kotak masuk dan folder spam ya.',
+    ]);
+}
+
+/** POST /auth/reset-sandi -> pakai kode dari email */
+function rute_auth_reset_sandi(): void
+{
+    api_rem('reset_sandi', 10, 900);
+
+    $peran = api_teks('peran');
+    $email = strtolower(api_teks('email'));
+    $kode  = api_teks('kode');
+    $baru  = (string) (api_masukan()['password_baru'] ?? '');
+
+    if (!in_array($peran, ['customer', 'talent'], true) || $email === '' || $kode === '' || $baru === '') {
+        api_galat('isian_kurang', 'Email, kode, dan kata sandi baru wajib diisi.');
+    }
+    if (mb_strlen($baru) < 8) {
+        api_galat('sandi_pendek', 'Kata sandi baru minimal 8 karakter.');
+    }
+
+    $pdo  = api_db();
+    $cek  = otp_verify($pdo, $email, 'reset', $kode);
+    if (empty($cek['success'])) {
+        api_galat('kode_salah', $cek['errors'][0] ?? 'Kode tidak cocok atau sudah kedaluwarsa.', 422);
+    }
+
+    $tabel = $peran === 'talent' ? 'talents' : 'customers';
+    $stmt  = $pdo->prepare('SELECT id FROM ' . $tabel . ' WHERE email = ? LIMIT 1');
+    $stmt->execute([$email]);
+    $id = (int) $stmt->fetchColumn();
+    if ($id <= 0) {
+        api_galat('kode_salah', 'Kode tidak cocok atau sudah kedaluwarsa.', 422);
+    }
+
+    $pdo->prepare('UPDATE ' . $tabel . ' SET password_hash = ?, updated_at = NOW() WHERE id = ?')
+        ->execute([password_hash($baru, PASSWORD_DEFAULT), $id]);
+    token_cabut_semua($pdo, $peran, $id);
+
+    security_log($pdo, 'api_reset_sandi', $peran . ':' . $email, 'aplikasi');
+    api_jawab(['berhasil' => true]);
+}

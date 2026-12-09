@@ -1,0 +1,24 @@
+# Rahasia: jangan pernah di-commit
+situs/includes/config.php
+situs/includes/db.php
+situs/uji/includes/uji-db.php
+**/key.properties
+**/keystore.properties
+**/*.jks
+**/*.keystore
+*.env
+
+# Hasil build aplikasi
+aplikasi/build/
+aplikasi/.dart_tool/
+aplikasi/.flutter-plugins-dependencies
+aplikasi/android/.gradle/
+aplikasi/android/.kotlin/
+aplikasi/android/local.properties
+*.iml
+.idea/
+.DS_Store
+
+# Situs uji (staging) dan cadangan lama tidak ikut repo publik
+situs/uji/
+situs/cadangan/

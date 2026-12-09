@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="TemanCerita">
+  <title>TemanCerita</title>
+  <!-- Mengikuti berkas logo asli: kotak biru rata, tulisan tc putih, satu warna.
+       Hurufnya memakai deretan huruf grotesque bawaan sistem karena versi SVG ini
+       dirender oleh perangkat pembaca, bukan oleh server. Arial dan Helvetica ada
+       di hampir semua perangkat dan bentuknya nyaris sama dengan logo aslinya.
+       Versi PNG dan ICO dirender di server dengan Nimbus Sans Bold. -->
+  <rect width="512" height="512" fill="#16308C"/>
+  <text x="256" y="256"
+        fill="#FFFFFF"
+        font-family="Helvetica Neue, Helvetica, Arial, Liberation Sans, sans-serif"
+        font-weight="700"
+        font-size="290"
+        letter-spacing="-6"
+        text-anchor="middle"
+        dominant-baseline="central">tc</text>
+</svg>

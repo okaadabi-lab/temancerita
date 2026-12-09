@@ -1,0 +1,33 @@
+# TemanCerita - aturan untuk folder API aplikasi.
+#
+# Dua hal yang diurus berkas ini:
+#   1. Semua alamat di bawah /api/ diarahkan ke index.php. Berkas rute lain
+#      tidak boleh dibuka langsung, karena masing-masing tidak memuat
+#      pemeriksaan token; pemeriksaan itu ada di index.php.
+#   2. Header Authorization diteruskan ke PHP. Di banyak konfigurasi Apache
+#      header ini dibuang sebelum sampai ke PHP, dan akibatnya setiap
+#      permintaan terbaca sebagai belum masuk tanpa petunjuk kenapa.
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteBase /api/
+
+    # Teruskan header Authorization ke PHP.
+    RewriteCond %{HTTP:Authorization} ^(.+)$
+    RewriteRule .* - [E=HTTP_AUTHORIZATION:%1]
+
+    # Berkas yang memang ada dan bukan PHP boleh dilayani apa adanya.
+    RewriteCond %{REQUEST_FILENAME} -f
+    RewriteCond %{REQUEST_URI} !\.php$
+    RewriteRule ^ - [L]
+
+    RewriteRule ^(.*)$ index.php?__rute=$1 [QSA,L]
+</IfModule>
+
+# Lapis kedua kalau rewrite mati: berkas pendukung tetap tidak bisa dibuka.
+<FilesMatch "^(inti|token|rute-.*)\.php$">
+    Require all denied
+</FilesMatch>
+
+# Jangan pernah menyajikan daftar isi folder.
+Options -Indexes

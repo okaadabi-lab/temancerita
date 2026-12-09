@@ -1,0 +1,97 @@
+/* Halaman Akun dan Hapus Akun (8 Des 2026). Dipakai di web dan aplikasi. */
+/* ---------- Halaman Akun (akun.php) ---------- */
+.akun-bungkus { max-width: 620px; margin: 0 auto; padding-top: 18px; padding-bottom: 40px; }
+.akun-kepala {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  background: linear-gradient(140deg, #1B3C9E 0%, #0F2D8A 55%, #0B1F63 100%);
+  border-radius: 22px;
+  padding: 20px 18px;
+  box-shadow: 0 16px 40px rgba(6, 12, 34, .45);
+  margin-bottom: 18px;
+}
+.akun-avatar {
+  flex: 0 0 56px;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, .16);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 20px;
+  overflow: hidden;
+}
+.akun-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.akun-nama { color: #fff; font-size: 18px; font-weight: 800; margin: 0 0 2px; line-height: 1.3; }
+.akun-email { color: #D7E3FF; font-size: 13px; margin: 0; word-break: break-all; }
+.akun-saldo {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  background: #152348;
+  border: 1px solid #2B3D69;
+  border-radius: 18px;
+  padding: 14px 16px;
+  margin-bottom: 18px;
+  text-decoration: none;
+}
+.akun-saldo span { color: #C9D7F5; font-size: 13px; display: block; }
+.akun-saldo b { color: #fff; font-size: 20px; display: block; }
+.akun-saldo em { font-style: normal; background: #fff; color: #0F2D8A; font-weight: 800; font-size: 13px; border-radius: 999px; padding: 8px 14px; white-space: nowrap; }
+.akun-tamu { background: #152348; border: 1px solid #2B3D69; border-radius: 20px; padding: 22px 18px; margin-bottom: 18px; text-align: center; }
+.akun-tamu h1 { font-size: 21px; margin: 0 0 6px; color: #fff; }
+.akun-tamu p { color: #EAF0FF; font-size: 14px; line-height: 1.6; margin: 0 0 16px; }
+.akun-tamu .akun-aksi { display: grid; gap: 10px; grid-template-columns: 1fr 1fr; }
+.akun-judul { color: #9FB2DA; font-size: 12px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; margin: 22px 4px 8px; }
+.akun-grup { background: #152348; border: 1px solid #2B3D69; border-radius: 18px; overflow: hidden; }
+.akun-grup a,
+.akun-grup button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 14px 16px;
+  color: #fff;
+  background: transparent;
+  border: 0;
+  text-decoration: none;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.akun-grup a + a,
+.akun-grup a + form,
+.akun-grup form + a { border-top: 1px solid rgba(43, 61, 105, .7); }
+.akun-grup a:active,
+.akun-grup button:active { background: rgba(115, 155, 222, .12); }
+.akun-grup .akun-ik { flex: 0 0 34px; width: 34px; height: 34px; border-radius: 10px; background: rgba(115, 155, 222, .18); display: flex; align-items: center; justify-content: center; color: #DCE7FF; }
+.akun-grup .akun-ik svg { width: 19px; height: 19px; }
+.akun-grup .akun-teks { flex: 1 1 auto; min-width: 0; }
+.akun-grup .akun-teks small { display: block; color: #AFC0E4; font-size: 12.5px; font-weight: 500; margin-top: 1px; }
+.akun-grup .akun-panah { color: #6F84B4; flex: 0 0 auto; }
+.akun-grup .bahaya { color: #FF9C9C; }
+.akun-grup .bahaya .akun-ik { background: rgba(255, 107, 107, .14); color: #FFB3B3; }
+.akun-bahasa { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; color: #fff; font-weight: 600; font-size: 15px; border-top: 1px solid rgba(43, 61, 105, .7); }
+.akun-versi { text-align: center; color: #7F92BE; font-size: 12px; margin-top: 22px; }
+
+/* ---------- Halaman Hapus Akun ---------- */
+.hapus-kartu { max-width: 620px; margin: 22px auto 40px; background: #152348; border: 1px solid #2B3D69; border-radius: 20px; padding: 24px 20px; }
+.hapus-kartu h1 { font-size: 23px; margin: 0 0 10px; color: #fff; }
+.hapus-kartu p, .hapus-kartu li { color: #EAF0FF; font-size: 14.5px; line-height: 1.7; }
+.hapus-kartu ul { padding-left: 20px; margin: 0 0 16px; }
+.hapus-kartu label { display: block; color: #fff; font-weight: 700; font-size: 14px; margin: 14px 0 6px; }
+.hapus-kartu input[type=text],
+.hapus-kartu input[type=email],
+.hapus-kartu textarea { width: 100%; box-sizing: border-box; border-radius: 12px; border: 1px solid #2B3D69; padding: 12px 14px; font-family: inherit; font-size: 15px; }
+.hapus-cek { display: flex !important; gap: 10px; align-items: flex-start; font-weight: 600 !important; }
+.hapus-tombol { width: 100%; margin-top: 18px; background: #C2362F; color: #fff; border: 0; border-radius: 999px; padding: 14px 18px; font-family: inherit; font-size: 15.5px; font-weight: 800; cursor: pointer; }
+.hapus-tombol:hover { background: #A92C26; }
+.hapus-ok { background: rgba(143, 182, 255, .14); border: 1px solid #739BDE; border-radius: 14px; padding: 14px 16px; color: #E6EEFF; font-size: 14.5px; line-height: 1.65; }
+.hapus-galat { background: rgba(255, 107, 107, .14); border: 1px solid #E06A6A; border-radius: 14px; padding: 12px 15px; color: #FFE1E1; font-size: 14px; margin-bottom: 12px; }

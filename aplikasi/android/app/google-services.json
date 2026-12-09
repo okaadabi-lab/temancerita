@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "642389604212",
+    "project_id": "temancerita-e09c5",
+    "storage_bucket": "temancerita-e09c5.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:642389604212:android:68ce162640b1a970299e21",
+        "android_client_info": {
+          "package_name": "com.temanceritaa.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC4rgQOq9PZW-TCiWtqKkzA-C1lDjpTR9Q"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

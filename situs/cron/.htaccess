@@ -1,0 +1,3 @@
+<FilesMatch "\.(log|md)$">
+    Require all denied
+</FilesMatch>

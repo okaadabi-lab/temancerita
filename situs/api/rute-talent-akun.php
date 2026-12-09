@@ -1,0 +1,299 @@
+<?php
+/**
+ * TemanCerita - Endpoint untuk talent yang sudah masuk.
+ *
+ * Bagian ini yang paling banyak berubah dibanding website: di website talent
+ * harus membuka browser untuk tahu ada order baru. Di aplikasi, order baru
+ * sampai lewat notifikasi, dan itu alasan utama aplikasi ini dibuat.
+ */
+
+declare(strict_types=1);
+if (!defined('TC_API')) { http_response_code(404); exit; }
+
+require_once __DIR__ . '/../includes/orders.php';
+require_once __DIR__ . '/../includes/services.php';
+require_once __DIR__ . '/../includes/saldo.php';
+require_once __DIR__ . '/../includes/profil.php';
+require_once __DIR__ . '/../includes/level.php';
+require_once __DIR__ . '/token.php';
+
+/** Bentuk satu order dari sudut pandang talent. */
+function tal_bentuk_order(array $o): array
+{
+    return [
+        'id'            => (int) $o['id'],
+        'customer_nama' => (string) ($o['customer_name'] ?? ''),
+        'durasi_menit'  => (int) $o['duration_minutes'],
+        'total'         => (int) $o['total_price'],
+        'bagian_talent' => isset($o['talent_persen']) && $o['talent_persen'] !== null
+            ? (int) round((int) $o['total_price'] * ((int) $o['talent_persen']) / 100)
+            : null,
+        'talent_persen' => isset($o['talent_persen']) ? (int) $o['talent_persen'] : null,
+        'status'        => (string) $o['status'],
+        'status_label'  => order_status_label((string) $o['status']),
+        'layanan'       => (string) ($o['service_code'] ?? ''),
+        'layanan_label' => order_service_label($o, false),
+        'jenis'         => (string) ($o['service_type'] ?? 'online'),
+        'dibuat'        => api_waktu($o['created_at'] ?? null),
+        'dibayar'       => api_waktu($o['paid_at'] ?? null),
+        'selesai'       => api_waktu($o['completed_at'] ?? null),
+    ];
+}
+
+/** GET /akun/dashboard */
+function rute_talent_dashboard(): void
+{
+    $sesi = api_wajib_masuk('talent');
+    $pdo  = api_db();
+    $id   = (int) $sesi['akun']['id'];
+
+    $order = get_talent_orders($pdo, $id);
+
+    /* Order yang sudah dibayar tapi belum pernah dilihat talent. Ini yang
+       dipakai sebagai lencana angka merah di aplikasi. */
+    $baru = 0;
+    $dilihat = $sesi['akun']['orders_seen_at'] ?? null;
+    foreach ($order as $o) {
+        if (!in_array((string) $o['status'], ['pending', 'completed'], true)) { continue; }
+        if ($dilihat === null || strtotime((string) $o['created_at']) > strtotime((string) $dilihat)) { $baru++; }
+    }
+
+    $rating = get_talent_rating_stats($pdo, $id);
+
+    api_jawab([
+        'profil'      => auth_profil_talent($sesi['akun']),
+        'saldo'       => saldo_talent($pdo, $id),
+        'level'       => level_talent($pdo, $id),
+        'rating'      => ['nilai' => round((float) ($rating['avg'] ?? 0), 1), 'jumlah' => (int) ($rating['count'] ?? 0)],
+        'order_baru'  => $baru,
+        'jumlah_order'=> count($order),
+        'layanan'     => talent_services($sesi['akun']),
+        /* Tautan profil publik untuk tombol bagikan di aplikasi. Hanya aktif
+           kalau talent tampil di beranda; selain itu halaman profilnya 404. */
+        'profil_publik' => [
+            'aktif'   => talent_profil_publik($pdo, $id) !== null,
+            'url'     => talent_url_profil($sesi['akun']),
+            'bagikan' => [
+                'instagram' => talent_url_profil($sesi['akun'], 'instagram'),
+                'tiktok'    => talent_url_profil($sesi['akun'], 'tiktok'),
+                'x'         => talent_url_profil($sesi['akun'], 'x'),
+                'lainnya'   => talent_url_profil($sesi['akun'], 'app'),
+            ],
+            'teks'    => talent_teks_bagikan($sesi['akun'], 'app'),
+        ],
+        'verifikasi'  => [
+            'status'        => (string) ($sesi['akun']['ktp_status'] ?? 'belum'),
+            'terverifikasi' => (int) ($sesi['akun']['is_verified'] ?? 0) === 1,
+            'alasan'        => (string) ($sesi['akun']['ktp_alasan'] ?? ''),
+        ],
+    ]);
+}
+
+/** GET /akun/order */
+function rute_talent_order_daftar(): void
+{
+    $sesi = api_wajib_masuk('talent');
+    $pdo  = api_db();
+    $id   = (int) $sesi['akun']['id'];
+
+    $daftar = get_talent_orders($pdo, $id);
+
+    /* Membuka daftar order sama dengan membacanya. Menandai di sini membuat
+       lencana angka merah hilang sendiri tanpa tombol tambahan. */
+    $pdo->prepare('UPDATE talents SET orders_seen_at = NOW() WHERE id = ?')->execute([$id]);
+
+    api_jawab(['order' => array_map('tal_bentuk_order', $daftar)]);
+}
+
+/** POST /akun/order/status */
+function rute_talent_order_status(): void
+{
+    $sesi = api_wajib_masuk('talent');
+    $orderId = api_angka('order_id');
+    $status  = api_teks('status');
+
+    if ($orderId <= 0 || $status === '') {
+        api_galat('isian_kurang', 'Order dan status wajib diisi.');
+    }
+
+    $hasil = update_order_status(api_db(), $orderId, (int) $sesi['akun']['id'], $status);
+    if (empty($hasil['success'])) {
+        api_galat('status_gagal', $hasil['errors'][0] ?? 'Status order gagal diubah.', 422);
+    }
+    api_jawab(['tersimpan' => true, 'status' => $status]);
+}
+
+/** GET /akun/saldo */
+function rute_talent_saldo(): void
+{
+    $sesi = api_wajib_masuk('talent');
+    $pdo  = api_db();
+    $id   = (int) $sesi['akun']['id'];
+
+    api_jawab([
+        'saldo'   => saldo_talent($pdo, $id),
+        'metode'  => saldo_metode(),
+        'riwayat' => saldo_riwayat($pdo, $id, 30),
+        'rekening' => tal_bentuk_rekening($pdo, $id),
+        /* Nama lama, dipertahankan untuk aplikasi versi sebelumnya. */
+        'tersimpan' => tal_bentuk_rekening($pdo, $id),
+    ]);
+}
+
+/** Rekening pencairan dari sudut pandang aplikasi. Kosong berarti belum disimpan. */
+function tal_bentuk_rekening(PDO $pdo, int $id): array
+{
+    $r = rekening_talent($pdo, $id);
+
+    return [
+        'terkunci'     => $r !== null,
+        'metode'       => $r['metode'] ?? '',
+        'nomor'        => $r['nomor'] ?? '',
+        'atas_nama'    => $r['atas_nama'] ?? '',
+        'dikunci_pada' => $r !== null ? api_waktu($r['dikunci_pada']) : null,
+    ];
+}
+
+/** POST /akun/rekening  -> simpan rekening sekali, lalu terkunci */
+function rute_talent_rekening_simpan(): void
+{
+    api_rem('simpan_rekening', 20, 900);
+    $sesi = api_wajib_masuk('talent');
+    $pdo  = api_db();
+    $id   = (int) $sesi['akun']['id'];
+
+    $hasil = rekening_simpan($pdo, $id, api_teks('metode'), api_teks('nomor'), api_teks('atas_nama'), api_boolean('setuju'));
+    if (!$hasil['ok']) {
+        api_galat('rekening_gagal', (string) $hasil['error'], 422);
+    }
+    api_jawab(['rekening' => tal_bentuk_rekening($pdo, $id)]);
+}
+
+/** POST /akun/saldo/tarik */
+function rute_talent_saldo_tarik(): void
+{
+    api_rem('tarik_saldo', 10, 900);
+    $sesi = api_wajib_masuk('talent');
+
+    /* Tujuan transfer tidak diambil dari isian: selalu rekening yang terkunci.
+       Kalau aplikasi versi lama masih mengirim metode/nomor, isian itu diabaikan. */
+    $jumlah = api_angka('jumlah');
+    if ($jumlah <= 0) {
+        api_galat('isian_kurang', 'Isi jumlah yang mau ditarik.');
+    }
+
+    $hasil = saldo_ajukan(api_db(), $sesi['akun'], $jumlah);
+    if (!$hasil['ok']) {
+        api_galat('tarik_gagal', (string) $hasil['error'], 422);
+    }
+    api_jawab(['diajukan' => true, 'id' => (int) $hasil['id']]);
+}
+
+/** POST /akun/saldo/batal */
+function rute_talent_saldo_batal(): void
+{
+    $sesi = api_wajib_masuk('talent');
+    $id = api_angka('id');
+    if ($id <= 0) { api_galat('isian_kurang', 'Pilih pengajuan yang mau dibatalkan.'); }
+    $ok = saldo_batalkan(api_db(), (int) $sesi['akun']['id'], $id);
+    if (!$ok) { api_galat('batal_gagal', 'Pengajuan itu sudah diproses, tidak bisa dibatalkan.', 422); }
+    api_jawab(['dibatalkan' => true]);
+}
+
+/** POST /akun/status  -> online atau libur */
+function rute_talent_status_aktif(): void
+{
+    $sesi = api_wajib_masuk('talent');
+    $aktif = api_boolean('aktif');
+    /* Lewat pintu yang sama dengan dashboard web, supaya talent yang
+       ditangguhkan (nyawa habis) tidak bisa online lewat aplikasi. */
+    require_once __DIR__ . '/../includes/online.php';
+    $hasil = online_setel(api_db(), $sesi['akun'], $aktif ? 'online' : 'offline');
+    if (!$hasil['ok']) { api_galat('status_ditolak', $hasil['pesan'], 422); }
+    api_jawab(['aktif' => $aktif]);
+}
+
+/** POST /akun/layanan */
+function rute_talent_layanan(): void
+{
+    $sesi = api_wajib_masuk('talent');
+    $kode = api_masukan()['layanan'] ?? [];
+    $hasil = update_talent_services(api_db(), (int) $sesi['akun']['id'], $kode);
+    if (empty($hasil['success'])) {
+        api_galat('layanan_gagal', $hasil['errors'][0] ?? 'Pilihan layanan gagal disimpan.', 422);
+    }
+    api_jawab(['layanan' => services_normalize($kode)]);
+}
+
+/** PATCH /akun/profil */
+function rute_talent_profil_ubah(): void
+{
+    $sesi = api_wajib_masuk('talent');
+    $pdo  = api_db();
+
+    $bio    = api_teks('bio');
+    $hobi   = api_teks('hobi');
+    $kota   = api_teks('kota');
+    $catatan= api_teks('catatan_jadwal');
+
+    if (mb_strlen($bio) > 1000)   { api_galat('terlalu_panjang', 'Bio maksimal 1000 karakter.'); }
+    if (mb_strlen($hobi) > 500)   { api_galat('terlalu_panjang', 'Hobi maksimal 500 karakter.'); }
+    if (mb_strlen($catatan) > 200){ api_galat('terlalu_panjang', 'Catatan jadwal maksimal 200 karakter.'); }
+
+    $set = [];
+    $nilai = [];
+    if ($bio !== '')    { $set[] = 'bio = ?';               $nilai[] = $bio; }
+    if ($hobi !== '')   { $set[] = 'hobbies = ?';           $nilai[] = $hobi; }
+    if ($kota !== '')   { $set[] = 'city = ?';              $nilai[] = $kota; }
+    if ($catatan !== ''){ $set[] = 'availability_note = ?'; $nilai[] = $catatan; }
+
+    if (!$set) { api_galat('isian_kurang', 'Tidak ada yang diubah.'); }
+
+    $set[] = 'updated_at = NOW()';
+    $nilai[] = (int) $sesi['akun']['id'];
+    $pdo->prepare('UPDATE talents SET ' . implode(', ', $set) . ' WHERE id = ?')->execute($nilai);
+
+    $stmt = $pdo->prepare('SELECT * FROM talents WHERE id = ? LIMIT 1');
+    $stmt->execute([(int) $sesi['akun']['id']]);
+    api_jawab(['profil' => auth_profil_talent($stmt->fetch())]);
+}
+
+/** GET /notif  -> daftar notifikasi dalam aplikasi */
+function rute_notif_daftar(): void
+{
+    $sesi = api_wajib_masuk();
+    $stmt = api_db()->prepare(
+        'SELECT * FROM app_notif WHERE peran = ? AND user_id = ? ORDER BY id DESC LIMIT 50'
+    );
+    $stmt->execute([$sesi['peran'], (int) $sesi['akun']['id']]);
+    $baris = $stmt->fetchAll();
+
+    api_jawab([
+        'belum_dibaca' => count(array_filter($baris, static fn ($n) => $n['dibaca_pada'] === null)),
+        'notif' => array_map(static fn ($n) => [
+            'id'     => (int) $n['id'],
+            'jenis'  => (string) $n['jenis'],
+            'judul'  => (string) $n['judul'],
+            'isi'    => (string) $n['isi'],
+            'tautan' => $n['tautan'] !== null ? (string) $n['tautan'] : null,
+            'dibaca' => $n['dibaca_pada'] !== null,
+            'waktu'  => api_waktu($n['created_at']),
+        ], $baris),
+    ]);
+}
+
+/** POST /notif/dibaca */
+function rute_notif_dibaca(): void
+{
+    $sesi = api_wajib_masuk();
+    $id = api_angka('id');
+    $pdo = api_db();
+    if ($id > 0) {
+        $pdo->prepare('UPDATE app_notif SET dibaca_pada = NOW() WHERE id = ? AND peran = ? AND user_id = ? AND dibaca_pada IS NULL')
+            ->execute([$id, $sesi['peran'], (int) $sesi['akun']['id']]);
+    } else {
+        $pdo->prepare('UPDATE app_notif SET dibaca_pada = NOW() WHERE peran = ? AND user_id = ? AND dibaca_pada IS NULL')
+            ->execute([$sesi['peran'], (int) $sesi['akun']['id']]);
+    }
+    api_jawab(['dibaca' => true]);
+}

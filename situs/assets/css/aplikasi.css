@@ -1,0 +1,139 @@
+/* Mode aplikasi Android TemanCerita (8 Des 2026).
+   Hanya dimuat kalau halaman dibuka dari aplikasi (lihat includes/aplikasi.php),
+   dan dimuat paling akhir supaya menimpa gaya web. */
+
+html.tc-app {
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
+}
+html.tc-app body {
+  padding-bottom: calc(70px + env(safe-area-inset-bottom, 0px));
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+/* Teks yang memang perlu disalin tetap bisa dipilih. */
+html.tc-app input,
+html.tc-app textarea,
+html.tc-app [contenteditable],
+html.tc-app .pd-salin,
+html.tc-app .boleh-salin {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+/* ---------- Bar atas: ringkas, tanpa menu web ---------- */
+html.tc-app body > nav:not(.app-tab):not(.remah):not(.ceri-menu) {
+  position: sticky;
+  top: 0;
+  z-index: 60;
+  padding-top: env(safe-area-inset-top, 0px);
+  background: rgba(14, 23, 48, .94) !important;
+  -webkit-backdrop-filter: saturate(160%) blur(14px);
+  backdrop-filter: saturate(160%) blur(14px);
+}
+html.tc-app .nav-inner { height: 56px; }
+html.tc-app .nav-menu,
+html.tc-app .nav-toggle,
+html.tc-app .mobile-menu,
+html.tc-app .nav-right .btn-ghost,
+html.tc-app .nav-right .nav-user-chip:not(.nav-saldo),
+html.tc-app .nav-right .bahasa-nav { display: none !important; }
+html.tc-app .nav-right .btn-primary { display: none !important; }
+html.tc-app .nav-right .btn-outline {
+  display: inline-flex !important;
+  padding: 7px 16px;
+  font-size: 13.5px;
+  min-height: 0;
+}
+html.tc-app .logo-mark { width: 30px; height: 30px; }
+html.tc-app .logo-kata { font-size: 19px; }
+
+/* ---------- Bagian web yang tidak dipakai di aplikasi ---------- */
+html.tc-app footer,
+html.tc-app .wa-float,
+html.tc-app .hero-rental { display: none !important; }
+
+/* ---------- Tab bawah ---------- */
+.app-tab {
+  position: fixed !important;
+  top: auto !important;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 90 !important;
+  margin: 0;
+  display: flex;
+  justify-content: space-around;
+  align-items: stretch;
+  height: calc(64px + env(safe-area-inset-bottom, 0px));
+  padding: 6px 6px env(safe-area-inset-bottom, 0px);
+  background: rgba(11, 19, 41, .97) !important;
+  -webkit-backdrop-filter: saturate(160%) blur(16px);
+  backdrop-filter: saturate(160%) blur(16px);
+  border-top: 1px solid rgba(115, 155, 222, .22);
+  border-bottom: 0 !important;
+  box-shadow: 0 -10px 30px rgba(4, 8, 22, .35);
+}
+.app-tab a {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  color: #8FA3CF;
+  text-decoration: none;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .1px;
+  border-radius: 14px;
+  transition: color .15s ease;
+}
+.app-tab-ikon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 54px;
+  height: 30px;
+  border-radius: 999px;
+  transition: background .2s ease, transform .15s ease;
+}
+.app-tab-ikon svg { width: 23px; height: 23px; }
+.app-tab-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.app-tab a.aktif { color: #FFFFFF; }
+.app-tab a.aktif .app-tab-ikon { background: rgba(115, 155, 222, .26); }
+.app-tab a.aktif .app-tab-ikon svg { stroke-width: 2.2; }
+.app-tab a:active .app-tab-ikon { transform: scale(.92); }
+
+/* Gelembung chat di pojok kanan bawah naik di atas tab bawah. */
+html.tc-app #tc { bottom: calc(84px + env(safe-area-inset-bottom, 0px)) !important; }
+
+/* Jendela pesan dan lembar bawah tidak tertutup tab bawah. */
+html.tc-app .modal-overlay,
+html.tc-app .order-modal-overlay { padding-bottom: calc(70px + env(safe-area-inset-bottom, 0px)); }
+
+/* Kartu-kartu sedikit lebih rapat seperti aplikasi. */
+@media (max-width: 640px) {
+  html.tc-app .hero.hero-baru { padding-top: 20px; }
+}
+
+
+
+/* ---------- Beranda aplikasi: fokus ke memilih talent (8 Des 2026) ---------- */
+html.tc-app .hero-ceri,
+html.tc-app .hero-merek,
+html.tc-app .hero-sub,
+html.tc-app .hero-cta,
+html.tc-app #kenapa,
+html.tc-app #ruang-ceri,
+html.tc-app #tc { display: none !important; }
+/* Aturan main dan tanya jawab tetap bisa dibuka dari menu Akun (/#aturan, /#faq). */
+html.tc-app #lainnya:not(:has(:target)),
+html.tc-app #faq:not(:target) { display: none !important; }
+html.tc-app .hero.hero-baru { padding: 18px 0 4px !important; min-height: 0 !important; }
+html.tc-app .hero.hero-baru h1 { font-size: 26px !important; line-height: 1.2; margin-bottom: 10px; }
+html.tc-app .hero-pil { margin-bottom: 4px; }
+html.tc-app .hero-aksi { margin-top: 10px !important; }
+html.tc-app section.talents { padding-top: 14px !important; }
