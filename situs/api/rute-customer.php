@@ -246,6 +246,8 @@ function rute_talent_detail(int $id): void
             'catatan_jadwal'      => (string) ($t['availability_note'] ?? ''),
             'tarif_offline'       => offline_aktif($t) ? (int) $t['offline_rate_per_hour'] : 0,
             'offline_terverifikasi'=> offline_aktif($t),
+            /* Contoh suara yang sudah disetujui admin, atau null. */
+            'contoh_suara'        => cust_contoh_suara($pdo, $id),
         ],
         'ulasan' => array_map(static fn ($u) => [
             /* Disamarkan sama seperti ulasan di situs: nama lengkap customer
@@ -256,6 +258,37 @@ function rute_talent_detail(int $id): void
             'waktu'   => api_waktu($u['created_at']),
         ], $ulasan->fetchAll()),
     ]);
+}
+
+function cust_contoh_suara(PDO $pdo, int $talentId): ?array
+{
+    require_once __DIR__ . '/../includes/contoh-suara.php';
+    $r = cs_publik($pdo, $talentId);
+    return $r ? ['id' => (int) $r['id'], 'durasi' => (int) $r['durasi']] : null;
+}
+
+/**
+ * GET /talent/{id}/contoh-suara -> berkas audio contoh suara yang disetujui.
+ * Tidak butuh login (sama seperti profil). Rekaman yang belum disetujui,
+ * ditolak, ditarik, atau milik profil yang tidak tampil: 404.
+ */
+function rute_talent_contoh_suara(int $id): void
+{
+    api_rem('contoh_suara', 120, 600);
+    $pdo = api_db();
+    require_once __DIR__ . '/../includes/contoh-suara.php';
+    $tamu = api_masuk_opsional();
+    if ($tamu && $tamu['peran'] === 'customer') {
+        require_once __DIR__ . '/../includes/laporan.php';
+        if (blokir_akun_ada($pdo, (int) $tamu['id'], $id)) {
+            api_galat('tidak_ada', 'Contoh suara tidak tersedia.', 404);
+        }
+    }
+    $r = cs_publik($pdo, $id);
+    if (!$r) {
+        api_galat('tidak_ada', 'Contoh suara tidak tersedia.', 404);
+    }
+    cs_kirim_berkas($r);
 }
 
 /** GET /talent/saringan -> pilihan saringan yang tersedia, diambil dari data nyata */

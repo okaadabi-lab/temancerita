@@ -80,6 +80,13 @@ if ($navHitung === null) {
         $navHitung['offline'] = offline_admin_jumlah_baru($pdo);
     } catch (Throwable $e) {
     }
+    /* Contoh suara talent yang menunggu ditinjau (11 Des 2026). */
+    try {
+        require_once __DIR__ . '/contoh-suara.php';
+        $navHitung['contohsuara'] = cs_jumlah_menunggu($pdo);
+    } catch (Throwable $e) {
+        $navHitung['contohsuara'] = 0;
+    }
     /* Laporan pengguna yang belum diambil admin (10 Des 2026). */
     try {
         $navHitung['laporan'] = (int) $pdo->query("SELECT COUNT(*) FROM laporan_kasus WHERE status = 'baru'")->fetchColumn();
@@ -116,6 +123,7 @@ $navGrup = [
         'offline'   => ['offline-date.php', 'Rental Pacar', $navHitung['offline'], 'pin'],
         'identitas' => ['verifikasi-identitas.php', 'Verifikasi KTP', $navHitung['identitas'] ?? 0, 'kartu'],
         'laporan'   => ['laporan.php', 'Laporan', $navHitung['laporan'] ?? 0, 'cek'],
+        'contohsuara' => ['contoh-suara.php', 'Contoh suara', $navHitung['contohsuara'] ?? 0, 'cek'],
     ],
     'Rekrutmen' => [
         'talent'    => ['index.php', 'Pendaftar Talent', $navHitung['talent'], 'daftar'],

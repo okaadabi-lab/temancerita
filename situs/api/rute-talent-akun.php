@@ -112,6 +112,80 @@ function rute_talent_order_daftar(): void
     api_jawab(['order' => array_map('tal_bentuk_order', booking_urut_talent($daftar))]);
 }
 
+/** Bentuk satu baris contoh suara untuk talent pemiliknya. */
+function tal_bentuk_cs(?array $r): ?array
+{
+    if (!$r) {
+        return null;
+    }
+    return [
+        'id'      => (int) $r['id'],
+        'durasi'  => (int) $r['durasi'],
+        'status'  => (string) $r['status'],
+        'alasan'  => $r['alasan'] ? (CONTOH_SUARA_ALASAN[$r['alasan']] ?? (string) $r['alasan']) : null,
+        'catatan' => $r['catatan'] !== null ? (string) $r['catatan'] : null,
+        'dikirim' => api_waktu($r['dibuat_pada'] ?? null),
+        'ditinjau'=> api_waktu($r['ditinjau_pada'] ?? null),
+        'bisa_diputar' => !empty($r['berkas']),
+    ];
+}
+
+/** GET /akun/contoh-suara  -> status contoh suara milik talent ini */
+function rute_talent_cs_status(): void
+{
+    $sesi = api_wajib_masuk('talent');
+    require_once __DIR__ . '/../includes/contoh-suara.php';
+    $m = cs_milik(api_db(), (int) $sesi['akun']['id']);
+    api_jawab([
+        'tampil'   => tal_bentuk_cs($m['disetujui']),
+        'menunggu' => tal_bentuk_cs($m['menunggu']),
+        'ditolak'  => tal_bentuk_cs($m['ditolak']),
+        'aturan'   => [
+            'min_detik' => CONTOH_SUARA_MIN_DETIK,
+            'maks_detik'=> CONTOH_SUARA_MAKS_DETIK,
+            'larangan'  => 'Jangan sebut nomor HP/WhatsApp, akun media sosial, atau ajakan bertransaksi dan bertemu di luar TemanCerita. Rekaman ditinjau admin dulu sebelum tampil di profil.',
+        ],
+    ]);
+}
+
+/** POST /akun/contoh-suara (multipart: suara, durasi) -> kirim untuk ditinjau */
+function rute_talent_cs_kirim(): void
+{
+    $sesi = api_wajib_masuk('talent');
+    api_rem('cs_kirim' . (int) $sesi['akun']['id'], 10, 3600);
+    require_once __DIR__ . '/../includes/contoh-suara.php';
+    $h = cs_kirim(api_db(), (int) $sesi['akun']['id'], (array) ($_FILES['suara'] ?? []), (int) ($_POST['durasi'] ?? 0));
+    if (!$h['ok']) {
+        api_galat('cs_ditolak', (string) $h['pesan'], 422);
+    }
+    rute_talent_cs_status();
+}
+
+/** POST /akun/contoh-suara/tarik -> hapus dari profil (dan yang menunggu) */
+function rute_talent_cs_tarik(): void
+{
+    $sesi = api_wajib_masuk('talent');
+    require_once __DIR__ . '/../includes/contoh-suara.php';
+    cs_tarik(api_db(), (int) $sesi['akun']['id']);
+    rute_talent_cs_status();
+}
+
+/** GET /akun/contoh-suara/{id} -> putar rekaman milik sendiri (termasuk yang menunggu) */
+function rute_talent_cs_putar(int $id): void
+{
+    $sesi = api_wajib_masuk('talent');
+    require_once __DIR__ . '/../includes/contoh-suara.php';
+    $pdo = api_db();
+    cs_siap($pdo);
+    $st = $pdo->prepare("SELECT * FROM contoh_suara WHERE id = ? AND talent_id = ? AND status IN ('menunggu', 'disetujui') AND berkas IS NOT NULL");
+    $st->execute([$id, (int) $sesi['akun']['id']]);
+    $r = $st->fetch();
+    if (!$r) {
+        api_galat('tidak_ada', 'Rekaman tidak ditemukan.', 404);
+    }
+    cs_kirim_berkas($r);
+}
+
 /** POST /akun/booking {order_id, aksi: terima|tolak, alasan?} */
 function rute_talent_booking_jawab(): void
 {

@@ -81,6 +81,7 @@ switch (true) {
     case $a === 'talent' && $b === 'saringan':   wajib('GET');   rute_talent_saringan();
     case $a === 'talent' && $b === '':           wajib('GET');   rute_talent_daftar();
     case $a === 'talent' && ctype_digit($b) && $c === 'slot': wajib('GET'); rute_talent_slot((int) $b);
+    case $a === 'talent' && ctype_digit($b) && $c === 'contoh-suara': wajib('GET'); rute_talent_contoh_suara((int) $b);
     case $a === 'talent' && ctype_digit($b) && $c === '':     wajib('GET');   rute_talent_detail((int) $b);
 
     /* ── Customer ─────────────────────────────────────────────────────── */
@@ -104,6 +105,12 @@ switch (true) {
     case $a === 'akun' && $b === 'dashboard':    wajib('GET');   rute_talent_dashboard();
     case $a === 'akun' && $b === 'order' && $c === 'status': wajib('POST'); rute_talent_order_status();
     case $a === 'akun' && $b === 'booking':      wajib('POST');  rute_talent_booking_jawab();
+    /* Contoh suara talent (11 Des 2026). */
+    case $a === 'akun' && $b === 'contoh-suara' && $c === '':
+        if ($metode === 'POST') { rute_talent_cs_kirim(); }
+        wajib('GET'); rute_talent_cs_status();
+    case $a === 'akun' && $b === 'contoh-suara' && $c === 'tarik': wajib('POST'); rute_talent_cs_tarik();
+    case $a === 'akun' && $b === 'contoh-suara' && ctype_digit($c): wajib('GET'); rute_talent_cs_putar((int) $c);
     case $a === 'akun' && $b === 'order':        wajib('GET');   rute_talent_order_daftar();
     case $a === 'akun' && $b === 'saldo' && $c === 'tarik':  wajib('POST'); rute_talent_saldo_tarik();
     case $a === 'akun' && $b === 'saldo' && $c === 'batal':  wajib('POST'); rute_talent_saldo_batal();
