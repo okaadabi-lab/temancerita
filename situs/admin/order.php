@@ -16,6 +16,7 @@ require_once __DIR__ . '/../includes/orders.php';
 require_once __DIR__ . '/../includes/refund.php';
 require_once __DIR__ . '/../includes/security.php';
 require_once __DIR__ . '/../includes/link-bayar.php';
+require_once __DIR__ . '/../includes/booking.php';
 
 $pdo = temancerita_db();
 require_admin_login();
@@ -99,6 +100,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $kedaluwarsa = order_kedaluwarsa_otomatis($pdo, 24);
+try {
+    booking_periksa_semua($pdo, 20);
+} catch (Throwable $e) {
+    error_log('[booking] periksa: ' . $e->getMessage());
+}
 $flash = flash_get();
 
 $peta = [
@@ -349,7 +355,7 @@ th{font-size:12px;text-transform:uppercase;letter-spacing:.4px;color:#6B7280;}
                     <td class="kecil"><?= e(order_service_label($o, false)) ?><br><?= e(durasi_label((int) $o['duration_minutes'], (string) ($o['service_code'] ?? 'chat'))) ?></td>
                     <td><b><?= e(format_rupiah((int) $o['total_price'])) ?></b><?php if ((int) ($o['diskon_persen'] ?? 0) > 0): ?><br><span class="kecil">harga asli <?= e(format_rupiah((int) $o['harga_asli'])) ?>, potongan <?= (int) $o['diskon_persen'] ?>%</span><?php endif; ?><?php if ($o['talent_persen'] !== null && admin_boleh_uang()): ?><br><span class="kecil">talent <?= (int) $o['talent_persen'] ?>% dari harga asli</span><?php endif; ?></td>
                     <td class="kecil"><?= e(date('j M H:i', strtotime((string) $o['created_at']))) ?><?php if (!empty($o['paid_at'])): ?><br>bayar <?= e(date('j M H:i', strtotime((string) $o['paid_at']))) ?><?php endif; ?></td>
-                    <td><span class="tanda <?= ['awaiting_payment' => 'kuning', 'pending' => 'biru', 'completed' => 'hijau', 'cancelled' => 'merah', 'expired' => ''][$o['status']] ?? '' ?>"><?= e(order_status_label((string) $o['status'])) ?></span>
+                    <td><span class="tanda <?= ['awaiting_payment' => 'kuning', 'pending' => 'biru', 'completed' => 'hijau', 'cancelled' => 'merah', 'expired' => ''][$o['status']] ?? '' ?>"><?= e(booking_status_label($o)) ?></span><?php if (!empty($o['jadwal_mulai'])): ?><br><small>📅 <?= e(booking_ringkas($o)) ?></small><?php endif; ?>
                         <?php if ($adaRefund && order_sudah_refund($o)): ?>
                             <br><span class="tanda refund">REFUND</span>
                             <span class="ket-alih refund"><?= e(refund_keterangan($o)) ?></span>
