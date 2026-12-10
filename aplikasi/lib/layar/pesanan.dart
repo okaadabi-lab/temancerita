@@ -7,6 +7,7 @@ import '../main.dart';
 import '../sesi.dart';
 import '../tema.dart';
 import 'masuk.dart';
+import 'booking.dart';
 import 'order_detail.dart';
 import 'talent.dart';
 
@@ -87,6 +88,7 @@ class _LayarPesananState extends State<LayarPesanan> {
                                     Text('${o['talent_nama']}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
                                     const SizedBox(height: 3),
                                     Text('${o['layanan_label']} · ${durasiTeks((o['durasi_menit'] as num).toInt())} · #${o['id']}', style: const TextStyle(color: W.teks2, fontSize: 13)),
+                                    BarisJadwal(o['booking'] as Map?),
                                     const SizedBox(height: 8),
                                     Lencana(status == 'awaiting_payment' ? 'Menunggu bayar' : '${o['status_label']}', warna: warnaStatus(status)),
                                     if (status == 'completed' && talentId != null && talentId > 0)

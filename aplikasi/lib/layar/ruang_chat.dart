@@ -236,7 +236,7 @@ class _RuangChatState extends State<RuangChat> with WidgetsBindingObserver {
                         : d!['lawan_mengetik'] == true
                         ? 'sedang mengetik…'
                         : !terbuka
-                        ? 'Sesi selesai'
+                        ? (s['booking'] != null && d!['order']['status'] == 'pending' ? 'Booking ${s['booking']['ringkas']}'.split(' (').first : 'Sesi selesai')
                         : s['belum_mulai'] == true
                         ? '${d!['order']['layanan_label']} · menunggu ${talent ? 'kamu mulai' : 'talent'}'
                         : sisa != null && sisa! <= 300
@@ -373,7 +373,9 @@ class _RuangChatState extends State<RuangChat> with WidgetsBindingObserver {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
-                            d!['order']['status'] == 'completed' ? 'Sesi sudah selesai. Chat ini hanya bisa dibaca.' : 'Chat ini sudah ditutup.',
+                            d!['order']['status'] == 'completed'
+                                ? 'Sesi sudah selesai. Chat ini hanya bisa dibaca.'
+                                : (s['pesan_tertutup'] as String?) ?? 'Chat ini sudah ditutup.',
                             textAlign: TextAlign.center,
                             style: const TextStyle(color: W.teks2),
                           ),

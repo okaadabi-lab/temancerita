@@ -271,13 +271,27 @@ class LembarPesan extends StatefulWidget {
   State<LembarPesan> createState() => _LembarPesanState();
 }
 
+/// Layanan yang bisa dibooking untuk jam tertentu (sama dengan BOOKING_LAYANAN di server).
+const layananBooking = {'chat', 'voice_call', 'video_call', 'sleep_call', 'mabar', 'test_kesetiaan'};
+
 class _LembarPesanState extends State<LembarPesan> {
   late final List<Map<String, dynamic>> paket = ((widget.t['paket'] as List?) ?? []).cast<Map<String, dynamic>>();
   late Map<String, dynamic> layanan = paket.first;
   Map<String, dynamic>? durasi;
   bool kirim = false;
 
+  /* Booking terjadwal. Semua slot dihitung server dengan jam server. */
+  bool jadwalkan = false;
+  List<Map<String, dynamic>>? hari;
+  String? aturan;
+  String? tanggal;
+  List<String>? slot;
+  String? jam;
+  bool muatSlot = false;
+  Object? galatSlot;
+
   List<Map<String, dynamic>> get _durasi => ((layanan['durasi'] as List?) ?? []).cast<Map<String, dynamic>>();
+  bool get _bisaBooking => layananBooking.contains(layanan['kode']) && durasi != null && (durasi!['menit'] as num) <= 480;
 
   @override
   void initState() {
@@ -285,8 +299,68 @@ class _LembarPesanState extends State<LembarPesan> {
     durasi = _durasi.isNotEmpty ? _durasi.first : null;
   }
 
+  /// Pilihan layanan/durasi berubah: jadwal yang sudah dipilih tidak berlaku lagi.
+  void _ulangJadwal() {
+    hari = null;
+    tanggal = null;
+    slot = null;
+    jam = null;
+    galatSlot = null;
+    if (!_bisaBooking) jadwalkan = false;
+    if (jadwalkan) _muatHari();
+  }
+
+  Future<void> _muatHari() async {
+    final kode = layanan['kode'];
+    final menit = durasi?['menit'];
+    setState(() {
+      muatSlot = true;
+      galatSlot = null;
+    });
+    try {
+      final d = await Api.i.get('talent/${widget.t['id']}/slot', {'layanan': '$kode', 'durasi_menit': '$menit'});
+      if (!mounted || kode != layanan['kode'] || menit != durasi?['menit']) return;
+      setState(() {
+        hari = ((d['hari'] as List?) ?? []).cast<Map<String, dynamic>>();
+        aturan = d['aturan'] as String?;
+      });
+    } catch (e) {
+      if (mounted) setState(() => galatSlot = e);
+    } finally {
+      if (mounted) setState(() => muatSlot = false);
+    }
+  }
+
+  Future<void> _pilihTanggal(String tg) async {
+    setState(() {
+      tanggal = tg;
+      slot = null;
+      jam = null;
+      muatSlot = true;
+      galatSlot = null;
+    });
+    try {
+      final d = await Api.i.get('talent/${widget.t['id']}/slot', {'layanan': '${layanan['kode']}', 'durasi_menit': '${durasi?['menit']}', 'tanggal': tg});
+      if (!mounted || tanggal != tg) return;
+      setState(() => slot = ((d['slot'] as List?) ?? []).cast<String>());
+    } catch (e) {
+      if (mounted) setState(() => galatSlot = e);
+    } finally {
+      if (mounted) setState(() => muatSlot = false);
+    }
+  }
+
+  static const _hariPendek = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+  static const _bulanPendek = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+
+  String _labelTanggal(String tg) {
+    final t = DateTime.parse(tg);
+    return '${_hariPendek[t.weekday - 1]} ${t.day} ${_bulanPendek[t.month - 1]}';
+  }
+
   Future<void> _buat() async {
     if (durasi == null) return;
+    if (jadwalkan && (tanggal == null || jam == null)) return;
     setState(() => kirim = true);
     try {
       final d = await Api.i.post('customer/order', {
@@ -294,6 +368,7 @@ class _LembarPesanState extends State<LembarPesan> {
         'layanan': layanan['kode'],
         'durasi_menit': durasi!['menit'],
         'jenis': 'online',
+        if (jadwalkan) 'jadwal': '$tanggal $jam',
       });
       final id = ((d['order'] as Map)['id'] as num).toInt();
       if (!mounted) return;
@@ -301,13 +376,74 @@ class _LembarPesanState extends State<LembarPesan> {
       Navigator.of(context).push(MaterialPageRoute(builder: (_) => DetailPesanan(id: id, baru: true)));
     } catch (e) {
       if (mounted) kabar(context, e);
+      /* Slot bisa saja baru diambil orang lain: muat ulang pilihannya. */
+      if (mounted && jadwalkan && tanggal != null) _pilihTanggal(tanggal!);
     } finally {
       if (mounted) setState(() => kirim = false);
     }
   }
 
+  Widget _bagianJadwal() {
+    if (!_bisaBooking) return const SizedBox.shrink();
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const SizedBox(height: 18),
+      const Text('Kapan?', style: TextStyle(fontWeight: FontWeight.w800, color: W.teks2)),
+      const SizedBox(height: 8),
+      Wrap(spacing: 8, children: [
+        ChoiceChip(label: const Text('Sekarang'), selected: !jadwalkan, onSelected: (_) => setState(() => jadwalkan = false)),
+        ChoiceChip(
+          label: const Text('Jadwalkan'),
+          selected: jadwalkan,
+          onSelected: (_) {
+            setState(() => jadwalkan = true);
+            if (hari == null) _muatHari();
+          },
+        ),
+      ]),
+      if (jadwalkan) ...[
+        const SizedBox(height: 12),
+        if (galatSlot != null)
+          Text('$galatSlot', style: const TextStyle(color: W.bahaya))
+        else if (hari == null)
+          const Padding(padding: EdgeInsets.all(8), child: Center(child: CircularProgressIndicator()))
+        else ...[
+          SizedBox(
+            height: 48,
+            child: ListView(scrollDirection: Axis.horizontal, children: [
+              for (final h in hari!)
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: ChoiceChip(
+                    label: Text(_labelTanggal('${h['tanggal']}')),
+                    selected: tanggal == h['tanggal'],
+                    onSelected: (h['jumlah'] as num) > 0 ? (_) => _pilihTanggal('${h['tanggal']}') : null,
+                  ),
+                ),
+            ]),
+          ),
+          const SizedBox(height: 10),
+          if (tanggal == null)
+            const Text('Pilih tanggal dulu. Tanggal yang pudar sudah penuh atau di luar jam aktif talent.', style: TextStyle(color: W.redup, fontSize: 12.5))
+          else if (muatSlot)
+            const Padding(padding: EdgeInsets.all(8), child: Center(child: CircularProgressIndicator()))
+          else if ((slot ?? []).isEmpty)
+            const Text('Tidak ada jam kosong di tanggal ini.', style: TextStyle(color: W.redup))
+          else
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final j in slot!) ChoiceChip(label: Text(j), selected: jam == j, onSelected: (_) => setState(() => jam = j)),
+            ]),
+          if (aturan != null) ...[
+            const SizedBox(height: 10),
+            Text(aturan!, style: const TextStyle(color: W.redup, fontSize: 12.5, height: 1.4)),
+          ],
+        ],
+      ],
+    ]);
+  }
+
   @override
   Widget build(BuildContext context) {
+    final siap = durasi != null && (!jadwalkan || (tanggal != null && jam != null));
     return SafeArea(
       child: Padding(
         padding: EdgeInsets.fromLTRB(20, 0, 20, 16 + MediaQuery.of(context).viewInsets.bottom),
@@ -325,6 +461,7 @@ class _LembarPesanState extends State<LembarPesan> {
                   onSelected: (_) => setState(() {
                     layanan = p;
                     durasi = _durasi.isNotEmpty ? _durasi.first : null;
+                    _ulangJadwal();
                   }),
                 ),
             ]),
@@ -333,8 +470,16 @@ class _LembarPesanState extends State<LembarPesan> {
             const SizedBox(height: 8),
             Wrap(spacing: 8, runSpacing: 8, children: [
               for (final d in _durasi)
-                ChoiceChip(label: Text('${d['label']}'), selected: identical(d, durasi), onSelected: (_) => setState(() => durasi = d)),
+                ChoiceChip(
+                  label: Text('${d['label']}'),
+                  selected: identical(d, durasi),
+                  onSelected: (_) => setState(() {
+                    durasi = d;
+                    _ulangJadwal();
+                  }),
+                ),
             ]),
+            _bagianJadwal(),
             const SizedBox(height: 20),
             Kartu(
               warna: W.permukaan2,
@@ -349,8 +494,10 @@ class _LembarPesanState extends State<LembarPesan> {
             SizedBox(
               width: double.infinity,
               child: FilledButton(
-                onPressed: kirim || durasi == null ? null : _buat,
-                child: kirim ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: W.navy)) : const Text('Buat pesanan'),
+                onPressed: kirim || !siap ? null : _buat,
+                child: kirim
+                    ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: W.navy))
+                    : Text(jadwalkan ? 'Booking ${jam ?? ''}'.trim() : 'Buat pesanan'),
               ),
             ),
           ]),

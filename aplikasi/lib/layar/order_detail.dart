@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import '../api.dart';
 import '../komponen.dart';
 import '../tema.dart';
+import 'booking.dart';
 import 'ruang_chat.dart';
 
 /// Ambil foto bukti bayar dari galeri, sudah dikecilkan supaya cepat terkirim.
@@ -207,6 +208,10 @@ class _DetailPesananState extends State<DetailPesanan> {
           ]),
         ]),
       ),
+      if (d['booking'] is Map) ...[
+        const SizedBox(height: 12),
+        KartuBooking(booking: d['booking'] as Map, total: total, bukaChat: () => RuangChat.buka(context, widget.id)),
+      ],
       if (menunggu) ...[
         const JudulBagian('Pembayaran'),
         if (bayar['pakai_saldo'] == true)
@@ -262,7 +267,7 @@ class _DetailPesananState extends State<DetailPesanan> {
           ] else
             const Kartu(child: Text('Pembayaran QRIS sedang ditutup. Hubungi Customer Service dari menu Akun untuk cara bayar lain.', style: subjudul)),
         ],
-      ] else if (d['status'] == 'pending') ...[
+      ] else if (d['status'] == 'pending' && d['booking'] == null) ...[
         const Padding(
           padding: EdgeInsets.only(top: 16),
           child: Kartu(child: Text('Sudah dibayar. Chat dan telepon talent langsung dari sini. Jam sesi baru berjalan setelah talent membalas.', style: subjudul)),

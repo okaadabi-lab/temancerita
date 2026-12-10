@@ -8,6 +8,7 @@ import '../komponen.dart';
 import '../main.dart';
 import '../sesi.dart';
 import '../tema.dart';
+import 'booking.dart';
 import 'lapor.dart';
 import 'ruang_chat.dart';
 import 'order_detail.dart';
@@ -869,6 +870,8 @@ class _OrderMasukState extends State<OrderMasuk> {
                       itemBuilder: (_, n) {
                         final o = daftar![n];
                         final status = '${o['status']}';
+                        final booking = o['booking'] as Map?;
+                        final tungguJawab = status == 'pending' && booking?['status'] == 'menunggu';
                         return Kartu(
                           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                             Row(children: [
@@ -877,12 +880,37 @@ class _OrderMasukState extends State<OrderMasuk> {
                             ]),
                             const SizedBox(height: 4),
                             Text('${o['layanan_label']} · ${durasiTeks((o['durasi_menit'] as num).toInt())} · #${o['id']}', style: const TextStyle(color: W.teks2, fontSize: 13)),
+                            BarisJadwal(booking),
                             if (o['bagian_talent'] != null)
                               Padding(
                                 padding: const EdgeInsets.only(top: 4),
                                 child: Text('Bagianmu ${rupiah(o['bagian_talent'] as num)}', style: const TextStyle(color: W.hijau, fontWeight: FontWeight.w800)),
                               ),
-                            if (status == 'pending') ...[
+                            if (tungguJawab) ...[
+                              const SizedBox(height: 10),
+                              Text('Jawab sebelum pukul ${jamDari(booking!['batas_jawab'] as String?)}. Kalau tidak dijawab, booking batal otomatis.',
+                                  style: const TextStyle(color: W.bahaya, fontWeight: FontWeight.w700, fontSize: 13)),
+                              const SizedBox(height: 10),
+                              Row(children: [
+                                Expanded(
+                                  child: OutlinedButton(
+                                    onPressed: () async {
+                                      if (await jawabBooking(context, o, 'tolak')) _muat();
+                                    },
+                                    child: const Text('Tolak'),
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: FilledButton(
+                                    onPressed: () async {
+                                      if (await jawabBooking(context, o, 'terima')) _muat();
+                                    },
+                                    child: const Text('Terima'),
+                                  ),
+                                ),
+                              ]),
+                            ] else if (status == 'pending') ...[
                               const SizedBox(height: 12),
                               Row(children: [
                                 Expanded(child: OutlinedButton(onPressed: () => _ubah(o, 'cancelled'), child: const Text('Batalkan'))),
