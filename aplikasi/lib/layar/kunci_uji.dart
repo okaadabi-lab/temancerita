@@ -95,13 +95,14 @@ class _GerbangUjiState extends State<GerbangUji> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(color: const Color(0xFFF5A524), borderRadius: BorderRadius.circular(999)),
-                  child: const Text(
-                    'SITUS UJI',
-                    style: TextStyle(color: Color(0xFF3A2600), fontWeight: FontWeight.w800, fontSize: 12, letterSpacing: .5),
+                Align(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    decoration: BoxDecoration(color: const Color(0xFFF5A524), borderRadius: BorderRadius.circular(999)),
+                    child: const Text(
+                      'SITUS UJI',
+                      style: TextStyle(color: Color(0xFF3A2600), fontWeight: FontWeight.w800, fontSize: 12, letterSpacing: .5),
+                    ),
                   ),
                 ),
                 const SizedBox(height: 20),
