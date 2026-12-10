@@ -5,7 +5,8 @@ import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 
 const versiAplikasi = '2.4.0';
-const situs = 'https://temanceritaa.com';
+/// Alamat server. Build uji memakai --dart-define=SITUS=https://uji.temanceritaa.com
+const situs = String.fromEnvironment('SITUS', defaultValue: 'https://temanceritaa.com');
 
 class ApiGalat implements Exception {
   ApiGalat(this.pesan, {this.status = 0, this.kode = ''});
