@@ -6,6 +6,7 @@ import '../api.dart';
 import '../komponen.dart';
 import '../sesi.dart';
 import '../tema.dart';
+import 'lapor.dart';
 import 'masuk.dart';
 import 'order_detail.dart';
 
@@ -100,6 +101,21 @@ class _DetailTalentState extends State<DetailTalent> {
             if (kunci != null)
               _TombolFavorit(key: ValueKey((kunci, widget.id)), kunci: kunci,
                 id: widget.id, nama: '${data['nama']}'),
+            if (sesi.masuk && sesi.customer)
+              PopupMenuButton<String>(
+                tooltip: 'Lainnya',
+                onSelected: (v) async {
+                  if (v == 'lapor') {
+                    await bukaLapor(context, nama: '${data['nama']}', sumber: 'profil', talentId: widget.id);
+                  } else if (await konfirmasiBlokir(context, nama: '${data['nama']}', talentId: widget.id)) {
+                    _muat();
+                  }
+                },
+                itemBuilder: (_) => [
+                  const PopupMenuItem(value: 'lapor', child: Text('Laporkan')),
+                  if (data['terblokir'] != true) const PopupMenuItem(value: 'blokir', child: Text('Blokir')),
+                ],
+              ),
           ],
           flexibleSpace: FlexibleSpaceBar(
             background: Stack(fit: StackFit.expand, children: [
@@ -231,7 +247,9 @@ class _DetailTalentState extends State<DetailTalent> {
               Text('${data['tarif_mulai_teks']}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
             ]),
           ),
-          FilledButton.icon(onPressed: paket.isEmpty ? null : _pesan, icon: const Icon(Icons.chat_bubble_rounded, size: 18), label: const Text('Pesan sesi')),
+          data['terblokir'] == true
+              ? const Text('Akun diblokir', style: TextStyle(color: W.bahaya, fontWeight: FontWeight.w700))
+              : FilledButton.icon(onPressed: paket.isEmpty ? null : _pesan, icon: const Icon(Icons.chat_bubble_rounded, size: 18), label: const Text('Pesan sesi')),
         ]),
       ),
     );

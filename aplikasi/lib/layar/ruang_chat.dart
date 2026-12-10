@@ -9,6 +9,7 @@ import '../komponen.dart';
 import '../notif.dart';
 import '../tema.dart';
 import 'order_detail.dart';
+import 'lapor.dart';
 import 'panggilan.dart';
 import 'suara.dart';
 
@@ -43,6 +44,8 @@ class _RuangChatState extends State<RuangChat> with WidgetsBindingObserver {
   bool _jalan = false;
   bool _depan = true;
   bool _merekam = false;
+  bool _putus = false;
+  DateTime _ketikTerakhir = DateTime(2000);
 
   @override
   void initState() {
@@ -51,6 +54,11 @@ class _RuangChatState extends State<RuangChat> with WidgetsBindingObserver {
     Notif.i.chatTerbuka = widget.orderId;
     _ketik.addListener(() {
       if (mounted) setState(() {});
+      /* Kabari lawan bahwa kita sedang mengetik, paling sering 3 detik sekali. */
+      if (_ketik.text.trim().isNotEmpty && DateTime.now().difference(_ketikTerakhir).inSeconds >= 3 && (d?['sesi']?['terbuka'] == true)) {
+        _ketikTerakhir = DateTime.now();
+        Api.i.post('sesi/${widget.orderId}/mengetik').catchError((_) => <String, dynamic>{});
+      }
     });
     _muat();
     _tanya = Timer.periodic(const Duration(milliseconds: 2500), (_) => _muat());
@@ -109,8 +117,10 @@ class _RuangChatState extends State<RuangChat> with WidgetsBindingObserver {
           lawan: (j['lawan'] as Map).cast<String, dynamic>(),
         );
       }
+      if (_putus && mounted) setState(() => _putus = false);
     } catch (e) {
       if (mounted && d == null) setState(() => galat = e);
+      if (mounted && d != null && !_putus) setState(() => _putus = true);
     } finally {
       _jalan = false;
     }
@@ -162,6 +172,41 @@ class _RuangChatState extends State<RuangChat> with WidgetsBindingObserver {
     return j > 0 ? '$j:${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}' : '${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
   }
 
+  Future<void> _menu(String aksi, Map lawan) async {
+    final nama = '${lawan['nama'] ?? 'akun ini'}';
+    if (aksi == 'lapor') {
+      await bukaLapor(context, nama: nama, sumber: 'chat', orderId: widget.orderId);
+      _muat();
+    } else if (aksi == 'blokir') {
+      if (await konfirmasiBlokir(context, nama: nama, orderId: widget.orderId)) _muat();
+    } else if (aksi == 'akhiri') {
+      final talent = d?['peran'] == 'talent';
+      final yakin = await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: const Text('Akhiri sesi sekarang?'),
+          content: Text(
+            talent
+                ? 'Sisa waktu customer akan hangus dan sesi ditandai selesai. Akhiri hanya kalau customer setuju; admin bisa meninjau sesi yang diakhiri talent.'
+                : 'Sisa waktu sesi akan hangus dan tidak dikembalikan. Chat tetap bisa dibaca.',
+            style: const TextStyle(color: W.teks2, height: 1.5),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Lanjutkan sesi')),
+            FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Akhiri')),
+          ],
+        ),
+      );
+      if (yakin != true) return;
+      try {
+        await Api.i.post('sesi/${widget.orderId}/akhiri');
+        _muat();
+      } catch (e) {
+        if (mounted) kabar(context, e);
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final lawan = (d?['lawan'] as Map?) ?? widget.lawan ?? {};
@@ -188,6 +233,8 @@ class _RuangChatState extends State<RuangChat> with WidgetsBindingObserver {
                   Text(
                     d == null
                         ? ''
+                        : d!['lawan_mengetik'] == true
+                        ? 'sedang mengetik…'
                         : !terbuka
                         ? 'Sesi selesai'
                         : s['belum_mulai'] == true
@@ -210,13 +257,25 @@ class _RuangChatState extends State<RuangChat> with WidgetsBindingObserver {
         actions: [
           if (bisa['suara'] == true) IconButton(tooltip: 'Telepon', onPressed: () => _telepon('suara'), icon: const Icon(Icons.call_rounded)),
           if (bisa['video'] == true) IconButton(tooltip: 'Video call', onPressed: () => _telepon('video'), icon: const Icon(Icons.videocam_rounded)),
-          const SizedBox(width: 4),
+          if (d != null)
+            PopupMenuButton<String>(
+              tooltip: 'Lainnya',
+              onSelected: (v) => _menu(v, lawan),
+              itemBuilder: (_) => [
+                if (terbuka) const PopupMenuItem(value: 'akhiri', child: ListTile(leading: Icon(Icons.stop_circle_outlined), title: Text('Akhiri sesi'), contentPadding: EdgeInsets.zero)),
+                const PopupMenuItem(value: 'lapor', child: ListTile(leading: Icon(Icons.flag_outlined), title: Text('Laporkan'), contentPadding: EdgeInsets.zero)),
+                if (d!['terblokir'] != true)
+                  const PopupMenuItem(value: 'blokir', child: ListTile(leading: Icon(Icons.block_rounded, color: W.bahaya), title: Text('Blokir'), contentPadding: EdgeInsets.zero)),
+              ],
+            ),
         ],
       ),
       body: d == null
           ? (galat != null ? Kosong(judulnya: 'Chat belum bisa dibuka', isi: '$galat', pose: 'kaget', aksi: _muat) : const Memuat())
           : Column(
               children: [
+                if (_putus)
+                  const _Pita(warna: W.permukaan2, ikon: Icons.wifi_off_rounded, teks: 'Koneksi terputus. Menyambungkan ulang… Pesan dan waktu sesi tetap aman.', terang: true),
                 if (d!['panggilan'] != null && (d!['panggilan'] as Map)['status'] == 'aktif')
                   _Pita(warna: const Color(0xFF2FB872), ikon: Icons.call_rounded, teks: 'Panggilan sedang berjalan'),
                 if (d!['lambat'] != null && terbuka)

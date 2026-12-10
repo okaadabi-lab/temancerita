@@ -10,6 +10,7 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 import '../api.dart';
 import '../komponen.dart';
 import '../tema.dart';
+import 'lapor.dart';
 
 /// Layar telepon / video call di dalam aplikasi, memakai Agora.
 ///
@@ -72,6 +73,7 @@ class _LayarPanggilanState extends State<LayarPanggilan> {
   Timer? _detik;
   Timer? _getar;
   bool _sibuk = false;
+  bool _sambungUlang = false;
 
   bool get video => widget.jenis == 'video';
 
@@ -200,7 +202,12 @@ class _LayarPanggilanState extends State<LayarPanggilan> {
           if (reason == ConnectionChangedReasonType.connectionChangedTokenExpired ||
               reason == ConnectionChangedReasonType.connectionChangedInvalidToken) {
             _selesai('Waktu sesi habis');
+            return;
           }
+          /* Pindah Wi-Fi ke data seluler atau sinyal hilang sebentar: Agora
+             menyambung ulang sendiri. Jam sesi tetap berjalan di server. */
+          final ulang = state == ConnectionStateType.connectionStateReconnecting;
+          if (mounted && ulang != _sambungUlang) setState(() => _sambungUlang = ulang);
         },
       ));
       if (video) {
@@ -294,6 +301,7 @@ class _LayarPanggilanState extends State<LayarPanggilan> {
         return widget.masuk ? 'Menyambungkan…' : 'Berdering…';
       case _Tahap.aktif:
         final lama = tersambung == null ? 0 : DateTime.now().difference(tersambung!).inSeconds;
+        if (_sambungUlang) return 'Menyambungkan ulang…';
         return lawanUid == null ? 'Menunggu sinyal…' : _jam(lama);
       case _Tahap.selesai:
         return ket ?? 'Selesai';
@@ -309,6 +317,7 @@ class _LayarPanggilanState extends State<LayarPanggilan> {
       child: Scaffold(
         backgroundColor: const Color(0xFF070D22),
         body: Stack(children: [
+          // Tombol lapor ada di lapisan paling atas (lihat akhir Stack).
           if (tampilVideo && lawanUid != null)
             Positioned.fill(
               child: AgoraVideoView(
@@ -420,6 +429,16 @@ class _LayarPanggilanState extends State<LayarPanggilan> {
               ),
             ),
           ),
+          if (tahap != _Tahap.selesai && !(tahap == _Tahap.berdering && widget.masuk))
+            Positioned(
+              left: 8,
+              bottom: MediaQuery.of(context).padding.bottom + 150,
+              child: TextButton.icon(
+                onPressed: () => bukaLapor(context, nama: '${widget.lawan['nama']}', sumber: 'panggilan', orderId: widget.orderId),
+                icon: const Icon(Icons.flag_outlined, size: 18, color: W.teks2),
+                label: const Text('Laporkan', style: TextStyle(color: W.teks2)),
+              ),
+            ),
         ]),
       ),
     );

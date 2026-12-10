@@ -48,6 +48,13 @@ function create_order(PDO $pdo, int $customerId, int $talentId, int $durationMin
         return ['success' => false, 'errors' => ['Talent tidak ditemukan atau sedang tidak aktif.'], 'order_id' => null];
     }
 
+    /* Lapor & blokir (10 Des 2026): pasangan yang saling memblokir tidak
+       bisa membuat order baru, dari aplikasi maupun website. */
+    require_once __DIR__ . '/laporan.php';
+    if (blokir_ada($pdo, $customerId, $talentId)) {
+        return ['success' => false, 'errors' => ['Kamu tidak bisa memesan talent ini.'], 'order_id' => null];
+    }
+
     if ($serviceType === 'offline') {
         if (!offline_aktif($talent)) {
             return ['success' => false, 'errors' => ['Talent ini sedang tidak membuka rental pacar.'], 'order_id' => null];

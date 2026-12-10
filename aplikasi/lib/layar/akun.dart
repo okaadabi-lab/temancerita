@@ -8,6 +8,7 @@ import '../sesi.dart';
 import '../tema.dart';
 import 'ceri.dart';
 import 'dompet.dart';
+import 'lapor.dart';
 import 'masuk.dart';
 import 'order_detail.dart';
 import 'talent.dart';
@@ -358,6 +359,7 @@ class _LayarAkunState extends State<LayarAkun> {
             GrupMenu(anak: [
               if (s.customer) BarisMenu(ikon: Icons.person_outline_rounded, judul: 'Ubah profil', ket: 'Nama dan nomor WhatsApp', onTap: () => _ubahProfil(p)),
               if (s.customer) BarisMenu(ikon: Icons.password_rounded, judul: 'Ganti password', onTap: _gantiSandi),
+              BarisMenu(ikon: Icons.block_rounded, judul: 'Akun yang diblokir', onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LayarBlokir()))),
               BarisMenu(ikon: Icons.logout_rounded, judul: 'Keluar', onTap: () => konfirmasiKeluar(context)),
               BarisMenu(ikon: Icons.delete_outline_rounded, judul: 'Hapus akun', ket: 'Ajukan penghapusan akun dan data pribadi', bahaya: true, onTap: _hapusAkun),
             ]),

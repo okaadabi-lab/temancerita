@@ -80,6 +80,12 @@ if ($navHitung === null) {
         $navHitung['offline'] = offline_admin_jumlah_baru($pdo);
     } catch (Throwable $e) {
     }
+    /* Laporan pengguna yang belum diambil admin (10 Des 2026). */
+    try {
+        $navHitung['laporan'] = (int) $pdo->query("SELECT COUNT(*) FROM laporan_kasus WHERE status = 'baru'")->fetchColumn();
+    } catch (Throwable $e) {
+        $navHitung['laporan'] = 0;
+    }
     /* Dompet Saldo (30 Nov 2026): isi saldo yang buktinya masuk dan order yang menunggu potong saldo. */
 try {
     require_once __DIR__ . '/dompet.php';
@@ -109,6 +115,7 @@ $navGrup = [
         'aktif'     => ['talent-aktif.php', 'Talent Aktif', $navHitung['aktif'], 'orang'],
         'offline'   => ['offline-date.php', 'Rental Pacar', $navHitung['offline'], 'pin'],
         'identitas' => ['verifikasi-identitas.php', 'Verifikasi KTP', $navHitung['identitas'] ?? 0, 'kartu'],
+        'laporan'   => ['laporan.php', 'Laporan', $navHitung['laporan'] ?? 0, 'cek'],
     ],
     'Rekrutmen' => [
         'talent'    => ['index.php', 'Pendaftar Talent', $navHitung['talent'], 'daftar'],

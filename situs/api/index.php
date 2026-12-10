@@ -136,6 +136,13 @@ switch (true) {
     case $a === 'sesi' && ctype_digit($b) && $c === 'panggil':             wajib('POST'); rute_sesi_panggil((int) $b);
     case $a === 'sesi' && ctype_digit($b) && $c === 'suara' && $d === '':   wajib('POST'); rute_sesi_kirim_suara((int) $b);
     case $a === 'sesi' && ctype_digit($b) && $c === 'suara' && ctype_digit($d): wajib('GET'); rute_sesi_ambil_suara((int) $b, (int) $d);
+    case $a === 'sesi' && ctype_digit($b) && $c === 'mengetik':            wajib('POST'); rute_sesi_mengetik((int) $b);
+    case $a === 'sesi' && ctype_digit($b) && $c === 'akhiri':              wajib('POST'); rute_sesi_akhiri((int) $b);
+    case $a === 'lapor' && $b === '':                                      wajib('POST'); rute_lapor();
+    case $a === 'blokir' && $b === '':
+        if ($_SERVER['REQUEST_METHOD'] === 'GET') { rute_blokir_daftar(); }
+        wajib('POST'); rute_blokir();
+    case $a === 'blokir' && $b === 'lepas':                                wajib('POST'); rute_blokir_lepas();
     case $a === 'sesi' && ctype_digit($b) && $c === 'token':               wajib('GET');  rute_sesi_token((int) $b);
     case $a === 'sesi' && ctype_digit($b) && $c === 'panggilan' && ctype_digit($d) && in_array($e, ['terima', 'tolak', 'akhiri'], true):
         wajib('POST'); rute_sesi_panggilan_aksi((int) $b, (int) $d, $e);

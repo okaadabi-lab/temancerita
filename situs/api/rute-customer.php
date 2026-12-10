@@ -164,6 +164,15 @@ function rute_talent_daftar(): void
     $stmt = $pdo->prepare('SELECT * FROM talents WHERE ' . $where . " ORDER BY (ktp_status = '" . KTP_TERVERIFIKASI . "') DESC, id DESC");
     $stmt->execute($nilai);
     $semua = $stmt->fetchAll();
+    /* Talent yang saling terblokir dengan customer ini tidak ditampilkan. */
+    $tamu = api_masuk_opsional();
+    if ($tamu && $tamu['peran'] === 'customer') {
+        require_once __DIR__ . '/../includes/laporan.php';
+        $diblokir = array_flip(blokir_talent_untuk_customer($pdo, $tamu['id']));
+        if ($diblokir) {
+            $semua = array_values(array_filter($semua, static fn ($t) => !isset($diblokir[(int) $t['id']])));
+        }
+    }
     $selesai = [];
     try {
         foreach ($pdo->query("SELECT talent_id, COUNT(*) n FROM orders WHERE status = 'completed' GROUP BY talent_id")->fetchAll(PDO::FETCH_ASSOC) as $b) {
@@ -213,6 +222,11 @@ function rute_talent_detail(int $id): void
 
     $rating = get_talent_rating_stats($pdo, $id);
     $kartu  = cust_kartu_talent($t, [$id => $rating], tarif_talent($pdo, $id));
+    $tamu = api_masuk_opsional();
+    if ($tamu && $tamu['peran'] === 'customer') {
+        require_once __DIR__ . '/../includes/laporan.php';
+        $kartu['terblokir'] = blokir_ada($pdo, $tamu['id'], $id);
+    }
 
     $ulasan = $pdo->prepare(
         'SELECT r.rating, r.comment, r.created_at, c.name

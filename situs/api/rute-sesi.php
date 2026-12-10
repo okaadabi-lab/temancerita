@@ -231,6 +231,8 @@ function rute_sesi_detail(int $orderId): void
             'video' => $terbuka && $agora && in_array('video', $jenis, true),
         ],
         'lambat' => $lambat,
+        'lawan_mengetik' => sesi_terbuka($o, $s) && sesi_lawan_mengetik($s, $peran),
+        'terblokir' => sesi_terblokir($pdo, $o),
         'pesan'  => $pesan,
         'dibaca_lawan_sampai' => (int) $dibacaLawan->fetchColumn(),
         'panggilan' => api_sesi_bentuk_panggilan(sesi_panggilan_aktif($pdo, $orderId), $peran),
@@ -328,4 +330,118 @@ function rute_sesi_ambil_suara(int $orderId, int $pesanId): void
     header('Cache-Control: private, max-age=86400');
     readfile($jalur);
     exit;
+}
+
+/** POST /sesi/{id}/mengetik */
+function rute_sesi_mengetik(int $orderId): void
+{
+    $masuk = api_wajib_masuk();
+    [$o, $peran] = api_sesi_order($masuk, $orderId);
+    sesi_mengetik(api_sesi_db(), $o, $peran);
+    api_jawab(['ok' => true]);
+}
+
+/** POST /sesi/{id}/akhiri  -> akhiri sesi lebih awal */
+function rute_sesi_akhiri(int $orderId): void
+{
+    $masuk = api_wajib_masuk();
+    [$o, $peran] = api_sesi_order($masuk, $orderId);
+    $h = sesi_akhiri_awal(api_sesi_db(), $o, $peran);
+    if (!$h['ok']) {
+        api_galat('akhiri_gagal', (string) $h['pesan'], 422);
+    }
+    api_jawab(['diakhiri' => true]);
+}
+
+/* ── Lapor & blokir ─────────────────────────────────────────────────────── */
+
+/**
+ * Lawan bicara dari isian permintaan: lewat order_id (dari chat/telepon)
+ * atau talent_id (customer dari profil talent). Talent hanya bisa melapor
+ * atau memblokir customer yang pernah memesannya.
+ */
+function api_lapor_lawan(array $masuk, array $m): array
+{
+    $pdo = api_db();
+    $peran = (string) $masuk['peran'];
+    $saya = (int) $masuk['akun']['id'];
+    $orderId = (int) ($m['order_id'] ?? 0);
+    if ($orderId > 0) {
+        $st = $pdo->prepare('SELECT customer_id, talent_id FROM orders WHERE id = ? LIMIT 1');
+        $st->execute([$orderId]);
+        $o = $st->fetch(PDO::FETCH_ASSOC);
+        if (!$o || (int) $o[$peran . '_id'] !== $saya) {
+            api_galat('order_tidak_ada', 'Order tidak ditemukan.', 404);
+        }
+        return [$peran === 'talent' ? (int) $o['customer_id'] : (int) $o['talent_id'], $orderId];
+    }
+    if ($peran === 'customer' && (int) ($m['talent_id'] ?? 0) > 0) {
+        $st = $pdo->prepare('SELECT id FROM talents WHERE id = ? LIMIT 1');
+        $st->execute([(int) $m['talent_id']]);
+        if (!$st->fetchColumn()) {
+            api_galat('tidak_ketemu', 'Talent tidak ditemukan.', 404);
+        }
+        return [(int) $m['talent_id'], null];
+    }
+    if ($peran === 'talent' && (int) ($m['customer_id'] ?? 0) > 0) {
+        $st = $pdo->prepare('SELECT 1 FROM orders WHERE talent_id = ? AND customer_id = ? LIMIT 1');
+        $st->execute([$saya, (int) $m['customer_id']]);
+        if (!$st->fetchColumn()) {
+            api_galat('tidak_ketemu', 'Customer tidak ditemukan.', 404);
+        }
+        return [(int) $m['customer_id'], null];
+    }
+    api_galat('isian_kurang', 'Pilih siapa yang dilaporkan.');
+}
+
+/** POST /lapor {order_id|talent_id|customer_id, sumber, alasan, keterangan, blokir?} */
+function rute_lapor(): void
+{
+    $masuk = api_wajib_masuk();
+    api_rem('lapor_' . $masuk['peran'] . (int) $masuk['akun']['id'], 10, 3600);
+    require_once __DIR__ . '/../includes/laporan.php';
+    $m = api_masukan();
+    [$lawan, $orderId] = api_lapor_lawan($masuk, $m);
+    $pdo = api_db();
+    $h = laporan_buat($pdo, (string) $masuk['peran'], (int) $masuk['akun']['id'], $lawan, $orderId,
+        (string) ($m['sumber'] ?? 'profil'), (string) ($m['alasan'] ?? ''), (string) ($m['keterangan'] ?? ''));
+    if (!$h['ok']) {
+        api_galat('lapor_gagal', (string) $h['pesan'], 422);
+    }
+    if (!empty($m['blokir'])) {
+        blokir_pasang($pdo, (string) $masuk['peran'], (int) $masuk['akun']['id'], $lawan);
+    }
+    api_jawab(['kode' => $h['kode'], 'diblokir' => !empty($m['blokir'])]);
+}
+
+/** POST /blokir {order_id|talent_id|customer_id} */
+function rute_blokir(): void
+{
+    $masuk = api_wajib_masuk();
+    require_once __DIR__ . '/../includes/laporan.php';
+    [$lawan] = api_lapor_lawan($masuk, api_masukan());
+    blokir_pasang(api_db(), (string) $masuk['peran'], (int) $masuk['akun']['id'], $lawan);
+    api_jawab(['diblokir' => true]);
+}
+
+/** POST /blokir/lepas {id} */
+function rute_blokir_lepas(): void
+{
+    $masuk = api_wajib_masuk();
+    require_once __DIR__ . '/../includes/laporan.php';
+    $id = (int) (api_masukan()['id'] ?? 0);
+    blokir_lepas(api_db(), (string) $masuk['peran'], (int) $masuk['akun']['id'], $id);
+    api_jawab(['dilepas' => true]);
+}
+
+/** GET /blokir -> daftar akun yang saya blokir */
+function rute_blokir_daftar(): void
+{
+    $masuk = api_wajib_masuk();
+    require_once __DIR__ . '/../includes/laporan.php';
+    $hasil = [];
+    foreach (blokir_daftar(api_db(), (string) $masuk['peran'], (int) $masuk['akun']['id']) as $b) {
+        $hasil[] = ['id' => (int) $b['id'], 'nama' => (string) $b['nama'], 'sejak' => api_waktu($b['created_at'])];
+    }
+    api_jawab(['blokir' => $hasil, 'alasan' => LAPORAN_ALASAN]);
 }

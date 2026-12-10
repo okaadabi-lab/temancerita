@@ -8,6 +8,7 @@ import '../komponen.dart';
 import '../main.dart';
 import '../sesi.dart';
 import '../tema.dart';
+import 'lapor.dart';
 import 'ruang_chat.dart';
 import 'order_detail.dart';
 
@@ -769,6 +770,7 @@ class _TabProfilState extends State<_TabProfil> {
       const JudulBagian('Akun'),
       GrupMenu(anak: [
         BarisMenu(ikon: Icons.password_rounded, judul: 'Ganti password', onTap: _gantiSandi),
+        BarisMenu(ikon: Icons.block_rounded, judul: 'Customer yang diblokir', onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LayarBlokir()))),
         BarisMenu(ikon: Icons.logout_rounded, judul: 'Keluar', onTap: () => konfirmasiKeluar(context)),
       ]),
     ]);

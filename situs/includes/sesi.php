@@ -103,6 +103,13 @@ function sesi_siap(PDO $pdo): bool
             INDEX idx_order (order_id, id),
             INDEX idx_status (status)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        /* Indikator mengetik (10 Des 2026). */
+        if (!$pdo->query("SHOW COLUMNS FROM sesi_order LIKE 'mengetik_customer'")->fetch()) {
+            $pdo->exec("ALTER TABLE sesi_order
+                ADD COLUMN mengetik_customer DATETIME NULL,
+                ADD COLUMN mengetik_talent DATETIME NULL,
+                ADD COLUMN diakhiri_sisa_detik INT NULL");
+        }
         /* Pesan suara (8 Des 2026): tabel yang dibuat sebelum fitur ini
            belum punya kolomnya. */
         $kolom = $pdo->query("SHOW COLUMNS FROM chat_pesan LIKE 'jenis'")->fetch();
@@ -227,13 +234,16 @@ function sesi_tutup(PDO $pdo, array $order, string $alasan): void
         ->execute([sesi_kini(), $orderId]);
 
     $teks = [
-        'waktu_habis' => 'Waktu sesi habis. Chat dan panggilan ditutup otomatis. Terima kasih sudah cerita di TemanCerita.',
-        'selesai'     => 'Sesi ditandai selesai. Chat sekarang hanya bisa dibaca.',
-        'batal'       => 'Order ini dibatalkan. Chat ditutup.',
+        'waktu_habis'       => 'Waktu sesi habis. Chat dan panggilan ditutup otomatis. Terima kasih sudah cerita di TemanCerita.',
+        'selesai'           => 'Sesi ditandai selesai. Chat sekarang hanya bisa dibaca.',
+        'batal'             => 'Order ini dibatalkan. Chat ditutup.',
+        'diakhiri_customer' => 'Customer mengakhiri sesi lebih awal. Chat sekarang hanya bisa dibaca.',
+        'diakhiri_talent'   => 'Talent mengakhiri sesi lebih awal. Chat sekarang hanya bisa dibaca.',
+        'diblokir'          => 'Sesi ditutup karena salah satu pihak memblokir. Admin akan meninjau kalau ada laporan.',
     ][$alasan] ?? 'Sesi ditutup.';
     sesi_pesan_sistem($pdo, $orderId, $teks);
 
-    if ($alasan === 'waktu_habis' && ($order['status'] ?? '') === 'pending') {
+    if (in_array($alasan, ['waktu_habis', 'diakhiri_customer', 'diakhiri_talent'], true) && ($order['status'] ?? '') === 'pending') {
         try {
             require_once __DIR__ . '/orders.php';
             update_order_status($pdo, $orderId, (int) $order['talent_id'], 'completed');
@@ -428,6 +438,10 @@ function sesi_kirim_pesan(PDO $pdo, array $order, string $dari, string $teks): a
     if (!sesi_terbuka($order, $sesi)) {
         return ['ok' => false, 'pesan' => 'Sesi ini sudah ditutup.'];
     }
+    if (sesi_terblokir($pdo, $order)) {
+        return ['ok' => false, 'pesan' => 'Kamu tidak bisa mengirim pesan ke akun ini.'];
+    }
+    $pdo->prepare("UPDATE sesi_order SET mengetik_{$dari} = NULL WHERE order_id = ?")->execute([(int) $order['id']]);
     $pdo->prepare('INSERT INTO chat_pesan (order_id, pengirim, teks, created_at) VALUES (?, ?, ?, ?)')
         ->execute([(int) $order['id'], $dari, $teks, sesi_kini()]);
     $id = (int) $pdo->lastInsertId();
@@ -490,6 +504,9 @@ function sesi_kirim_suara(PDO $pdo, array $order, string $dari, array $f, int $d
     $sesi = sesi_periksa($pdo, $order);
     if (!sesi_terbuka($order, $sesi)) {
         return ['ok' => false, 'pesan' => 'Sesi ini sudah ditutup.'];
+    }
+    if (sesi_terblokir($pdo, $order)) {
+        return ['ok' => false, 'pesan' => 'Kamu tidak bisa mengirim pesan ke akun ini.'];
     }
     $durasi = max(1, min(SESI_SUARA_MAKS_DETIK, $durasi));
     $nama = (int) $order['id'] . '_' . bin2hex(random_bytes(12)) . '.m4a';
@@ -565,6 +582,9 @@ function sesi_panggil(PDO $pdo, array $order, string $dari, string $jenis): arra
     if (!sesi_terbuka($order, $sesi)) {
         return ['ok' => false, 'pesan' => 'Sesi ini sudah ditutup.'];
     }
+    if (sesi_terblokir($pdo, $order)) {
+        return ['ok' => false, 'pesan' => 'Kamu tidak bisa menelepon akun ini.'];
+    }
     $ada = sesi_panggilan_aktif($pdo, (int) $order['id']);
     if ($ada) {
         return ['ok' => true, 'panggilan' => $ada];
@@ -625,4 +645,55 @@ function sesi_panggilan_aksi(PDO $pdo, array $order, string $oleh, int $panggila
     }
     $st->execute([$panggilanId, (int) $order['id']]);
     return ['ok' => true, 'panggilan' => $st->fetch(PDO::FETCH_ASSOC)];
+}
+
+/* ── Blokir, mengetik, akhiri lebih awal (10 Des 2026) ─────────────────── */
+
+function sesi_terblokir(PDO $pdo, array $order): bool
+{
+    require_once __DIR__ . '/laporan.php';
+    return blokir_ada($pdo, (int) $order['customer_id'], (int) $order['talent_id']);
+}
+
+/** Tandai pihak ini sedang mengetik. Dianggap berhenti setelah 6 detik tanpa sinyal baru. */
+function sesi_mengetik(PDO $pdo, array $order, string $peran): void
+{
+    $kolom = $peran === 'talent' ? 'mengetik_talent' : 'mengetik_customer';
+    $pdo->prepare("UPDATE sesi_order SET {$kolom} = ? WHERE order_id = ? AND ditutup_pada IS NULL")
+        ->execute([sesi_kini(), (int) $order['id']]);
+}
+
+function sesi_lawan_mengetik(array $sesi, string $peran): bool
+{
+    $kolom = $peran === 'talent' ? 'mengetik_customer' : 'mengetik_talent';
+    return !empty($sesi[$kolom]) && strtotime((string) $sesi[$kolom]) >= time() - 6;
+}
+
+/**
+ * Akhiri sesi lebih awal oleh customer atau talent. Order ditandai selesai
+ * seperti biasa. Sisa waktunya dicatat; kalau talent yang mengakhiri
+ * dengan sisa lebih dari 10 menit, admin dikabari supaya bisa dicek.
+ */
+function sesi_akhiri_awal(PDO $pdo, array $order, string $oleh): array
+{
+    $sesi = sesi_periksa($pdo, $order);
+    if (!sesi_terbuka($order, $sesi)) {
+        return ['ok' => false, 'pesan' => 'Sesi ini sudah ditutup.'];
+    }
+    $sisa = !empty($sesi['berakhir_pada']) ? max(0, strtotime((string) $sesi['berakhir_pada']) - time()) : ((int) $order['duration_minutes']) * 60;
+    $pdo->prepare('UPDATE sesi_order SET diakhiri_sisa_detik = ? WHERE order_id = ?')->execute([$sisa, (int) $order['id']]);
+    sesi_tutup($pdo, $order, $oleh === 'talent' ? 'diakhiri_talent' : 'diakhiri_customer');
+
+    if ($oleh === 'talent' && $sisa > 600) {
+        sesi_telegram($pdo, '⚠️ <b>Talent mengakhiri sesi lebih awal</b>  #' . (int) $order['id']
+            . "
+Talent: <b>" . htmlspecialchars((string) $order['talent_name'], ENT_QUOTES) . '</b>'
+            . "
+Sisa waktu: " . intdiv($sisa, 60) . ' menit');
+    }
+    $lawan = $oleh === 'talent' ? 'customer' : 'talent';
+    sesi_push($pdo, $lawan, (int) $order[$lawan . '_id'], 'Sesi diakhiri',
+        ($oleh === 'talent' ? (string) $order['talent_name'] : (string) $order['customer_name']) . ' mengakhiri sesi lebih awal.',
+        ['jenis' => 'chat', 'tujuan' => 'chat', 'order_id' => (int) $order['id']]);
+    return ['ok' => true];
 }

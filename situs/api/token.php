@@ -175,3 +175,25 @@ function api_wajib_masuk(?string $peranWajib = null): array
 
     return ['token' => $baris, 'peran' => $peran, 'akun' => $data];
 }
+
+/**
+ * Seperti api_wajib_masuk, tetapi tidak menolak tamu. Dipakai endpoint publik
+ * yang isinya sedikit berbeda untuk pengguna yang masuk (misalnya daftar
+ * talent tanpa talent yang diblokir). Token yang rusak dianggap tamu.
+ */
+function api_masuk_opsional(): ?array
+{
+    $mentah = token_dari_header();
+    if ($mentah === '') {
+        return null;
+    }
+    try {
+        $baris = token_baca(api_db(), $mentah);
+    } catch (Throwable $e) {
+        return null;
+    }
+    if ($baris === null) {
+        return null;
+    }
+    return ['peran' => (string) $baris['peran'], 'id' => (int) $baris['user_id']];
+}
