@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 if (!defined('TC_API')) { http_response_code(404); exit; }
 
+require_once __DIR__ . '/../includes/booking.php';
 require_once __DIR__ . '/../includes/orders.php';
 require_once __DIR__ . '/../includes/services.php';
 require_once __DIR__ . '/../includes/tarif.php';
@@ -143,6 +144,8 @@ function rute_dasbor_talent(): void
         'jadwal'  => array_map(static fn ($h, $j) => ['hari' => (int) $h, 'label' => HARI_LABELS[(int) $h] ?? '', 'mulai' => $j['mulai'], 'selesai' => $j['selesai']], array_keys($jadwal), $jadwal),
         'tarif'   => $tarif,
         'profil_publik' => talent_url_profil($t),
+        /* Booking terjadwal yang harus dijawab, tenggat terdekat dulu. */
+        'booking_perlu_jawab' => array_map('tal_bentuk_order', booking_perlu_jawab($pdo, $id)),
     ]);
 }
 
@@ -246,7 +249,19 @@ function rute_dasbor_customer(): void
         $saldo = null;
     }
 
+    require_once __DIR__ . '/../includes/booking.php';
+    $booking = [];
+    try {
+        booking_periksa_semua($pdo, 10);
+        foreach (booking_customer_aktif($pdo, $id) as $b) {
+            $booking[] = cust_bentuk_order($b, (string) ($b['talent_name'] ?? '')) + ['talent_foto' => api_url_berkas($b['talent_photo'] ?? null)];
+        }
+    } catch (Throwable $e) {
+        error_log('[booking] dasbor customer: ' . $e->getMessage());
+    }
+
     api_jawab([
+        'booking'      => $booking,
         'hitung'       => $hitung,
         'belum_bayar'  => array_slice($belumBayar, 0, 5),
         'belum_rating' => array_slice($belumRating, 0, 5),

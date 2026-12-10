@@ -110,6 +110,18 @@ function booking_kini(): int
     return time();
 }
 
+/** "20.00 WIB" (jam server = WIB). */
+function booking_jam(int $ts): string
+{
+    return date('H.i', $ts) . ' WIB';
+}
+
+/** Jam ruang ngobrol booking dibuka. */
+function booking_ruang_buka(array $o): int
+{
+    return strtotime((string) $o['jadwal_mulai']) - BOOKING_BUKA_RUANG_MENIT * 60;
+}
+
 function booking_waktu(int $ts): string
 {
     return date('Y-m-d H:i:s', $ts);
@@ -396,7 +408,7 @@ function booking_setelah_dibayar(PDO $pdo, int $orderId): void
     $pdo->prepare("UPDATE orders SET booking_status = 'menunggu', booking_batas = ? WHERE id = ? AND booking_status IS NULL")
         ->execute([booking_waktu($batas), $orderId]);
     booking_push($pdo, 'talent', (int) $o['talent_id'], 'Booking baru, jawab dalam 1 jam',
-        booking_nama($pdo, 'customer', (int) $o['customer_id']) . ' booking ' . booking_ringkas($o) . '. Terima atau tolak sebelum ' . date('H:i', $batas) . '.', $orderId);
+        booking_nama($pdo, 'customer', (int) $o['customer_id']) . ' booking ' . booking_ringkas($o) . '. Terima atau tolak sebelum pukul ' . booking_jam($batas) . '.', $orderId);
 }
 
 function booking_ambil(PDO $pdo, int $orderId): ?array
@@ -414,7 +426,7 @@ function booking_ringkas(array $o): string
     $bulan = ['', 'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
     $m = strtotime((string) $o['jadwal_mulai']);
     $s = strtotime((string) $o['jadwal_selesai']);
-    return $hari[(int) date('N', $m)] . ' ' . date('j', $m) . ' ' . $bulan[(int) date('n', $m)] . ', ' . date('H:i', $m) . '-' . date('H:i', $s)
+    return $hari[(int) date('N', $m)] . ' ' . date('j', $m) . ' ' . $bulan[(int) date('n', $m)] . ', ' . date('H.i', $m) . '-' . date('H.i', $s)
         . ' (' . order_service_label($o, false) . ')';
 }
 
@@ -464,7 +476,7 @@ function booking_jawab(PDO $pdo, int $orderId, int $talentId, string $aksi, stri
             return ['ok' => false, 'error' => 'Booking ini baru saja berubah. Muat ulang.'];
         }
         booking_push($pdo, 'customer', (int) $o['customer_id'], 'Booking dikonfirmasi',
-            booking_nama($pdo, 'talent', $talentId) . ' menerima booking ' . booking_ringkas($o) . '. Ruang ngobrol dibuka 10 menit sebelum mulai.', $orderId);
+            booking_nama($pdo, 'talent', $talentId) . ' menerima booking ' . booking_ringkas($o) . '. Ruang ngobrol dibuka pukul ' . booking_jam(booking_ruang_buka($o)) . '.', $orderId);
         return ['ok' => true, 'error' => null, 'booking_status' => 'dikonfirmasi'];
     }
     if ($aksi === 'tolak') {
@@ -562,9 +574,12 @@ function booking_periksa_semua(PDO $pdo, int $maks = 50): array
         if ($tandai->rowCount() !== 1) {
             continue;
         }
-        $jam = date('H:i', strtotime((string) $o['jadwal_mulai']));
-        booking_push($pdo, 'customer', (int) $o['customer_id'], 'Booking mulai ' . $jam, 'Sesi dengan ' . booking_nama($pdo, 'talent', (int) $o['talent_id']) . ' mulai pukul ' . $jam . '. Ruang ngobrol sudah bisa dibuka.', (int) $o['id']);
-        booking_push($pdo, 'talent', (int) $o['talent_id'], 'Booking mulai ' . $jam, 'Sesi dengan ' . booking_nama($pdo, 'customer', (int) $o['customer_id']) . ' mulai pukul ' . $jam . '. Siap-siap ya.', (int) $o['id']);
+        /* Pengingat H-15: ruang baru dibuka H-10, jadi jangan bilang sudah
+           terbuka. Contoh: "Sesi mulai pukul 20.00 WIB. Ruang ngobrol dibuka
+           pukul 19.50 WIB." */
+        $isi = 'Sesi mulai pukul ' . booking_jam(strtotime((string) $o['jadwal_mulai'])) . '. Ruang ngobrol dibuka pukul ' . booking_jam(booking_ruang_buka($o)) . '.';
+        booking_push($pdo, 'customer', (int) $o['customer_id'], 'Booking dengan ' . booking_nama($pdo, 'talent', (int) $o['talent_id']) . ' sebentar lagi', $isi, (int) $o['id']);
+        booking_push($pdo, 'talent', (int) $o['talent_id'], 'Booking dengan ' . booking_nama($pdo, 'customer', (int) $o['customer_id']) . ' sebentar lagi', $isi, (int) $o['id']);
         $hasil['diingatkan']++;
     }
     return $hasil;
@@ -586,7 +601,7 @@ function booking_ruang_terbuka(array $o, ?int $kini = null): array
     }
     $mulai = strtotime((string) $o['jadwal_mulai']);
     if ($kini < $mulai - BOOKING_BUKA_RUANG_MENIT * 60) {
-        return ['boleh' => false, 'pesan' => 'Ruang ngobrol dibuka pukul ' . date('H:i', $mulai - BOOKING_BUKA_RUANG_MENIT * 60) . ', 10 menit sebelum booking mulai.'];
+        return ['boleh' => false, 'pesan' => 'Sesi mulai pukul ' . booking_jam($mulai) . '. Ruang ngobrol dibuka pukul ' . booking_jam($mulai - BOOKING_BUKA_RUANG_MENIT * 60) . '.'];
     }
     return ['boleh' => true, 'pesan' => null];
 }
@@ -600,7 +615,7 @@ function booking_status_label(array $o): string
     $b = (string) ($o['booking_status'] ?? '');
     switch ((string) $o['status']) {
         case 'awaiting_payment':
-            return 'Menunggu pembayaran';
+            return booking_tahap($o) === 'bukti_diperiksa' ? 'Bukti sedang diperiksa' : 'Menunggu pembayaran';
         case 'expired':
             return 'Tidak dibayar, slot dilepas';
         case 'completed':
@@ -611,6 +626,34 @@ function booking_status_label(array $o): string
             return $b === 'ditolak' ? 'Ditolak talent, uang ke saldo' : ($b === 'kedaluwarsa' ? 'Tidak dijawab talent, uang ke saldo' : 'Dibatalkan');
     }
     return order_status_label((string) $o['status']);
+}
+
+/**
+ * Tahap booking dari sisi customer, satu kata:
+ *   bayar            belum bayar dan belum kirim bukti
+ *   bukti_diperiksa  bukti QRIS terkirim / memilih saldo, admin belum memeriksa
+ *   menunggu_talent  pembayaran sah, talent belum menjawab
+ *   dikonfirmasi     talent menerima
+ *   ditolak | kedaluwarsa  uang kembali ke Dompet Saldo
+ *   dilepas          tidak dibayar, slot dilepas
+ *   selesai | dibatalkan
+ */
+function booking_tahap(array $o): string
+{
+    $b = (string) ($o['booking_status'] ?? '');
+    switch ((string) $o['status']) {
+        case 'awaiting_payment':
+            return (!empty($o['bukti_bayar']) || !empty($o['bayar_saldo_pada'])) ? 'bukti_diperiksa' : 'bayar';
+        case 'expired':
+            return 'dilepas';
+        case 'completed':
+            return 'selesai';
+        case 'pending':
+            return $b === 'dikonfirmasi' ? 'dikonfirmasi' : 'menunggu_talent';
+        case 'cancelled':
+            return in_array($b, ['ditolak', 'kedaluwarsa'], true) ? $b : 'dibatalkan';
+    }
+    return 'dibatalkan';
 }
 
 /** Bagian "booking" di JSON order untuk aplikasi. null untuk order biasa. */
@@ -628,5 +671,65 @@ function booking_api(array $o): ?array
         'batas_jawab'  => !empty($o['booking_batas']) ? date('c', strtotime((string) $o['booking_batas'])) : null,
         'alasan'       => (string) ($o['booking_alasan'] ?? ''),
         'ruang'        => booking_ruang_terbuka($o),
+        'ruang_buka'   => date('c', booking_ruang_buka($o)),
+        'tahap'        => booking_tahap($o),
+        /* Pengembalian ke Dompet Saldo (ditolak / tidak dijawab). */
+        'refund'       => (($o['refund_alasan'] ?? '') === 'booking' && !empty($o['refund_pada'])) ? [
+            'jumlah'  => (int) ($o['refund_jumlah'] ?? $o['total_price']),
+            'ke'      => 'saldo',
+            'pada'    => date('c', strtotime((string) $o['refund_pada'])),
+        ] : null,
     ];
+}
+
+/**
+ * Booking yang menunggu jawaban talent, tenggat terdekat dulu. Dipakai di
+ * bagian paling atas dashboard talent (aplikasi dan website).
+ */
+function booking_perlu_jawab(PDO $pdo, int $talentId): array
+{
+    if (!booking_siap($pdo)) {
+        return [];
+    }
+    $st = $pdo->prepare("SELECT o.*, c.name AS customer_name FROM orders o JOIN customers c ON c.id = o.customer_id
+        WHERE o.talent_id = ? AND o.status = 'pending' AND o.booking_status = 'menunggu'
+        ORDER BY o.booking_batas ASC, o.id ASC");
+    $st->execute([$talentId]);
+    return $st->fetchAll(PDO::FETCH_ASSOC);
+}
+
+/**
+ * Booking customer yang masih berjalan, atau yang baru saja berakhir
+ * (ditolak / tidak dijawab dalam 7 hari terakhir, supaya status uangnya
+ * terlihat). Jam mulai terdekat dulu.
+ */
+function booking_customer_aktif(PDO $pdo, int $customerId): array
+{
+    if (!booking_siap($pdo)) {
+        return [];
+    }
+    $st = $pdo->prepare("SELECT o.*, t.name AS talent_name, t.photo_path AS talent_photo FROM orders o JOIN talents t ON t.id = o.talent_id
+        WHERE o.customer_id = ? AND o.jadwal_mulai IS NOT NULL AND (
+            o.status IN ('awaiting_payment', 'pending')
+            OR (o.status = 'cancelled' AND o.booking_status IN ('ditolak', 'kedaluwarsa') AND o.booking_dijawab_pada >= ?)
+        )
+        ORDER BY (o.status = 'cancelled') ASC, o.jadwal_mulai ASC");
+    $st->execute([$customerId, booking_waktu(booking_kini() - 7 * 86400)]);
+    return $st->fetchAll(PDO::FETCH_ASSOC);
+}
+
+/** Urutkan daftar order: booking yang perlu dijawab talent paling atas, sisanya tetap. */
+function booking_urut_talent(array $orders): array
+{
+    $atas = [];
+    $bawah = [];
+    foreach ($orders as $o) {
+        if (($o['status'] ?? '') === 'pending' && ($o['booking_status'] ?? '') === 'menunggu') {
+            $atas[] = $o;
+        } else {
+            $bawah[] = $o;
+        }
+    }
+    usort($atas, static fn ($a, $b) => strcmp((string) $a['booking_batas'], (string) $b['booking_batas']));
+    return array_merge($atas, $bawah);
 }

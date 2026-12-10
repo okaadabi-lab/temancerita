@@ -109,7 +109,7 @@ function rute_talent_order_daftar(): void
        lencana angka merah hilang sendiri tanpa tombol tambahan. */
     $pdo->prepare('UPDATE talents SET orders_seen_at = NOW() WHERE id = ?')->execute([$id]);
 
-    api_jawab(['order' => array_map('tal_bentuk_order', $daftar)]);
+    api_jawab(['order' => array_map('tal_bentuk_order', booking_urut_talent($daftar))]);
 }
 
 /** POST /akun/booking {order_id, aksi: terima|tolak, alasan?} */

@@ -90,7 +90,7 @@ class _LayarPesananState extends State<LayarPesanan> {
                                     Text('${o['layanan_label']} · ${durasiTeks((o['durasi_menit'] as num).toInt())} · #${o['id']}', style: const TextStyle(color: W.teks2, fontSize: 13)),
                                     BarisJadwal(o['booking'] as Map?),
                                     const SizedBox(height: 8),
-                                    Lencana(status == 'awaiting_payment' ? 'Menunggu bayar' : '${o['status_label']}', warna: warnaStatus(status)),
+                                    Lencana(status == 'awaiting_payment' && o['booking'] == null ? 'Menunggu bayar' : '${o['status_label']}', warna: warnaStatus(status)),
                                     if (status == 'completed' && talentId != null && talentId > 0)
                                       TextButton(
                                         onPressed: () => Navigator.of(context).push(

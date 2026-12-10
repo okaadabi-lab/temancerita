@@ -221,7 +221,15 @@ $talent = current_talent($pdo) ?: $talent;
 $nyawaInfo = nyawa_status($pdo, (int) $talent['id']);
 $modeOnline = online_mode($talent);
 
-$orders = get_talent_orders($pdo, (int) $talent['id']);
+require_once __DIR__ . '/includes/booking.php';
+try {
+    booking_periksa_semua($pdo, 10);
+} catch (Throwable $e) {
+    error_log('[booking] periksa: ' . $e->getMessage());
+}
+/* Booking yang harus dijawab selalu paling atas (11 Des 2026). */
+$orders = booking_urut_talent(get_talent_orders($pdo, (int) $talent['id']));
+$bookingJawab = booking_perlu_jawab($pdo, (int) $talent['id']);
 /* Order yang belum dibayar sengaja dipisah dari $orders, bukan digabung.
    Semua hitungan penghasilan, level, dan statistik di halaman ini memakai
    $orders, dan order yang belum tentu jadi tidak boleh ikut dihitung. */
@@ -867,6 +875,34 @@ function dt_ikon(string $nama): string
         <?php if ($flash): ?>
             <div class="alert alert-<?= e($flash['type']) ?>"><div><?= e($flash['message']) ?></div></div>
         <?php endif; ?>
+        <?php if ($bookingJawab): ?>
+            <div class="alert alert-error" id="booking-jawab" style="display:block">
+                <strong>📅 <?= count($bookingJawab) ?> booking menunggu jawabanmu</strong>
+                <?php foreach ($bookingJawab as $bj): ?>
+                    <div style="margin-top:10px;padding-top:10px;border-top:1px solid rgba(0,0,0,.08)">
+                        <b>#<?= (int) $bj['id'] ?> · <?= e($bj['customer_name']) ?></b> · <?= e(booking_ringkas($bj)) ?>
+                        <br><small>Jawab sebelum pukul <b><?= e(booking_jam(strtotime((string) $bj['booking_batas']))) ?></b> (<?= e(date('j M', strtotime((string) $bj['booking_batas']))) ?>). Kalau tidak dijawab, booking batal otomatis dan uang customer kembali ke saldonya.</small>
+                        <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">
+                            <form method="post" style="display:inline">
+                                <?= csrf_field() ?>
+                                <input type="hidden" name="action" value="booking_jawab">
+                                <input type="hidden" name="order_id" value="<?= (int) $bj['id'] ?>">
+                                <input type="hidden" name="aksi" value="terima">
+                                <button type="submit" class="dt-tombol kecil utama">Terima</button>
+                            </form>
+                            <form method="post" style="display:inline" onsubmit="var a=prompt('Tolak booking #<?= (int) $bj['id'] ?>? Uang customer kembali ke saldonya dan nyawamu tidak berkurang.\n\nAlasan (boleh dikosongkan):','');if(a===null)return false;this.alasan.value=a;return true;">
+                                <?= csrf_field() ?>
+                                <input type="hidden" name="action" value="booking_jawab">
+                                <input type="hidden" name="order_id" value="<?= (int) $bj['id'] ?>">
+                                <input type="hidden" name="aksi" value="tolak">
+                                <input type="hidden" name="alasan" value="">
+                                <button type="submit" class="dt-tombol kecil">Tolak</button>
+                            </form>
+                        </div>
+                    </div>
+                <?php endforeach; ?>
+            </div>
+        <?php endif; ?>
 
         <?php if ($disetujui && !$nyawaInfo['ditangguhkan'] && $modeOnline === 'offline'): ?>
             <div class="alert alert-error"><div><b>Kamu sedang Offline, profilmu tidak tampil di website.</b> Pilih <b>Online</b> di kanan atas saat siap menerima order, atau <b>Otomatis</b> supaya profilmu tampil sendiri di jam aktifmu.</div></div>
@@ -1250,10 +1286,10 @@ function dt_ikon(string $nama): string
                                     <div class="o-meta">
                                         <span class="o-layanan"><?= e(order_service_label($o)) ?></span><?= e(durasi_label((int) $o['duration_minutes'], (string) ($o['service_code'] ?? 'chat'))) ?>
                                         <br><small><?= date('d M Y H:i', strtotime($o['created_at'])) ?><?php if ($o['status'] === 'completed' && !empty($o['completed_at'])): ?> · selesai <?= date('d M H:i', strtotime($o['completed_at'])) ?><?php endif; ?></small>
-                                        <?php if (!empty($o['jadwal_mulai'])): require_once __DIR__ . '/includes/booking.php'; ?>
+                                        <?php if (!empty($o['jadwal_mulai'])): ?>
                                             <br><b>📅 Booking <?= e(booking_ringkas($o)) ?></b> · <?= e(booking_status_label($o)) ?>
                                             <?php if (($o['booking_status'] ?? '') === 'menunggu' && $o['status'] === 'pending'): ?>
-                                                <br><small style="color:#B3261E;font-weight:700">Jawab sebelum pukul <?= date('H:i', strtotime((string) $o['booking_batas'])) ?>. Kalau tidak dijawab, booking batal otomatis.</small>
+                                                <br><small style="color:#B3261E;font-weight:700">Jawab sebelum pukul <?= e(booking_jam(strtotime((string) $o['booking_batas']))) ?>. Kalau tidak dijawab, booking batal otomatis.</small>
                                             <?php endif; ?>
                                         <?php endif; ?>
                                         <?php if (!empty($o['rating_value'])): ?>

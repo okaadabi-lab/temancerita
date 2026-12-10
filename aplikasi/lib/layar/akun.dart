@@ -10,6 +10,7 @@ import 'ceri.dart';
 import 'dompet.dart';
 import 'lapor.dart';
 import 'masuk.dart';
+import 'booking.dart';
 import 'order_detail.dart';
 import 'talent.dart';
 
@@ -147,7 +148,23 @@ class _LayarAkunState extends State<LayarAkun> {
     final terakhir = (r['terakhir'] as Map?)?.cast<String, dynamic>();
     final lv = (r['level'] as Map?)?.cast<String, dynamic>();
     Color warna(String? hex) => Color(int.tryParse('FF${(hex ?? '#93AEE0').replaceFirst('#', '')}', radix: 16) ?? 0xFF93AEE0);
+    final booking = ((r['booking'] as List?) ?? []).cast<Map<String, dynamic>>();
     return [
+      if (booking.isNotEmpty) ...[
+        const JudulBagian('Booking'),
+        for (final o in booking)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(20),
+              onTap: () async {
+                await Navigator.of(context).push(MaterialPageRoute(builder: (_) => DetailPesanan(id: (o['id'] as num).toInt())));
+                _muatSaldo();
+              },
+              child: KartuBooking(booking: o['booking'] as Map, total: o['total'] as num),
+            ),
+          ),
+      ],
       if (belumBayar.isNotEmpty || belumRating.isNotEmpty) ...[
         const JudulBagian('Yang perlu kamu lakukan'),
         Kartu(

@@ -2,6 +2,7 @@
 require_once __DIR__ . '/includes/config.php';
 require_once __DIR__ . '/includes/db.php';
 require_once __DIR__ . '/includes/functions.php';
+require_once __DIR__ . '/includes/booking.php';
 require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/includes/orders.php';
 require_once __DIR__ . '/includes/level-customer.php';
@@ -108,6 +109,13 @@ function dc_ikon(string $nama): string
 
 function dc_status(array $o): array
 {
+    if (!empty($o['jadwal_mulai'])) {
+        $t = booking_tahap($o);
+        return [[
+            'bayar' => 'kuning', 'bukti_diperiksa' => 'kuning', 'menunggu_talent' => 'biru', 'dikonfirmasi' => 'biru',
+            'ditolak' => 'redup', 'kedaluwarsa' => 'redup', 'dilepas' => 'redup', 'selesai' => 'hijau', 'dibatalkan' => 'redup',
+        ][$t] ?? 'redup', booking_status_label($o)];
+    }
     if (!empty($o['refund_pada'])) {
         return ['redup', 'Dana dikembalikan'];
     }
@@ -466,6 +474,17 @@ details.tips ul{margin:0 0 16px;padding-left:18px;font-size:13.5px;color:var(--t
                                         <div class="o-meta">
                                             <span class="o-layanan"><?= e(order_service_label($o)) ?></span><?= e(durasi_label((int) $o['duration_minutes'], (string) ($o['service_code'] ?? 'chat'))) ?>
                                             <br><small>#<?= (int) $o['id'] ?> · <?= date('d M Y H:i', strtotime($o['created_at'])) ?><?php if ($o['status'] === 'completed' && !empty($o['completed_at'])): ?> · selesai <?= date('d M H:i', strtotime($o['completed_at'])) ?><?php endif; ?></small>
+                                            <?php if (!empty($o['jadwal_mulai'])): $tahapB = booking_tahap($o); ?>
+                                                <br><b>📅 <?= e(booking_ringkas($o)) ?></b>
+                                                <br><small><?php
+                                                    if ($tahapB === 'bukti_diperiksa') { echo 'Bukti bayar sedang diperiksa admin. Slot jam ini tetap ditahan untukmu.'; }
+                                                    elseif ($tahapB === 'bayar') { echo 'Bayar dulu supaya jam ini tidak dilepas (30 menit sejak pesanan dibuat).'; }
+                                                    elseif ($tahapB === 'menunggu_talent') { echo 'Talent menjawab paling lambat pukul ' . e(booking_jam(strtotime((string) $o['booking_batas']))) . '. Kalau ditolak atau tidak dijawab, uangmu otomatis masuk ke Dompet Saldo.'; }
+                                                    elseif ($tahapB === 'dikonfirmasi') { echo 'Dikonfirmasi talent. Ruang ngobrol dibuka pukul ' . e(booking_jam(booking_ruang_buka($o))) . '.'; }
+                                                    elseif ($tahapB === 'ditolak' || $tahapB === 'kedaluwarsa') { echo e(format_rupiah((int) ($o['refund_jumlah'] ?? $o['total_price']))) . ' sudah masuk ke Dompet Saldo.' . (!empty($o['booking_alasan']) && $tahapB === 'ditolak' ? ' Alasan talent: ' . e((string) $o['booking_alasan']) : ''); }
+                                                    elseif ($tahapB === 'dilepas') { echo 'Tidak dibayar, jam ini sudah dilepas.'; }
+                                                ?></small>
+                                            <?php endif; ?>
                                             <?php if (order_perlu_dialihkan($o)): ?><br><small class="o-alih">Talent berhalangan. Pembayaranmu aman, admin sedang mengalihkan pesanan ini ke talent lain.</small>
                                             <?php elseif (!empty($o['dialihkan_ke'])): ?><br><small class="o-alih">Talent berhalangan, pesananmu sudah dialihkan ke talent lain (lihat order nomor <?= (int) $o['dialihkan_ke'] ?>).</small>
                                             <?php elseif (!empty($o['dialihkan_dari'])): ?><br><small class="o-alih">Pengganti order nomor <?= (int) $o['dialihkan_dari'] ?>. Sudah dibayar, tidak perlu bayar lagi.</small><?php endif; ?>

@@ -42,6 +42,9 @@ String _tgl(int tambah) {
 }
 
 final _booking = {
+  'tahap': 'menunggu_talent',
+  'ruang_buka': '2026-12-14T19:50:00+07:00',
+  'refund': null,
   'mulai': '2026-12-14T20:00:00+07:00',
   'selesai': '2026-12-14T21:00:00+07:00',
   'ringkas': 'Sen 14 Des, 20:00-21:00 (Voice Call)',
@@ -131,22 +134,28 @@ void main() {
   });
 
   testWidgets('kartu booking customer', (t) async {
-    t.view.physicalSize = const Size(1170, 2340);
+    t.view.physicalSize = const Size(1170, 4200);
     t.view.devicePixelRatio = 3;
     await t.pumpWidget(_app(
       Scaffold(
         body: ListView(padding: const EdgeInsets.all(16), children: [
-          KartuBooking(booking: {..._booking, 'status': ''}, total: 30000),
-          const SizedBox(height: 12),
+          KartuJawabBooking(daftar: [
+            {'id': 20, 'customer_nama': 'Rani', 'booking': _booking},
+          ], segarkan: () async {}),
           KartuBooking(booking: _booking, total: 30000),
           const SizedBox(height: 12),
+          KartuBooking(booking: {..._booking, 'status': '', 'tahap': 'bukti_diperiksa', 'status_label': 'Bukti sedang diperiksa'}, total: 30000),
+          const SizedBox(height: 12),
           KartuBooking(
-            booking: {..._booking, 'status': 'dikonfirmasi', 'ruang': {'boleh': false, 'pesan': 'Ruang ngobrol dibuka pukul 19:50, 10 menit sebelum booking mulai.'}},
+            booking: {..._booking, 'status': 'dikonfirmasi', 'tahap': 'dikonfirmasi', 'status_label': 'Dikonfirmasi', 'ruang': {'boleh': false, 'pesan': 'Sesi mulai pukul 20.00 WIB. Ruang ngobrol dibuka pukul 19.50 WIB.'}},
             total: 30000,
             bukaChat: () {},
           ),
           const SizedBox(height: 12),
-          KartuBooking(booking: {..._booking, 'status': 'ditolak', 'alasan': 'ada kuliah'}, total: 30000),
+          KartuBooking(
+            booking: {..._booking, 'status': 'ditolak', 'tahap': 'ditolak', 'status_label': 'Ditolak talent, uang ke saldo', 'alasan': 'ada kuliah', 'refund': {'jumlah': 30000, 'ke': 'saldo', 'pada': '2026-12-10T15:02:00+07:00'}},
+            total: 30000,
+          ),
         ]),
       ),
       'customer',
@@ -166,6 +175,7 @@ void main() {
       }
       expect(find.text('Terima'), findsOneWidget);
       expect(find.text('Tolak'), findsOneWidget);
+      expect(find.textContaining('15.22 WIB'), findsOneWidget);
       await expectLater(find.byType(MaterialApp), matchesGoldenFile('golden/booking_talent.png'));
       await t.pumpWidget(const SizedBox());
     }, () => _klien);

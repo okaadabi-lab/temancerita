@@ -127,7 +127,10 @@ class _TabBerandaState extends State<_TabBeranda> {
     final warnaLevel = Color(int.tryParse('FF${'${lv['warna']}'.replaceFirst('#', '')}', radix: 16) ?? 0xFFC0C8D8);
     final baru = _n(st['order_baru']).toInt();
 
+    final jawab = ((d['booking_perlu_jawab'] as List?) ?? []).cast<Map<String, dynamic>>();
+
     return _daftar([
+      KartuJawabBooking(daftar: jawab, segarkan: widget.muat),
       Container(
         padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
