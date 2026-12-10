@@ -23,6 +23,14 @@ on:
       - 'aplikasi/**'
       - '.github/workflows/build-aplikasi.yml'
   workflow_dispatch:
+    inputs:
+      situs:
+        description: 'Tersambung ke server mana'
+        type: choice
+        default: asli
+        options:
+          - asli
+          - uji
 
 concurrency:
   group: build-aplikasi-${{ github.ref }}
@@ -74,30 +82,46 @@ jobs:
       - name: Periksa kode
         run: flutter analyze --no-fatal-infos --no-fatal-warnings
 
+      # Build uji tersambung ke uji.temanceritaa.com. APK-nya tidak menyimpan
+      # kunci situs uji; penguji mengetik kunci itu saat pertama dibuka.
+      - name: Pilih server
+        run: |
+          if [ "${{ inputs.situs }}" = "uji" ]; then
+            echo "DEFINE=--dart-define=SITUS=https://uji.temanceritaa.com" >> "$GITHUB_ENV"
+            echo "LABEL=-UJI" >> "$GITHUB_ENV"
+          else
+            echo "DEFINE=" >> "$GITHUB_ENV"
+            echo "LABEL=" >> "$GITHUB_ENV"
+          fi
+
       - name: Build APK tes (arm64 + armv7)
-        run: flutter build apk --release --split-per-abi --target-platform android-arm64,android-arm
+        run: flutter build apk --release --split-per-abi --target-platform android-arm64,android-arm $DEFINE
 
       - name: Build AAB Play Store
+        if: inputs.situs != 'uji'
         run: flutter build appbundle --release
 
       - name: Beri nama hasil build
         run: |
           VERSI=$(grep '^version:' pubspec.yaml | sed 's/version: //; s/+.*//')
           mkdir -p ../hasil
-          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk ../hasil/TemanCerita-$VERSI-tes.apk
-          cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk ../hasil/TemanCerita-$VERSI-tes-hp-lama.apk
-          cp build/app/outputs/bundle/release/app-release.aab ../hasil/TemanCerita-$VERSI.aab
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk ../hasil/TemanCerita-$VERSI$LABEL-tes.apk
+          cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk ../hasil/TemanCerita-$VERSI$LABEL-tes-hp-lama.apk
+          if [ -f build/app/outputs/bundle/release/app-release.aab ]; then
+            cp build/app/outputs/bundle/release/app-release.aab ../hasil/TemanCerita-$VERSI.aab
+          fi
           echo "VERSI=$VERSI" >> "$GITHUB_ENV"
 
       - uses: actions/upload-artifact@v5
         with:
-          name: TemanCerita-${{ env.VERSI }}-apk-tes
+          name: TemanCerita-${{ env.VERSI }}${{ env.LABEL }}-apk-tes
           path: |
             hasil/*-tes.apk
             hasil/*-tes-hp-lama.apk
           retention-days: 30
 
       - uses: actions/upload-artifact@v5
+        if: inputs.situs != 'uji'
         with:
           name: TemanCerita-${{ env.VERSI }}-aab-playstore
           path: hasil/*.aab
