@@ -7,6 +7,7 @@ import '../komponen.dart';
 import '../sesi.dart';
 import '../tema.dart';
 import 'lapor.dart';
+import 'contoh_suara.dart';
 import 'masuk.dart';
 import 'order_detail.dart';
 
@@ -172,6 +173,10 @@ class _DetailTalentState extends State<DetailTalent> {
                   warna: W.emas,
                 ),
               ]),
+              if (data['contoh_suara'] is Map) ...[
+                const SizedBox(height: 14),
+                TombolContohSuara(talentId: (data['id'] as num).toInt(), data: data['contoh_suara'] as Map),
+              ],
               if ((data['bio'] ?? '').toString().trim().isNotEmpty) ...[
                 const JudulBagian('Tentang'),
                 Text('${data['bio']}', style: const TextStyle(fontSize: 15, height: 1.6, color: W.teks2)),

@@ -9,6 +9,7 @@ import '../main.dart';
 import '../sesi.dart';
 import '../tema.dart';
 import 'booking.dart';
+import 'contoh_suara.dart';
 import 'lapor.dart';
 import 'ruang_chat.dart';
 import 'order_detail.dart';
@@ -771,6 +772,15 @@ class _TabProfilState extends State<_TabProfil> {
       TextField(controller: kota, decoration: const InputDecoration(labelText: 'Kota')),
       const SizedBox(height: 12),
       FilledButton(onPressed: sibuk ? null : _simpan, child: const Text('Simpan profil')),
+      const JudulBagian('Contoh suara'),
+      GrupMenu(anak: [
+        BarisMenu(
+          ikon: Icons.graphic_eq_rounded,
+          judul: 'Contoh suara',
+          ket: 'Rekam perkenalan 15-30 detik untuk profilmu',
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LayarContohSuara())),
+        ),
+      ]),
       const JudulBagian('Akun'),
       GrupMenu(anak: [
         BarisMenu(ikon: Icons.password_rounded, judul: 'Ganti password', onTap: _gantiSandi),
