@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import 'layar/akun.dart';
+import 'layar/kunci_uji.dart';
 import 'layar/beranda.dart';
 import 'layar/chat.dart';
 import 'layar/panggilan.dart';
@@ -29,8 +30,10 @@ Future<void> main() async {
     systemNavigationBarIconBrightness: Brightness.light,
   ));
   final sesi = Sesi();
+  /* Build uji: kunci situs uji harus ada sebelum memanggil server. */
+  if (situsUji) Api.i.kunciUji = await GerbangUji.muatKunci();
   runApp(ChangeNotifierProvider.value(value: sesi, child: const AplikasiTemanCerita()));
-  sesi.muat();
+  if (!situsUji || Api.i.kunciUji != null) sesi.muat();
 }
 
 class AplikasiTemanCerita extends StatelessWidget {
@@ -42,8 +45,17 @@ class AplikasiTemanCerita extends StatelessWidget {
       navigatorKey: navigator,
       debugShowCheckedModeBanner: false,
       theme: temaTemanCerita(),
-      home: Consumer<Sesi>(builder: (_, s, __) => s.siap ? Cangkang(key: ValueKey(s.peran ?? 'tamu')) : const _Pembuka()),
+      builder: situsUji ? (_, w) => Banner(message: 'UJI', location: BannerLocation.topEnd, color: const Color(0xFFF5A524), child: w!) : null,
+      home: situsUji ? const GerbangUji(anak: _Beranda()) : const _Beranda(),
     );
+  }
+}
+
+class _Beranda extends StatelessWidget {
+  const _Beranda();
+  @override
+  Widget build(BuildContext context) {
+    return Consumer<Sesi>(builder: (_, s, __) => s.siap ? Cangkang(key: ValueKey(s.peran ?? 'tamu')) : const _Pembuka());
   }
 }
 

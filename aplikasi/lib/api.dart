@@ -8,6 +8,9 @@ const versiAplikasi = '2.4.0';
 /// Alamat server. Build uji memakai --dart-define=SITUS=https://uji.temanceritaa.com
 const situs = String.fromEnvironment('SITUS', defaultValue: 'https://temanceritaa.com');
 
+/// Build uji: alamat servernya bukan website asli. Situs uji dijaga kunci.
+const situsUji = situs != 'https://temanceritaa.com';
+
 class ApiGalat implements Exception {
   ApiGalat(this.pesan, {this.status = 0, this.kode = ''});
   final String pesan;
@@ -27,10 +30,16 @@ class Api {
   String? token;
   void Function()? saatTokenMati;
 
+  /// Kunci situs uji, hanya di build uji. Diketik penguji di HP, tidak
+  /// pernah ditanam di APK. Dikirim lewat header X-TC-Uji-Kunci.
+  String? kunciUji;
+  void Function()? saatKunciUjiSalah;
+
   Map<String, String> get kepala => {
         'Accept': 'application/json',
         'X-TC-App': versiAplikasi,
         if (token != null) 'Authorization': 'Bearer $token',
+        if (kunciUji != null) 'X-TC-Uji-Kunci': kunciUji!,
       };
 
   Uri _uri(String jalur, [Map<String, String>? q]) => Uri.parse('$dasar/$jalur').replace(queryParameters: (q == null || q.isEmpty) ? null : q);
@@ -100,6 +109,11 @@ class Api {
     try {
       j = jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, dynamic>;
     } catch (_) {
+      /* Gerbang situs uji menjawab 403 berupa halaman HTML, bukan JSON. */
+      if (situsUji && r.statusCode == 403) {
+        saatKunciUjiSalah?.call();
+        throw ApiGalat('Kunci situs uji salah atau sudah diganti.', status: 403, kode: 'kunci_uji');
+      }
       throw ApiGalat('Server sedang gangguan (${r.statusCode}). Coba lagi sebentar.', status: r.statusCode);
     }
     if (j['ok'] == true) {
