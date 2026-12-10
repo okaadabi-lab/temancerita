@@ -19,7 +19,7 @@ require_once __DIR__ . '/offline.php';
  * @param string $serviceCode kode dari TC_LAYANAN untuk order online (chat, voice_call, ...)
  * @return array{success: bool, errors: string[], order_id: ?int}
  */
-function create_order(PDO $pdo, int $customerId, int $talentId, int $durationMinutes, string $serviceType = 'online', string $serviceCode = 'chat'): array
+function create_order(PDO $pdo, int $customerId, int $talentId, int $durationMinutes, string $serviceType = 'online', string $serviceCode = 'chat', bool $booking = false): array
 {
     $serviceType = $serviceType === 'offline' ? 'offline' : 'online';
 
@@ -51,7 +51,7 @@ function create_order(PDO $pdo, int $customerId, int $talentId, int $durationMin
     /* Lapor & blokir (10 Des 2026): pasangan yang saling memblokir tidak
        bisa membuat order baru, dari aplikasi maupun website. */
     require_once __DIR__ . '/laporan.php';
-    if (blokir_ada($pdo, $customerId, $talentId)) {
+    if (blokir_akun_ada($pdo, $customerId, $talentId)) {
         return ['success' => false, 'errors' => ['Kamu tidak bisa memesan talent ini.'], 'order_id' => null];
     }
 
@@ -90,14 +90,17 @@ function create_order(PDO $pdo, int $customerId, int $talentId, int $durationMin
     /* Kalau customer ini sudah punya order yang belum dibayar untuk talent dan
        layanan yang sama, jangan bikin baris baru. Tombol Pesan yang ditekan
        berkali-kali dulu bisa membuat belasan order kosong dalam semenit. */
+    /* Booking terjadwal (includes/booking.php) selalu baris baru, karena jam
+       mulainya bisa berbeda; order biasa yang menunggu bayar tidak dipakai
+       ulang untuk booking, dan sebaliknya. */
     $ada = $pdo->prepare(
         "SELECT id FROM orders
           WHERE customer_id = ? AND talent_id = ? AND service_type = ? AND service_code = ? AND duration_minutes = ?
-            AND status = 'awaiting_payment'
+            AND status = 'awaiting_payment'" . (order_ada_kolom_jadwal($pdo) ? ' AND jadwal_mulai IS NULL' : '') . "
           ORDER BY id DESC LIMIT 1"
     );
     $ada->execute([$customerId, $talentId, $serviceType, $serviceCode, $durationMinutes]);
-    $lama = $ada->fetchColumn();
+    $lama = $booking ? false : $ada->fetchColumn();
     if ($lama !== false) {
         return ['success' => true, 'errors' => [], 'order_id' => (int) $lama, 'dipakai_ulang' => true];
     }
@@ -114,6 +117,21 @@ function create_order(PDO $pdo, int $customerId, int $talentId, int $durationMin
     $stmt->execute([$customerId, $talentId, $durationMinutes, $rate, $total, $hargaAsli, $diskon, $persen, 'awaiting_payment', $serviceType, $serviceCode]);
 
     return ['success' => true, 'errors' => [], 'order_id' => (int) $pdo->lastInsertId(), 'dipakai_ulang' => false];
+}
+
+/** Kolom booking terjadwal sudah ada di tabel orders? (tanpa membuatnya) */
+function order_ada_kolom_jadwal(PDO $pdo): bool
+{
+    static $ada = null;
+    if ($ada === true) {
+        return true;
+    }
+    try {
+        $pdo->query('SELECT jadwal_mulai FROM orders LIMIT 0');
+        return $ada = true;
+    } catch (Throwable $e) {
+        return false;
+    }
 }
 
 /** Label layanan sebuah baris order (kompatibel dengan order lama tanpa service_code). */
@@ -188,8 +206,32 @@ function order_tandai_dibayar(PDO $pdo, int $orderId): array
         return ['success' => false, 'errors' => ['Order #' . $orderId . ' sudah berstatus ' . order_status_label((string) $order['status']) . '.']];
     }
 
+    /* Booking terjadwal yang sudah dilepas (tidak dibayar 30 menit) hanya
+       boleh dihidupkan lagi kalau slotnya belum diambil orang lain. */
+    if (!empty($order['jadwal_mulai']) && $order['status'] === 'expired') {
+        require_once __DIR__ . '/booking.php';
+        if (booking_bentrok($pdo, (int) $order['talent_id'], strtotime((string) $order['jadwal_mulai']), strtotime((string) $order['jadwal_selesai']), $orderId)) {
+            return ['success' => false, 'errors' => ['Slot booking #' . $orderId . ' sudah diambil customer lain. Kembalikan uangnya lewat Dompet Saldo (koreksi) atau minta customer memilih jam lain.']];
+        }
+    }
+
     $persen = level_persen_untuk_order($pdo, (int) $order['talent_id']);
     $pdo->prepare("UPDATE orders SET status = 'pending', paid_at = NOW(), talent_persen = ? WHERE id = ?")->execute([$persen, $orderId]);
+
+    /* Booking terjadwal: buka jendela konfirmasi 1 jam untuk talent. Notifikasi
+       "Booking baru" dikirim dari sana, jadi notifikasi order biasa dilewati. */
+    if (!empty($order['jadwal_mulai'])) {
+        require_once __DIR__ . '/booking.php';
+        booking_setelah_dibayar($pdo, $orderId);
+        try {
+            require_once __DIR__ . '/meta-pixel.php';
+            pixel_purchase($pdo, $orderId);
+        } catch (Throwable $e) {
+            error_log('[order] pixel gagal: ' . $e->getMessage());
+        }
+        order_kabari_telegram($pdo, 'dibayar', $orderId);
+        return ['success' => true, 'errors' => []];
+    }
 
     /* Inilah saat order jadi nyata buat talent, jadi ini juga saat yang tepat
        membunyikan HP-nya. Sebelum pembayaran dikonfirmasi, order belum tentu
@@ -326,6 +368,23 @@ function update_order_status(PDO $pdo, int $orderId, int $talentId, string $newS
     }
     if ($order['status'] !== 'pending') {
         return ['success' => false, 'errors' => ['Order ini sudah tidak berstatus pending.']];
+    }
+
+    /* Booking terjadwal: yang belum dijawab ditolak lewat booking_jawab()
+       (uang customer ke saldo, nyawa talent utuh), dan tidak bisa ditandai
+       selesai sebelum jam mulainya. */
+    if (!empty($order['jadwal_mulai'])) {
+        require_once __DIR__ . '/booking.php';
+        if (($order['booking_status'] ?? '') === 'menunggu') {
+            if ($newStatus === 'completed') {
+                return ['success' => false, 'errors' => ['Terima booking ini dulu sebelum menandainya selesai.']];
+            }
+            $j = booking_jawab($pdo, $orderId, $talentId, 'tolak', 'Talent membatalkan sebelum menerima.');
+            return $j['ok'] ? ['success' => true, 'errors' => [], 'ajakan' => null, 'nyawa' => null] : ['success' => false, 'errors' => [$j['error']]];
+        }
+        if ($newStatus === 'completed' && strtotime((string) $order['jadwal_mulai']) > time()) {
+            return ['success' => false, 'errors' => ['Booking ini belum dimulai. Tandai selesai setelah sesinya berjalan.']];
+        }
     }
 
     /* Syarat status masih 'pending' ditaruh di UPDATE, bukan cuma di

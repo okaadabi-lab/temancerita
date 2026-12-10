@@ -10,6 +10,7 @@
 declare(strict_types=1);
 if (!defined('TC_API')) { http_response_code(404); exit; }
 
+require_once __DIR__ . '/../includes/booking.php';
 require_once __DIR__ . '/../includes/orders.php';
 require_once __DIR__ . '/../includes/services.php';
 require_once __DIR__ . '/../includes/saldo.php';
@@ -30,7 +31,8 @@ function tal_bentuk_order(array $o): array
             : null,
         'talent_persen' => isset($o['talent_persen']) ? (int) $o['talent_persen'] : null,
         'status'        => (string) $o['status'],
-        'status_label'  => order_status_label((string) $o['status']),
+        'status_label'  => booking_status_label($o),
+        'booking'       => booking_api($o),
         'layanan'       => (string) ($o['service_code'] ?? ''),
         'layanan_label' => order_service_label($o, false),
         'jenis'         => (string) ($o['service_type'] ?? 'online'),
@@ -96,6 +98,11 @@ function rute_talent_order_daftar(): void
     $pdo  = api_db();
     $id   = (int) $sesi['akun']['id'];
 
+    try {
+        booking_periksa_semua($pdo, 10);
+    } catch (Throwable $e) {
+        error_log('[booking] periksa: ' . $e->getMessage());
+    }
     $daftar = get_talent_orders($pdo, $id);
 
     /* Membuka daftar order sama dengan membacanya. Menandai di sini membuat
@@ -103,6 +110,25 @@ function rute_talent_order_daftar(): void
     $pdo->prepare('UPDATE talents SET orders_seen_at = NOW() WHERE id = ?')->execute([$id]);
 
     api_jawab(['order' => array_map('tal_bentuk_order', $daftar)]);
+}
+
+/** POST /akun/booking {order_id, aksi: terima|tolak, alasan?} */
+function rute_talent_booking_jawab(): void
+{
+    $sesi = api_wajib_masuk('talent');
+    $orderId = api_angka('order_id');
+    $aksi = api_teks('aksi');
+    if ($orderId <= 0 || !in_array($aksi, ['terima', 'tolak'], true)) {
+        api_galat('isian_kurang', 'Pilih booking dan jawabannya.');
+    }
+    $pdo = api_db();
+    $h = booking_jawab($pdo, $orderId, (int) $sesi['akun']['id'], $aksi, api_teks('alasan', ''));
+    if (!$h['ok']) {
+        api_galat('booking_gagal', (string) $h['error'], 409);
+    }
+    $st = $pdo->prepare('SELECT o.*, c.name AS customer_name FROM orders o JOIN customers c ON c.id = o.customer_id WHERE o.id = ?');
+    $st->execute([$orderId]);
+    api_jawab(['order' => tal_bentuk_order($st->fetch())]);
 }
 
 /** POST /akun/order/status */

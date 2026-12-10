@@ -181,7 +181,29 @@ function sesi_jenis_panggilan(array $order): array
 /** Masih bisa chat/telepon? Order harus sudah dibayar dan sesinya belum ditutup. */
 function sesi_terbuka(array $order, array $sesi): bool
 {
-    return ($order['status'] ?? '') === 'pending' && empty($sesi['ditutup_pada']);
+    if (($order['status'] ?? '') !== 'pending' || !empty($sesi['ditutup_pada'])) {
+        return false;
+    }
+    /* Booking terjadwal (10 Des 2026): ruangnya baru dibuka setelah talent
+       menerima, mulai 10 menit sebelum jam booking. */
+    if (!empty($order['jadwal_mulai'])) {
+        require_once __DIR__ . '/booking.php';
+        return booking_ruang_terbuka($order)['boleh'];
+    }
+    return true;
+}
+
+/** Kalimat untuk pengguna saat ruang ngobrol tidak bisa dipakai. */
+function sesi_pesan_tertutup(array $order): string
+{
+    if (!empty($order['jadwal_mulai']) && ($order['status'] ?? '') === 'pending') {
+        require_once __DIR__ . '/booking.php';
+        $r = booking_ruang_terbuka($order);
+        if (!$r['boleh']) {
+            return (string) $r['pesan'];
+        }
+    }
+    return 'Sesi ini sudah ditutup.';
 }
 
 /** Pesan sistem di dalam chat (jam mulai, sisa waktu, sesi ditutup). */
@@ -436,7 +458,7 @@ function sesi_kirim_pesan(PDO $pdo, array $order, string $dari, string $teks): a
     }
     $sesi = sesi_periksa($pdo, $order);
     if (!sesi_terbuka($order, $sesi)) {
-        return ['ok' => false, 'pesan' => 'Sesi ini sudah ditutup.'];
+        return ['ok' => false, 'pesan' => sesi_pesan_tertutup($order)];
     }
     if (sesi_terblokir($pdo, $order)) {
         return ['ok' => false, 'pesan' => 'Kamu tidak bisa mengirim pesan ke akun ini.'];
@@ -503,7 +525,7 @@ function sesi_kirim_suara(PDO $pdo, array $order, string $dari, array $f, int $d
     }
     $sesi = sesi_periksa($pdo, $order);
     if (!sesi_terbuka($order, $sesi)) {
-        return ['ok' => false, 'pesan' => 'Sesi ini sudah ditutup.'];
+        return ['ok' => false, 'pesan' => sesi_pesan_tertutup($order)];
     }
     if (sesi_terblokir($pdo, $order)) {
         return ['ok' => false, 'pesan' => 'Kamu tidak bisa mengirim pesan ke akun ini.'];
@@ -580,7 +602,7 @@ function sesi_panggil(PDO $pdo, array $order, string $dari, string $jenis): arra
     }
     $sesi = sesi_periksa($pdo, $order);
     if (!sesi_terbuka($order, $sesi)) {
-        return ['ok' => false, 'pesan' => 'Sesi ini sudah ditutup.'];
+        return ['ok' => false, 'pesan' => sesi_pesan_tertutup($order)];
     }
     if (sesi_terblokir($pdo, $order)) {
         return ['ok' => false, 'pesan' => 'Kamu tidak bisa menelepon akun ini.'];
@@ -652,7 +674,7 @@ function sesi_panggilan_aksi(PDO $pdo, array $order, string $oleh, int $panggila
 function sesi_terblokir(PDO $pdo, array $order): bool
 {
     require_once __DIR__ . '/laporan.php';
-    return blokir_ada($pdo, (int) $order['customer_id'], (int) $order['talent_id']);
+    return blokir_akun_ada($pdo, (int) $order['customer_id'], (int) $order['talent_id']);
 }
 
 /** Tandai pihak ini sedang mengetik. Dianggap berhenti setelah 6 detik tanpa sinyal baru. */
@@ -678,7 +700,7 @@ function sesi_akhiri_awal(PDO $pdo, array $order, string $oleh): array
 {
     $sesi = sesi_periksa($pdo, $order);
     if (!sesi_terbuka($order, $sesi)) {
-        return ['ok' => false, 'pesan' => 'Sesi ini sudah ditutup.'];
+        return ['ok' => false, 'pesan' => sesi_pesan_tertutup($order)];
     }
     $sisa = !empty($sesi['berakhir_pada']) ? max(0, strtotime((string) $sesi['berakhir_pada']) - time()) : ((int) $order['duration_minutes']) * 60;
     $pdo->prepare('UPDATE sesi_order SET diakhiri_sisa_detik = ? WHERE order_id = ?')->execute([$sisa, (int) $order['id']]);

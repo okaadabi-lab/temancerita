@@ -94,7 +94,7 @@ function laporan_kode(int $id): string
  * Apakah customer dan talent ini saling terblokir (oleh siapa pun)?
  * Dipakai sebelum order, pesan, dan panggilan.
  */
-function blokir_ada(PDO $pdo, int $customerId, int $talentId): bool
+function blokir_akun_ada(PDO $pdo, int $customerId, int $talentId): bool
 {
     if (!laporan_siap($pdo)) {
         return false;
@@ -105,7 +105,7 @@ function blokir_ada(PDO $pdo, int $customerId, int $talentId): bool
 }
 
 /** Daftar talent yang diblokir customer ini (atau yang memblokirnya). */
-function blokir_talent_untuk_customer(PDO $pdo, int $customerId): array
+function blokir_akun_talent_untuk_customer(PDO $pdo, int $customerId): array
 {
     if (!laporan_siap($pdo)) {
         return [];
@@ -116,15 +116,15 @@ function blokir_talent_untuk_customer(PDO $pdo, int $customerId): array
 }
 
 /** Pasangan customer-talent dari peran pelaku dan lawannya. */
-function blokir_pasangan(string $peran, int $saya, int $lawan): array
+function blokir_akun_pasangan(string $peran, int $saya, int $lawan): array
 {
     return $peran === 'talent' ? [$lawan, $saya] : [$saya, $lawan];
 }
 
-function blokir_pasang(PDO $pdo, string $peran, int $saya, int $lawan): void
+function blokir_akun_pasang(PDO $pdo, string $peran, int $saya, int $lawan): void
 {
     laporan_siap($pdo);
-    [$c, $t] = blokir_pasangan($peran, $saya, $lawan);
+    [$c, $t] = blokir_akun_pasangan($peran, $saya, $lawan);
     $pdo->prepare('INSERT IGNORE INTO blokir_pengguna (customer_id, talent_id, oleh, created_at) VALUES (?, ?, ?, ?)')
         ->execute([$c, $t, $peran, date('Y-m-d H:i:s')]);
 
@@ -149,15 +149,15 @@ function blokir_pasang(PDO $pdo, string $peran, int $saya, int $lawan): void
 }
 
 /** Hanya membuka blokir yang dipasang oleh pihak ini sendiri. */
-function blokir_lepas(PDO $pdo, string $peran, int $saya, int $lawan): void
+function blokir_akun_lepas(PDO $pdo, string $peran, int $saya, int $lawan): void
 {
     laporan_siap($pdo);
-    [$c, $t] = blokir_pasangan($peran, $saya, $lawan);
+    [$c, $t] = blokir_akun_pasangan($peran, $saya, $lawan);
     $pdo->prepare('DELETE FROM blokir_pengguna WHERE customer_id = ? AND talent_id = ? AND oleh = ?')->execute([$c, $t, $peran]);
 }
 
 /** Daftar akun yang diblokir oleh pengguna ini (untuk layar pengaturan). */
-function blokir_daftar(PDO $pdo, string $peran, int $saya): array
+function blokir_akun_daftar(PDO $pdo, string $peran, int $saya): array
 {
     if (!laporan_siap($pdo)) {
         return [];

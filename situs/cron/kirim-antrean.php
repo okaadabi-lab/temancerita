@@ -107,6 +107,16 @@ try {
     cron_catat('pengingat order gagal: ' . $eIngat->getMessage());
 }
 
+/* Booking terjadwal: lepas slot yang tidak dibayar, kembalikan ke saldo
+   booking yang tidak dijawab talent dalam 1 jam, dan ingatkan booking yang
+   mulai 15 menit lagi. */
+try {
+    require_once __DIR__ . '/../includes/booking.php';
+    booking_periksa_semua($pdo, 50);
+} catch (Throwable $eBooking) {
+    cron_catat('periksa booking gagal: ' . $eBooking->getMessage());
+}
+
 /* Sesi chat/telepon di aplikasi yang tidak sedang dibuka siapa pun: tutup
    yang waktunya habis dan kirim peringatan lambat membalas. */
 try {

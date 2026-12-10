@@ -58,6 +58,16 @@ function api_sesi_bentuk_panggilan(?array $p, string $peran): ?array
     ];
 }
 
+/** Rincian booking terjadwal untuk layar chat, atau null untuk order biasa. */
+function api_sesi_booking(array $o): ?array
+{
+    if (empty($o['jadwal_mulai'])) {
+        return null;
+    }
+    require_once __DIR__ . '/../includes/booking.php';
+    return booking_api($o);
+}
+
 function api_sesi_bentuk_sesi(array $o, array $s): array
 {
     $sisa = null;
@@ -72,6 +82,9 @@ function api_sesi_bentuk_sesi(array $o, array $s): array
         'terbuka'      => sesi_terbuka($o, $s),
         'belum_mulai'  => empty($s['mulai_pada']),
         'alasan_tutup' => $s['alasan_tutup'] ?? null,
+        /* Booking terjadwal: kenapa ruangnya belum bisa dipakai, dan jamnya. */
+        'pesan_tertutup' => sesi_terbuka($o, $s) ? null : sesi_pesan_tertutup($o),
+        'booking'      => api_sesi_booking($o),
     ];
 }
 
@@ -409,7 +422,7 @@ function rute_lapor(): void
         api_galat('lapor_gagal', (string) $h['pesan'], 422);
     }
     if (!empty($m['blokir'])) {
-        blokir_pasang($pdo, (string) $masuk['peran'], (int) $masuk['akun']['id'], $lawan);
+        blokir_akun_pasang($pdo, (string) $masuk['peran'], (int) $masuk['akun']['id'], $lawan);
     }
     api_jawab(['kode' => $h['kode'], 'diblokir' => !empty($m['blokir'])]);
 }
@@ -420,7 +433,7 @@ function rute_blokir(): void
     $masuk = api_wajib_masuk();
     require_once __DIR__ . '/../includes/laporan.php';
     [$lawan] = api_lapor_lawan($masuk, api_masukan());
-    blokir_pasang(api_db(), (string) $masuk['peran'], (int) $masuk['akun']['id'], $lawan);
+    blokir_akun_pasang(api_db(), (string) $masuk['peran'], (int) $masuk['akun']['id'], $lawan);
     api_jawab(['diblokir' => true]);
 }
 
@@ -430,7 +443,7 @@ function rute_blokir_lepas(): void
     $masuk = api_wajib_masuk();
     require_once __DIR__ . '/../includes/laporan.php';
     $id = (int) (api_masukan()['id'] ?? 0);
-    blokir_lepas(api_db(), (string) $masuk['peran'], (int) $masuk['akun']['id'], $id);
+    blokir_akun_lepas(api_db(), (string) $masuk['peran'], (int) $masuk['akun']['id'], $id);
     api_jawab(['dilepas' => true]);
 }
 
@@ -440,7 +453,7 @@ function rute_blokir_daftar(): void
     $masuk = api_wajib_masuk();
     require_once __DIR__ . '/../includes/laporan.php';
     $hasil = [];
-    foreach (blokir_daftar(api_db(), (string) $masuk['peran'], (int) $masuk['akun']['id']) as $b) {
+    foreach (blokir_akun_daftar(api_db(), (string) $masuk['peran'], (int) $masuk['akun']['id']) as $b) {
         $hasil[] = ['id' => (int) $b['id'], 'nama' => (string) $b['nama'], 'sejak' => api_waktu($b['created_at'])];
     }
     api_jawab(['blokir' => $hasil, 'alasan' => LAPORAN_ALASAN]);

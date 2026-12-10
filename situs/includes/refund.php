@@ -185,7 +185,12 @@ function refund_keterangan(array $o): string
 {
     $alasan = REFUND_ALASAN[(string) ($o['refund_alasan'] ?? '')]['label'] ?? 'Refund';
     $jumlah = (int) ($o['refund_jumlah'] ?? $o['total_price'] ?? 0);
-    $teks = format_rupiah($jumlah) . (!empty($o['saldo_dipotong_pada']) ? ' dikembalikan ke saldo customer. ' : ' dikembalikan ke customer. ') . $alasan;
+    if (($o['refund_alasan'] ?? '') === 'booking') {
+        /* Booking terjadwal yang ditolak / tidak dijawab talent (includes/booking.php). */
+        $alasan = 'Booking ' . (($o['booking_status'] ?? '') === 'ditolak' ? 'ditolak talent' : 'tidak dijawab talent');
+    }
+    $keSaldo = !empty($o['saldo_dipotong_pada']) || ($o['refund_alasan'] ?? '') === 'booking';
+    $teks = format_rupiah($jumlah) . ($keSaldo ? ' dikembalikan ke saldo customer. ' : ' dikembalikan ke customer. ') . $alasan;
     if (!empty($o['refund_pada'])) {
         $teks .= ', ' . date('j M H:i', strtotime((string) $o['refund_pada']));
     }

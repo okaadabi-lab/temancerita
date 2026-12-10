@@ -80,7 +80,8 @@ switch (true) {
     /* ── Talent yang bisa dilihat siapa saja ───────────────────────────── */
     case $a === 'talent' && $b === 'saringan':   wajib('GET');   rute_talent_saringan();
     case $a === 'talent' && $b === '':           wajib('GET');   rute_talent_daftar();
-    case $a === 'talent' && ctype_digit($b):     wajib('GET');   rute_talent_detail((int) $b);
+    case $a === 'talent' && ctype_digit($b) && $c === 'slot': wajib('GET'); rute_talent_slot((int) $b);
+    case $a === 'talent' && ctype_digit($b) && $c === '':     wajib('GET');   rute_talent_detail((int) $b);
 
     /* ── Customer ─────────────────────────────────────────────────────── */
     case $a === 'customer' && $b === 'order' && $c === '':
@@ -102,6 +103,7 @@ switch (true) {
     case $a === 'customer' && $b === 'ringkasan':                          wajib('GET');  rute_dasbor_customer();
     case $a === 'akun' && $b === 'dashboard':    wajib('GET');   rute_talent_dashboard();
     case $a === 'akun' && $b === 'order' && $c === 'status': wajib('POST'); rute_talent_order_status();
+    case $a === 'akun' && $b === 'booking':      wajib('POST');  rute_talent_booking_jawab();
     case $a === 'akun' && $b === 'order':        wajib('GET');   rute_talent_order_daftar();
     case $a === 'akun' && $b === 'saldo' && $c === 'tarik':  wajib('POST'); rute_talent_saldo_tarik();
     case $a === 'akun' && $b === 'saldo' && $c === 'batal':  wajib('POST'); rute_talent_saldo_batal();

@@ -11,6 +11,7 @@ declare(strict_types=1);
 if (!defined('TC_API')) { http_response_code(404); exit; }
 
 require_once __DIR__ . '/../includes/orders.php';
+require_once __DIR__ . '/../includes/booking.php';
 require_once __DIR__ . '/../includes/services.php';
 require_once __DIR__ . '/../includes/tarif.php';
 require_once __DIR__ . '/../includes/level-customer.php';
@@ -168,7 +169,7 @@ function rute_talent_daftar(): void
     $tamu = api_masuk_opsional();
     if ($tamu && $tamu['peran'] === 'customer') {
         require_once __DIR__ . '/../includes/laporan.php';
-        $diblokir = array_flip(blokir_talent_untuk_customer($pdo, $tamu['id']));
+        $diblokir = array_flip(blokir_akun_talent_untuk_customer($pdo, $tamu['id']));
         if ($diblokir) {
             $semua = array_values(array_filter($semua, static fn ($t) => !isset($diblokir[(int) $t['id']])));
         }
@@ -225,7 +226,7 @@ function rute_talent_detail(int $id): void
     $tamu = api_masuk_opsional();
     if ($tamu && $tamu['peran'] === 'customer') {
         require_once __DIR__ . '/../includes/laporan.php';
-        $kartu['terblokir'] = blokir_ada($pdo, $tamu['id'], $id);
+        $kartu['terblokir'] = blokir_akun_ada($pdo, $tamu['id'], $id);
     }
 
     $ulasan = $pdo->prepare(
@@ -296,12 +297,22 @@ function rute_customer_order_buat(): void
         api_galat('isian_kurang', 'Pilih talent dan durasinya dulu.');
     }
 
-    $hasil = create_order($pdo, (int) $sesi['akun']['id'], $talentId, $menit, $jenis, $layanan);
+    /* Booking terjadwal (10 Des 2026): jadwal = 'YYYY-MM-DD HH:MM' jam server.
+       Kosong berarti pesan sekarang seperti biasa. */
+    $jadwal = api_teks('jadwal', '');
+    $hasil = $jadwal !== ''
+        ? booking_buat($pdo, $sesi['akun'], $talentId, $menit, $layanan, $jadwal)
+        : create_order($pdo, (int) $sesi['akun']['id'], $talentId, $menit, $jenis, $layanan);
     if (empty($hasil['success'])) {
         api_galat('order_gagal', $hasil['errors'][0] ?? 'Order gagal dibuat.', 422, ['semua' => $hasil['errors'] ?? []]);
     }
 
     $order = $hasil['order'] ?? null;
+    if (!$order && !empty($hasil['order_id'])) {
+        $cari = $pdo->prepare('SELECT * FROM orders WHERE id = ? AND customer_id = ?');
+        $cari->execute([(int) $hasil['order_id'], (int) $sesi['akun']['id']]);
+        $order = $cari->fetch();
+    }
     if (!$order) {
         $cari = $pdo->prepare('SELECT * FROM orders WHERE customer_id = ? ORDER BY id DESC LIMIT 1');
         $cari->execute([(int) $sesi['akun']['id']]);
@@ -340,20 +351,68 @@ function cust_bentuk_order(array $o, string $namaTalent = ''): array
         'diskon_persen' => (int) ($o['diskon_persen'] ?? 0),
         'total'         => (int) $o['total_price'],
         'status'        => (string) $o['status'],
-        'status_label'  => order_status_label((string) $o['status']),
+        'status_label'  => booking_status_label($o),
         'layanan'       => (string) ($o['service_code'] ?? ''),
         'layanan_label' => order_service_label($o, false),
         'jenis'         => (string) ($o['service_type'] ?? 'online'),
         'dibuat'        => api_waktu($o['created_at'] ?? null),
         'dibayar'       => api_waktu($o['paid_at'] ?? null),
         'selesai'       => api_waktu($o['completed_at'] ?? null),
+        /* null untuk order "sekarang"; berisi jam dan status untuk booking. */
+        'booking'       => booking_api($o),
     ];
+}
+
+/**
+ * GET /talent/{id}/slot?layanan=&durasi_menit=[&tanggal=YYYY-MM-DD]
+ *
+ * Tanpa tanggal: 14 hari ke depan dengan jumlah jam yang masih bisa dipesan.
+ * Dengan tanggal: daftar jam mulai (HH:MM) yang masih kosong. Dihitung di
+ * server dengan jam server, jadi tidak pernah menawarkan slot yang terisi.
+ */
+function rute_talent_slot(int $id): void
+{
+    $pdo = api_db();
+    $layanan = strtolower(api_teks('layanan', 'chat'));
+    $menit = api_angka('durasi_menit');
+    if (!booking_layanan_boleh($layanan, $menit)) {
+        api_galat('tidak_bisa_booking', 'Layanan atau durasi ini belum bisa dibooking untuk jam tertentu.', 422);
+    }
+    $st = $pdo->prepare('SELECT id, availability, services FROM talents WHERE id = ? AND is_approved = 1 AND is_active = 1 AND arsip_pada IS NULL');
+    $st->execute([$id]);
+    $t = $st->fetch();
+    if (!$t) {
+        api_galat('tidak_ada', 'Talent tidak ditemukan.', 404);
+    }
+    if (!in_array($layanan, talent_services($t), true)) {
+        api_galat('layanan_tutup', 'Talent ini tidak membuka layanan itu.', 422);
+    }
+    $tanggal = api_teks('tanggal', '');
+    $kini = time();
+    if ($tanggal !== '') {
+        api_jawab(['tanggal' => $tanggal, 'slot' => booking_slot_tersedia($pdo, $t, $tanggal, $menit, $kini)]);
+    }
+    $hari = [];
+    for ($i = 0; $i <= BOOKING_MAKS_HARI; $i++) {
+        $tg = date('Y-m-d', strtotime('+' . $i . ' day', $kini));
+        $hari[] = ['tanggal' => $tg, 'jumlah' => count(booking_slot_tersedia($pdo, $t, $tg, $menit, $kini))];
+    }
+    api_jawab([
+        'hari' => $hari,
+        'jadwal_teks' => availability_summary(availability_parse($t['availability'] ?? null)),
+        'aturan' => 'Booking minimal 2 jam dari sekarang, paling jauh 14 hari. Talent punya 1 jam untuk menerima setelah pembayaran dikonfirmasi. Kalau ditolak atau tidak dijawab, uangmu otomatis masuk ke Dompet Saldo. Booking yang sudah dibayar tidak bisa dibatalkan.',
+    ]);
 }
 
 /** GET /customer/order */
 function rute_customer_order_daftar(): void
 {
     $sesi = api_wajib_masuk('customer');
+    try {
+        booking_periksa_semua(api_db(), 10);
+    } catch (Throwable $e) {
+        error_log('[booking] periksa: ' . $e->getMessage());
+    }
     $daftar = get_customer_orders(api_db(), (int) $sesi['akun']['id']);
     api_jawab([
         'order' => array_map(static fn ($o) => cust_bentuk_order($o, (string) ($o['talent_name'] ?? '')) + [
