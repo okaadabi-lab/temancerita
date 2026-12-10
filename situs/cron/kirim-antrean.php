@@ -42,7 +42,10 @@ require_once __DIR__ . '/../includes/orders.php';
  * Kunci antar-proses supaya dua cron tidak mengirim antrean yang sama.
  * Kalau putaran sebelumnya masih jalan, putaran ini keluar diam-diam.
  */
-$kunciFile = sys_get_temp_dir() . '/tc-kirim-antrean.lock';
+/* Nama kunci memuat jejak folder: situs uji (public_html/uji) punya cron
+   sendiri di server yang sama, dan tidak boleh saling menunggu dengan cron
+   website asli. */
+$kunciFile = sys_get_temp_dir() . '/tc-kirim-antrean-' . substr(md5(__DIR__), 0, 8) . '.lock';
 $pegangan = fopen($kunciFile, 'c');
 if ($pegangan === false) {
     cron_catat('gagal membuka berkas kunci');
