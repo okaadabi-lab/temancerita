@@ -132,6 +132,12 @@ $navGrup = [
         'keamanan' => ['keamanan.php', 'Keamanan & login', 0, 'perisai'],
     ],
 ];
+/* Situs uji (uji.temanceritaa.com) tidak pernah mengirim email sungguhan,
+   jadi punya kotak surat sendiri. Di website asli konstanta ini tidak ada
+   dan menu ini tidak muncul. */
+if (defined('TC_LINGKUNGAN') && TC_LINGKUNGAN === 'uji') {
+    $navGrup['Pengaturan']['emailuji'] = ['email-uji.php', 'Kotak surat uji', 0, 'surat'];
+}
 if (admin_adalah_pemilik()) {
     /* QRIS menentukan ke mana uang customer masuk, kunci Google menentukan
        siapa bisa masuk ke akun customer, dan token Telegram menentukan ke
