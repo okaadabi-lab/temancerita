@@ -171,7 +171,7 @@ jobs:
 
       - uses: actions/upload-artifact@v5
         with:
-          name: TemanCerita-${{ env.VERSI }}${{ env.LABEL }}-apk-tes
+          name: TemanCerita-${{ env.VERSI }}${{ env.LABEL }}-${{ github.ref_name }}-${{ github.sha }}-apk-tes
           path: |
             hasil/*-tes.apk
             hasil/*-tes-hp-lama.apk
