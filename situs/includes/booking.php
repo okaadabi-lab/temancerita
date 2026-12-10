@@ -344,8 +344,11 @@ function booking_buat(PDO $pdo, array $customer, int $talentId, int $menit, stri
         }
         $id = (int) $h['order_id'];
         try {
-            $pdo->prepare('UPDATE orders SET jadwal_mulai = ?, jadwal_selesai = ? WHERE id = ?')
-                ->execute([booking_waktu($w['mulai']), booking_waktu($w['selesai']), $id]);
+            /* created_at ditulis ulang dengan jam PHP (WIB): batas tahan slot
+               30 menit dihitung dari kolom ini, dan zona jam sesi MySQL
+               belum tentu WIB. */
+            $pdo->prepare('UPDATE orders SET jadwal_mulai = ?, jadwal_selesai = ?, created_at = ? WHERE id = ?')
+                ->execute([booking_waktu($w['mulai']), booking_waktu($w['selesai']), booking_waktu(booking_kini()), $id]);
         } catch (Throwable $e) {
             /* Jangan tinggalkan order "sekarang" yang tidak diminta customer. */
             $pdo->prepare("UPDATE orders SET status = 'expired' WHERE id = ? AND status = 'awaiting_payment'")->execute([$id]);
