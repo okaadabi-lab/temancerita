@@ -4,12 +4,18 @@ import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
-const versiAplikasi = '2.4.0';
-/// Alamat server. Build uji memakai --dart-define=SITUS=https://uji.temanceritaa.com
-const situs = String.fromEnvironment('SITUS', defaultValue: 'https://temanceritaa.com');
+const versiAplikasi = '2.6.0';
 
-/// Build uji: alamat servernya bukan website asli. Situs uji dijaga kunci.
-const situsUji = situs != 'https://temanceritaa.com';
+/// Varian Android (flutter build --flavor asli|uji). Flutter mengisi
+/// FLUTTER_APP_FLAVOR sendiri dari --flavor, jadi alamat server tidak bisa
+/// tertukar lewat isian build lain: varian uji SELALU ke situs uji.
+const varian = String.fromEnvironment('FLUTTER_APP_FLAVOR', defaultValue: 'asli');
+
+/// Build uji (com.temanceritaa.app.uji): situsnya dijaga kunci.
+const situsUji = varian == 'uji';
+
+/// Alamat server.
+const situs = situsUji ? 'https://uji.temanceritaa.com' : 'https://temanceritaa.com';
 
 class ApiGalat implements Exception {
   ApiGalat(this.pesan, {this.status = 0, this.kode = ''});

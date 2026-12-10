@@ -20,6 +20,10 @@ android {
     compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
+    buildFeatures {
+        resValues = true
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -71,6 +75,26 @@ android {
         }
     }
 
+    /* Dua varian (11 Des 2026):
+       asli  com.temanceritaa.app      "TemanCerita"      -> temanceritaa.com
+       uji   com.temanceritaa.app.uji  "TemanCerita UJI"  -> uji.temanceritaa.com
+       ID berbeda membuat keduanya bisa terpasang bersamaan di satu HP dengan
+       data (login, kunci, cache) yang terpisah. Alamat server dipaksa sesuai
+       varian di lib/api.dart dan diperiksa lagi oleh workflow build. */
+    flavorDimensions += "server"
+    productFlavors {
+        create("asli") {
+            dimension = "server"
+            resValue("string", "app_name", "TemanCerita")
+        }
+        create("uji") {
+            dimension = "server"
+            applicationIdSuffix = ".uji"
+            versionNameSuffix = "-uji"
+            resValue("string", "app_name", "TemanCerita UJI")
+        }
+    }
+
     buildTypes {
         release {
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
@@ -86,6 +110,18 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+/* Firebase varian uji WAJIB dari proyek Firebase staging sendiri
+   (android/app/src/uji/google-services.json, diisi workflow dari secret
+   TC_UJI_GOOGLE_SERVICES). Konfigurasi produksi tidak pernah dipakai untuk
+   varian uji. Kalau berkasnya belum ada, langkah google-services varian uji
+   dilewati: aplikasi uji tetap jalan, hanya push notifikasinya mati. */
+val firebaseUji = file("src/uji/google-services.json").exists()
+tasks.configureEach {
+    if (!firebaseUji && name.startsWith("process") && name.contains("Uji") && name.endsWith("GoogleServices")) {
+        enabled = false
+    }
 }
 
 dependencies {

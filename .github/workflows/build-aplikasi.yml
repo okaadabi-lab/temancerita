@@ -25,12 +25,13 @@ on:
   workflow_dispatch:
     inputs:
       situs:
-        description: 'Tersambung ke server mana'
+        description: 'Varian: otomatis = asli dari main, uji dari branch lain'
         type: choice
-        default: asli
+        default: otomatis
         options:
-          - asli
+          - otomatis
           - uji
+          - asli
 
 concurrency:
   group: build-aplikasi-${{ github.ref }}
@@ -82,33 +83,89 @@ jobs:
       - name: Periksa kode
         run: flutter analyze --no-fatal-infos --no-fatal-warnings
 
-      # Build uji tersambung ke uji.temanceritaa.com. APK-nya tidak menyimpan
-      # kunci situs uji; penguji mengetik kunci itu saat pertama dibuka.
-      - name: Pilih server
+      # Dua varian (lihat android/app/build.gradle.kts):
+      #   asli  com.temanceritaa.app      -> https://temanceritaa.com      (hanya dari main)
+      #   uji   com.temanceritaa.app.uji  -> https://uji.temanceritaa.com  (bawaan branch lain)
+      # Alamat server ditentukan oleh --flavor di lib/api.dart, lalu diperiksa
+      # lagi di APK hasil build. Salah satu tidak cocok = build gagal.
+      - name: Tentukan varian
         run: |
-          if [ "${{ inputs.situs }}" = "uji" ]; then
-            echo "DEFINE=--dart-define=SITUS=https://uji.temanceritaa.com" >> "$GITHUB_ENV"
-            echo "LABEL=-UJI" >> "$GITHUB_ENV"
-          else
-            echo "DEFINE=" >> "$GITHUB_ENV"
-            echo "LABEL=" >> "$GITHUB_ENV"
+          PILIH="${{ inputs.situs }}"
+          [ -z "$PILIH" ] && PILIH=otomatis
+          if [ "$PILIH" = "otomatis" ]; then
+            if [ "$GITHUB_REF_NAME" = "main" ]; then PILIH=asli; else PILIH=uji; fi
           fi
+          case "$PILIH" in
+            uji)  PAKET=com.temanceritaa.app.uji; NAMA="TemanCerita UJI"; SITUS=https://uji.temanceritaa.com; LABEL=-UJI ;;
+            asli) PAKET=com.temanceritaa.app;     NAMA="TemanCerita";     SITUS=https://temanceritaa.com;     LABEL= ;;
+            *) echo "::error::Varian '$PILIH' tidak dikenal. Pilih otomatis, uji, atau asli."; exit 1 ;;
+          esac
+          if [ "$PILIH" = "asli" ] && [ "$GITHUB_REF_NAME" != "main" ]; then
+            echo "::error::Varian asli (website asli, com.temanceritaa.app) hanya boleh dibuild dari branch main. Branch ini: $GITHUB_REF_NAME. Pilih varian uji."
+            exit 1
+          fi
+          {
+            echo "VARIAN=$PILIH"; echo "PAKET=$PAKET"; echo "NAMA=$NAMA"; echo "SITUS=$SITUS"; echo "LABEL=$LABEL"
+          } >> "$GITHUB_ENV"
+          echo "Varian $PILIH -> $PAKET -> $SITUS"
+
+      # Firebase uji harus dari proyek Firebase staging sendiri. Isinya
+      # (google-services.json untuk com.temanceritaa.app.uji) disimpan di secret
+      # TC_UJI_GOOGLE_SERVICES. Konfigurasi produksi ditolak.
+      - name: Firebase varian uji
+        if: env.VARIAN == 'uji'
+        env:
+          GS: ${{ secrets.TC_UJI_GOOGLE_SERVICES }}
+        run: |
+          if [ -z "$GS" ]; then
+            echo "::warning::Secret TC_UJI_GOOGLE_SERVICES belum diisi. APK uji tetap dibuat, tapi push notification-nya mati."
+            exit 0
+          fi
+          mkdir -p android/app/src/uji
+          if echo "$GS" | head -c 1 | grep -q '{'; then echo "$GS" > android/app/src/uji/google-services.json; else echo "$GS" | base64 -d > android/app/src/uji/google-services.json; fi
+          python3 - <<'CEK'
+          import json, sys
+          d = json.load(open('android/app/src/uji/google-services.json'))
+          paket = [c['client_info']['android_client_info']['package_name'] for c in d.get('client', [])]
+          proyek = d.get('project_info', {}).get('project_id', '')
+          if 'com.temanceritaa.app.uji' not in paket:
+              sys.exit('::error::google-services.json uji tidak berisi aplikasi com.temanceritaa.app.uji (isinya: %s).' % paket)
+          if proyek == 'temancerita-e09c5':
+              sys.exit('::error::google-services.json uji berasal dari proyek Firebase PRODUKSI (temancerita-e09c5). Pakai proyek Firebase staging.')
+          print('Firebase uji: proyek', proyek)
+          CEK
 
       - name: Build APK tes (arm64 + armv7)
-        run: flutter build apk --release --split-per-abi --target-platform android-arm64,android-arm $DEFINE
+        run: flutter build apk --release --flavor "$VARIAN" --split-per-abi --target-platform android-arm64,android-arm
 
       - name: Build AAB Play Store
-        if: inputs.situs != 'uji'
-        run: flutter build appbundle --release
+        if: env.VARIAN == 'asli'
+        run: flutter build appbundle --release --flavor asli
+
+      - name: Periksa APK (ID aplikasi, nama, server)
+        run: |
+          APK=build/app/outputs/flutter-apk/app-arm64-v8a-$VARIAN-release.apk
+          [ -f "$APK" ] || { echo "::error::APK $APK tidak ditemukan."; exit 1; }
+          AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
+          INFO=$("$AAPT" dump badging "$APK")
+          echo "$INFO" | grep -E "^package:|^application-label:" 
+          echo "$INFO" | grep -q "^package: name='$PAKET'" || { echo "::error::ID aplikasi bukan $PAKET."; exit 1; }
+          echo "$INFO" | grep -q "^application-label:'$NAMA'" || { echo "::error::Nama aplikasi bukan '$NAMA'."; exit 1; }
+          unzip -p "$APK" lib/arm64-v8a/libapp.so > /tmp/libapp.so
+          grep -q -a "$SITUS" /tmp/libapp.so || { echo "::error::Alamat $SITUS tidak ada di APK."; exit 1; }
+          if [ "$VARIAN" = "uji" ] && grep -q -a "https://temanceritaa.com/api" /tmp/libapp.so; then
+            echo "::error::APK uji masih menyimpan alamat API website asli."; exit 1
+          fi
+          echo "APK cocok: $PAKET, '$NAMA', $SITUS"
 
       - name: Beri nama hasil build
         run: |
           VERSI=$(grep '^version:' pubspec.yaml | sed 's/version: //; s/+.*//')
           mkdir -p ../hasil
-          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk ../hasil/TemanCerita-$VERSI$LABEL-tes.apk
-          cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk ../hasil/TemanCerita-$VERSI$LABEL-tes-hp-lama.apk
-          if [ -f build/app/outputs/bundle/release/app-release.aab ]; then
-            cp build/app/outputs/bundle/release/app-release.aab ../hasil/TemanCerita-$VERSI.aab
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-$VARIAN-release.apk ../hasil/TemanCerita-$VERSI$LABEL-tes.apk
+          cp build/app/outputs/flutter-apk/app-armeabi-v7a-$VARIAN-release.apk ../hasil/TemanCerita-$VERSI$LABEL-tes-hp-lama.apk
+          if [ -f build/app/outputs/bundle/asliRelease/app-asli-release.aab ]; then
+            cp build/app/outputs/bundle/asliRelease/app-asli-release.aab ../hasil/TemanCerita-$VERSI.aab
           fi
           echo "VERSI=$VERSI" >> "$GITHUB_ENV"
 
@@ -121,7 +178,7 @@ jobs:
           retention-days: 30
 
       - uses: actions/upload-artifact@v5
-        if: inputs.situs != 'uji'
+        if: env.VARIAN == 'asli'
         with:
           name: TemanCerita-${{ env.VERSI }}-aab-playstore
           path: hasil/*.aab
