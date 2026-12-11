@@ -12,6 +12,7 @@ require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/includes/security.php';
 require_once __DIR__ . '/includes/qris.php';
 require_once __DIR__ . '/includes/dompet.php';
+require_once __DIR__ . '/includes/midtrans.php';
 
 $pdo = temancerita_db();
 require_customer_login();
@@ -34,7 +35,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $lain = preg_replace('/[^0-9]/', '', (string) ($_POST['nominal_lain'] ?? '')) ?? '';
         $nominal = $lain !== '' ? (int) $lain : (int) ($_POST['nominal'] ?? 0);
         $h = dompet_topup_buat($pdo, $customer, $nominal);
-        flash_set($h['ok'] ? 'success' : 'error', $h['ok'] ? 'Tinggal bayar. Scan QRIS di bawah lalu unggah bukti bayarnya.' : (string) $h['error']);
+        flash_set($h['ok'] ? 'success' : 'error', $h['ok'] ? (midtrans_aktif($pdo) ? 'Tinggal bayar. Scan QRIS di bawah, saldo masuk otomatis.' : 'Tinggal bayar. Scan QRIS di bawah lalu unggah bukti bayarnya.') : (string) $h['error']);
     } elseif ($aksi === 'bukti') {
         $topupId = (int) ($_POST['topup_id'] ?? 0);
         if (ip_throttle_exceeded($pdo, 'bukti_qris', 20, 3600)) {
@@ -67,6 +68,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $siap = dompet_siap($pdo);
+/* QRIS Midtrans (11 Des 2026): isi saldo lunas otomatis, tanpa unggah bukti. */
+$otomatis = $siap && midtrans_aktif($pdo);
+if ($otomatis) {
+    $bukaDulu = dompet_topup_terbuka($pdo, $cid);
+    if ($bukaDulu) {
+        midtrans_cek_ref($pdo, 'topup', (int) $bukaDulu['id']);
+    }
+}
 $ringkas = dompet_ringkas($pdo, $cid);
 $terbuka = dompet_topup_terbuka($pdo, $cid);
 $riwayat = dompet_riwayat($pdo, $cid, 40);
@@ -197,7 +206,30 @@ details.dp-ulang summary{cursor:pointer;font-size:13px;color:var(--navy);font-we
                 </div>
             <?php endif; ?>
 
-            <?php if ($qrisNyala): ?>
+            <?php if ($otomatis): ?>
+                <div class="qr-kotak">
+                    <img src="midtrans-qr.php?jenis=topup&amp;id=<?= (int) $terbuka['id'] ?>" alt="Kode QRIS untuk isi saldo" width="280" height="280" loading="eager">
+                    <small>Kode ini khusus isi saldo ini dan berlaku 30 menit.</small>
+                </div>
+                <div class="qr-nominal">
+                    <div><span>Total bayar</span><b><?= e(format_rupiah($nominal)) ?></b></div>
+                </div>
+                <ol class="qr-langkah">
+                    <li>Buka aplikasi bank atau e-wallet, pilih <b>Scan QRIS</b>. Nominalnya sudah terisi otomatis.</li>
+                    <li>Selesai. Saldo masuk otomatis begitu uangnya diterima, tanpa unggah bukti. Halaman ini berganti sendiri.</li>
+                </ol>
+                <script>
+                (function () {
+                    var tanya = function () {
+                        fetch('midtrans-qr.php?jenis=topup&id=<?= (int) $terbuka['id'] ?>&status=1', {credentials: 'same-origin', cache: 'no-store'})
+                            .then(function (r) { return r.json(); })
+                            .then(function (d) { if (d && d.lunas) { location.reload(); } else { setTimeout(tanya, 5000); } })
+                            .catch(function () { setTimeout(tanya, 8000); });
+                    };
+                    setTimeout(tanya, 5000);
+                })();
+                </script>
+            <?php elseif ($qrisNyala): ?>
                 <?php if ($sudahBukti): ?><details class="dp-ulang"><summary>Salah kirim gambar? Unggah ulang buktinya</summary><?php endif; ?>
                 <?php if (!$sudahBukti): ?>
                     <div class="qr-kotak">

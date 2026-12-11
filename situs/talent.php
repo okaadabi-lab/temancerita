@@ -151,7 +151,7 @@ require_once __DIR__ . '/includes/header.php';
                     <?php if ($verif): ?><span class="profil-lencana"><?= ikon('centang', 'tc-ikon') ?> Terverifikasi</span><?php endif; ?>
                     <?php if (!empty($t['city'])): ?><span><?= ikon('pin', 'tc-ikon') ?> <?= e((string) $t['city']) ?></span><?php endif; ?>
                     <?php if ((int) $stat['count'] > 0): ?><span class="profil-bintang">★ <?= e(number_format((float) $stat['average'], 1, ',', '.')) ?> <small>(<?= (int) $stat['count'] ?> ulasan)</small></span><?php endif; ?>
-                    <span class="profil-selesai"><?= $orderSelesai > 0 ? $orderSelesai . ' order selesai' : 'Talent baru' ?></span>
+                    <?php if ((int) $stat['count'] === 0): ?><span class="profil-selesai">Talent baru</span><?php endif; /* jumlah ulasan sudah tampil di bintang */ ?>
                 </div>
 
                 <?php if (trim((string) ($t['bio'] ?? '')) !== ''): ?>
