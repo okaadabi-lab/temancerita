@@ -129,6 +129,14 @@ try {
     cron_catat('periksa sesi gagal: ' . $eSesi->getMessage());
 }
 
+/* QRIS Midtrans: jaring terakhir kalau notifikasi pembayaran tidak sampai. */
+try {
+    require_once __DIR__ . '/../includes/midtrans.php';
+    midtrans_cek_semua($pdo, 30);
+} catch (Throwable $eMidtrans) {
+    cron_catat('cek midtrans gagal: ' . $eMidtrans->getMessage());
+}
+
 $lama = round(microtime(true) - $mulai, 1);
 $pesan = sprintf(
     'terkirim=%d gagal=%d menyerah=%d dilewati=%d putaran=%d ingat=%d lama=%ss',
