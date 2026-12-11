@@ -239,7 +239,12 @@ function rute_sesi_detail(int $orderId): void
         ],
         'sesi'   => api_sesi_bentuk_sesi($o, $s),
         'bisa'   => [
+            /* 'chat' dipertahankan untuk aplikasi versi lama. */
             'chat'  => $terbuka,
+            'teks'  => $terbuka && sesi_boleh_teks($o),
+            'vn'    => $terbuka && sesi_boleh_vn($o),
+            /* Layanan telepon yang kuncinya belum diisi admin. */
+            'telepon_belum_aktif' => $terbuka && $jenis !== [] && !$agora,
             'suara' => $terbuka && $agora && in_array('suara', $jenis, true),
             'video' => $terbuka && $agora && in_array('video', $jenis, true),
         ],
