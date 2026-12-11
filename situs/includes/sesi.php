@@ -29,8 +29,47 @@ const SESI_PANGGILAN = [
     'voice_call' => ['suara'],
     'sleep_call' => ['suara'],
     'mabar'      => ['suara'],
-    'video_call' => ['suara', 'video'],
+    'video_call' => ['video'],
 ];
+
+/**
+ * Isi ruang sesi mengikuti layanan yang dipesan (11 Des 2026, keputusan oka):
+ * Chat hanya teks, Voice Note hanya pesan suara, Voice/Sleep Call hanya
+ * telepon, Video Call hanya video. Layanan yang tidak ada di sini (mabar,
+ * pacar virtual, reminder, test kesetiaan) tetap boleh teks dan pesan suara.
+ */
+const SESI_MODE_PESAN = [
+    'chat'       => ['teks'],
+    'voice_note' => ['vn'],
+    'voice_call' => [],
+    'sleep_call' => [],
+    'video_call' => [],
+];
+
+/** Jenis pesan yang boleh dikirim di order ini: 'teks' dan/atau 'vn'. */
+function sesi_mode_pesan(array $order): array
+{
+    return SESI_MODE_PESAN[(string) ($order['service_code'] ?? '')] ?? ['teks', 'vn'];
+}
+
+function sesi_boleh_teks(array $order): bool
+{
+    return in_array('teks', sesi_mode_pesan($order), true);
+}
+
+function sesi_boleh_vn(array $order): bool
+{
+    return in_array('vn', sesi_mode_pesan($order), true);
+}
+
+/** Kalimat penolakan kalau jenis pesan tidak cocok dengan layanan. */
+function sesi_pesan_salah_mode(array $order, string $jenis): string
+{
+    $label = function_exists('service_label') ? service_label((string) ($order['service_code'] ?? '')) : 'ini';
+    return $jenis === 'vn'
+        ? 'Layanan ' . $label . ' tidak termasuk pesan suara.'
+        : 'Layanan ' . $label . ' tidak termasuk chat teks.';
+}
 
 /**
  * Batas balasan talent, dalam menit: [peringatan ke talent, lapor ke admin].
@@ -446,6 +485,9 @@ function sesi_kirim_pesan(PDO $pdo, array $order, string $dari, string $teks): a
 {
     $teks = trim(preg_replace("/\r\n?/", "\n", $teks));
     $teks = preg_replace("/\n{3,}/", "\n\n", $teks);
+    if (!sesi_boleh_teks($order)) {
+        return ['ok' => false, 'pesan' => sesi_pesan_salah_mode($order, 'teks')];
+    }
     if ($teks === '') {
         return ['ok' => false, 'pesan' => 'Pesannya masih kosong.'];
     }
@@ -512,6 +554,9 @@ function sesi_folder_suara(): string
 /** Simpan pesan suara (AAC dalam wadah MP4/M4A dari aplikasi). */
 function sesi_kirim_suara(PDO $pdo, array $order, string $dari, array $f, int $durasi): array
 {
+    if (!sesi_boleh_vn($order)) {
+        return ['ok' => false, 'pesan' => sesi_pesan_salah_mode($order, 'vn')];
+    }
     if (($f['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK || !is_uploaded_file((string) ($f['tmp_name'] ?? ''))) {
         return ['ok' => false, 'pesan' => 'Pesan suara gagal terkirim. Coba lagi.'];
     }
