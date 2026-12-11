@@ -16,6 +16,7 @@ require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/admin.php';
 require_once __DIR__ . '/../includes/security.php';
 require_once __DIR__ . '/../includes/qris.php';
+require_once __DIR__ . '/../includes/midtrans.php';
 
 $pdo = temancerita_db();
 require_admin_login();
@@ -25,6 +26,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_require();
     $aksi = (string) ($_POST['aksi'] ?? '');
     $admin = admin_nama_aktif();
+
+    if ($aksi === 'midtrans') {
+        /* Server Key tidak pernah ditampilkan lagi. Kolom kosong = tetap. */
+        $kunci = trim((string) ($_POST['midtrans_server_key'] ?? ''));
+        if ($kunci !== '') {
+            if (!preg_match('/^(SB-)?Mid-server-[A-Za-z0-9_-]{10,}$/', $kunci)) {
+                flash_set('error', 'Server Key tidak dikenali. Salin dari dashboard Midtrans > Settings > Access Keys, bentuknya Mid-server-... (sandbox: SB-Mid-server-...).');
+                redirect('pengaturan-qris.php');
+            }
+            app_setting_save($pdo, 'midtrans_server_key', $kunci);
+        }
+        $mode = ($_POST['midtrans_mode'] ?? '') === 'production' ? 'production' : 'sandbox';
+        app_setting_save($pdo, 'midtrans_mode', $mode);
+        app_setting_save($pdo, 'midtrans_aktif', !empty($_POST['midtrans_aktif']) ? '1' : '0');
+        security_log($pdo, 'admin_ubah_midtrans', $admin, 'aktif=' . (!empty($_POST['midtrans_aktif']) ? '1' : '0') . ', mode=' . $mode . ($kunci !== '' ? ', kunci diganti' : ''));
+        flash_set('success', 'Pengaturan Midtrans disimpan.');
+        redirect('pengaturan-qris.php');
+    }
 
     if ($aksi === 'simpan') {
         $merchant = mb_substr(trim((string) ($_POST['qris_merchant'] ?? '')), 0, 80);
@@ -67,6 +86,11 @@ $adaGambar = qris_jalur_gambar($pdo) !== null;
 $merchant = qris_merchant($pdo);
 $nmid = qris_nmid($pdo);
 
+$mtAktif = (string) app_setting($pdo, 'midtrans_aktif', '0') === '1';
+$mtKunci = midtrans_server_key($pdo);
+$mtMode = midtrans_produksi($pdo) ? 'production' : 'sandbox';
+$mtSiap = midtrans_aktif($pdo);
+
 $st = $pdo->query("SELECT COUNT(*) FROM orders WHERE status = 'awaiting_payment' AND bukti_bayar IS NOT NULL");
 $menungguCek = $st ? (int) $st->fetchColumn() : 0;
 ?>
@@ -107,6 +131,26 @@ input[type=text]{width:100%;box-sizing:border-box;padding:10px 12px;border:1px s
     <?php if ($flash): ?><div class="alert alert-<?= e($flash['type']) ?>"><?= e($flash['message']) ?></div><?php endif; ?>
 
     <div class="kartu">
+        <h2 style="margin:0 0 6px;font-size:18px;color:#0F2D8A">QRIS otomatis (Midtrans) <span class="status <?= $mtSiap ? 'nyala' : 'mati' ?>"><?= $mtSiap ? 'MENYALA' : 'MATI' ?></span></h2>
+        <div class="kecil">Kalau menyala, customer mendapat QRIS dengan nominal persis pesanannya, dan pesanan/isi saldo langsung lunas begitu Midtrans menerima uangnya. Tidak ada unggah bukti dan tidak perlu cek admin. QRIS statis di bawah otomatis tidak dipakai.</div>
+        <form method="post">
+            <?= csrf_field() ?>
+            <input type="hidden" name="aksi" value="midtrans">
+            <label class="saklar"><input type="checkbox" name="midtrans_aktif" value="1" <?= $mtAktif ? 'checked' : '' ?>> Pakai QRIS otomatis Midtrans</label>
+            <label for="mk">Server Key <?= $mtKunci !== '' ? '(sudah terpasang, berakhiran ' . e(substr($mtKunci, -4)) . ')' : '(belum ada)' ?></label>
+            <input id="mk" type="text" name="midtrans_server_key" value="" autocomplete="off" placeholder="<?= $mtKunci !== '' ? 'Kosongkan kalau tidak diganti' : 'SB-Mid-server-... atau Mid-server-...' ?>">
+            <label for="mm">Mode</label>
+            <select id="mm" name="midtrans_mode" style="padding:10px 12px;border:1px solid #D5DCEA;border-radius:10px;font-size:14px">
+                <option value="sandbox" <?= $mtMode === 'sandbox' ? 'selected' : '' ?>>Sandbox (uji coba, uang tidak sungguhan)</option>
+                <option value="production" <?= $mtMode === 'production' ? 'selected' : '' ?>>Production (uang sungguhan)</option>
+            </select>
+            <div class="kecil" style="margin-top:10px">Di dashboard Midtrans, isi <b>Settings &gt; Payment &gt; Notification URL</b> dengan <code><?= e((isset($_SERVER['HTTP_HOST']) ? 'https://' . $_SERVER['HTTP_HOST'] : '') . '/midtrans-notifikasi.php') ?></code>. Kalau notifikasi tidak sampai, halaman bayar dan cron tetap mengecek statusnya sendiri.</div>
+            <button type="submit" class="btn btn-primary" style="margin-top:14px">Simpan Midtrans</button>
+        </form>
+    </div>
+
+    <div class="kartu">
+        <h2 style="margin:0 0 10px;font-size:18px;color:#0F2D8A">QRIS statis (manual)</h2>
         <div class="dua">
             <div class="qr">
                 <?php if ($adaGambar): ?>
