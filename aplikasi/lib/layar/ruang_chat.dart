@@ -207,6 +207,72 @@ class _RuangChatState extends State<RuangChat> with WidgetsBindingObserver {
     }
   }
 
+  /// Bilah bawah mengikuti layanan: Chat hanya teks, Voice Note hanya pesan
+  /// suara, layanan telepon hanya tombol panggilan. Server lama yang belum
+  /// mengirim 'teks'/'vn' dianggap boleh keduanya.
+  Widget _bilahBawah(Map bisa, Widget barisKetik) {
+    final teks = bisa['teks'] ?? true;
+    final vn = bisa['vn'] ?? true;
+    if (teks == true) {
+      if (vn == true) return barisKetik;
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Expanded(
+            child: TextField(
+              controller: _ketik,
+              minLines: 1,
+              maxLines: 5,
+              maxLength: 1000,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: const InputDecoration(hintText: 'Tulis pesan…', counterText: '', isDense: true),
+            ),
+          ),
+          const SizedBox(width: 6),
+          IconButton.filled(
+            onPressed: _mengirim || _ketik.text.trim().isEmpty ? null : _kirim,
+            icon: _mengirim
+                ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.4, color: W.navy))
+                : const Icon(Icons.send_rounded),
+          ),
+        ],
+      );
+    }
+    if (vn == true) {
+      return SizedBox(
+        width: double.infinity,
+        child: FilledButton.icon(
+          onPressed: () => setState(() => _merekam = true),
+          icon: const Icon(Icons.mic_rounded),
+          label: const Text('Rekam pesan suara'),
+        ),
+      );
+    }
+    final tombol = <Widget>[
+      if (bisa['suara'] == true)
+        Expanded(
+          child: FilledButton.icon(onPressed: () => _telepon('suara'), icon: const Icon(Icons.call_rounded), label: const Text('Telepon')),
+        ),
+      if (bisa['video'] == true)
+        Expanded(
+          child: FilledButton.icon(onPressed: () => _telepon('video'), icon: const Icon(Icons.videocam_rounded), label: const Text('Video call')),
+        ),
+    ];
+    if (tombol.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Text(
+          bisa['telepon_belum_aktif'] == true
+              ? 'Fitur telepon belum diaktifkan admin. Coba lagi sebentar lagi.'
+              : 'Sesi ini lewat panggilan. Tunggu panggilan dari lawan bicaramu.',
+          textAlign: TextAlign.center,
+          style: const TextStyle(color: W.teks2),
+        ),
+      );
+    }
+    return Row(children: [for (final w in tombol) ...[if (w != tombol.first) const SizedBox(width: 10), w]]);
+  }
+
   @override
   Widget build(BuildContext context) {
     final lawan = (d?['lawan'] as Map?) ?? widget.lawan ?? {};
@@ -329,7 +395,8 @@ class _RuangChatState extends State<RuangChat> with WidgetsBindingObserver {
                                 if (terkirim) _muat();
                               },
                             )
-                          : Row(
+                          : _bilahBawah(bisa,
+                              Row(
                               crossAxisAlignment: CrossAxisAlignment.end,
                               children: [
                                 Expanded(
@@ -356,7 +423,7 @@ class _RuangChatState extends State<RuangChat> with WidgetsBindingObserver {
                                             : const Icon(Icons.send_rounded),
                                       ),
                               ],
-                            ),
+                            )),
                     ),
                   )
                 else

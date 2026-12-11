@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -110,6 +111,7 @@ class _DetailPesananState extends State<DetailPesanan> {
   Map<String, dynamic>? o;
   Object? galat;
   bool sibuk = false;
+  Timer? _pantau;
 
   @override
   void initState() {
@@ -117,15 +119,36 @@ class _DetailPesananState extends State<DetailPesanan> {
     _muat();
   }
 
+  @override
+  void dispose() {
+    _pantau?.cancel();
+    super.dispose();
+  }
+
   Future<void> _muat() async {
     try {
       final d = await Api.i.get('customer/order/${widget.id}');
+      if (!mounted) return;
+      final baru = (d['order'] as Map).cast<String, dynamic>();
+      final tadinyaMenunggu = (o?['bayar'] as Map?)?['otomatis'] == true;
       setState(() {
-        o = (d['order'] as Map).cast<String, dynamic>();
+        o = baru;
         galat = null;
       });
+      /* QRIS otomatis: server mengecek ke Midtrans tiap kali detail dimuat,
+         jadi selama menunggu bayar, muat ulang tiap 5 detik. */
+      final otomatis = (baru['bayar'] as Map?)?['otomatis'] == true;
+      if (otomatis) {
+        _pantau ??= Timer.periodic(const Duration(seconds: 5), (_) => _muat());
+      } else {
+        _pantau?.cancel();
+        _pantau = null;
+        if (tadinyaMenunggu && baru['status'] != 'awaiting_payment' && mounted) {
+          kabar(context, 'Pembayaran diterima. Pesananmu sudah diteruskan ke talent.');
+        }
+      }
     } catch (e) {
-      setState(() => galat = e);
+      if (mounted) setState(() => galat = e);
     }
   }
 
@@ -257,13 +280,23 @@ class _DetailPesananState extends State<DetailPesanan> {
           if (bayar['qris_aktif'] == true) ...[
             KotakQris(jalur: 'customer/order/${widget.id}/qris', nominal: total, merchant: '${bayar['qris_merchant'] ?? ''}'),
             const SizedBox(height: 14),
-            const _Langkah(),
-            const SizedBox(height: 14),
-            FilledButton.icon(
-              onPressed: sibuk ? null : _kirimBukti,
-              icon: sibuk ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.4, color: W.navy)) : const Icon(Icons.upload_rounded),
-              label: Text(sibuk ? 'Mengirim…' : 'Kirim bukti bayar'),
-            ),
+            if (bayar['otomatis'] == true) ...[
+              const _Langkah(otomatis: true),
+              const SizedBox(height: 6),
+              const Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2.2)),
+                SizedBox(width: 10),
+                Text('Menunggu pembayaran…', style: TextStyle(color: W.teks2)),
+              ]),
+            ] else ...[
+              const _Langkah(),
+              const SizedBox(height: 14),
+              FilledButton.icon(
+                onPressed: sibuk ? null : _kirimBukti,
+                icon: sibuk ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.4, color: W.navy)) : const Icon(Icons.upload_rounded),
+                label: Text(sibuk ? 'Mengirim…' : 'Kirim bukti bayar'),
+              ),
+            ],
           ] else
             const Kartu(child: Text('Pembayaran QRIS sedang ditutup. Hubungi Customer Service dari menu Akun untuk cara bayar lain.', style: subjudul)),
         ],
@@ -293,15 +326,22 @@ String _durasi(int menit) {
 String durasiTeks(int menit) => _durasi(menit);
 
 class _Langkah extends StatelessWidget {
-  const _Langkah();
+  const _Langkah({this.otomatis = false});
+  final bool otomatis;
   @override
   Widget build(BuildContext context) {
-    const langkah = [
-      'Simpan QRIS ke galeri.',
-      'Buka aplikasi bank atau e-wallet, pilih Scan QRIS, ambil gambar dari galeri.',
-      'Ketik nominal persis seperti di atas, jangan dibulatkan.',
-      'Tangkap layar bukti bayarnya, lalu kirim di bawah.',
-    ];
+    final langkah = otomatis
+        ? const [
+            'Simpan QRIS ke galeri.',
+            'Buka aplikasi bank atau e-wallet, pilih Scan QRIS, ambil gambar dari galeri. Nominalnya sudah terisi.',
+            'Selesai. Pembayaran dicek otomatis, tidak perlu kirim bukti. Halaman ini berganti sendiri.',
+          ]
+        : const [
+            'Simpan QRIS ke galeri.',
+            'Buka aplikasi bank atau e-wallet, pilih Scan QRIS, ambil gambar dari galeri.',
+            'Ketik nominal persis seperti di atas, jangan dibulatkan.',
+            'Tangkap layar bukti bayarnya, lalu kirim di bawah.',
+          ];
     return Column(children: [
       for (var n = 0; n < langkah.length; n++)
         Padding(
