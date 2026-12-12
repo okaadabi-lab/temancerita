@@ -46,6 +46,8 @@ const DOMPET_JENIS = [
     'bayar' => 'Bayar order',
     'refund' => 'Refund order',
     'koreksi' => 'Koreksi admin',
+    'tip' => 'Tip untuk talent',
+    'perpanjang' => 'Perpanjang sesi',
 ];
 
 const DOMPET_TOPUP_STATUS = [
