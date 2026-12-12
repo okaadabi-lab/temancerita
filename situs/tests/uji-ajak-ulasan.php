@@ -187,7 +187,7 @@ periksa('pesan WA tidak terlalu panjang untuk WhatsApp', strlen($wa) < 420, strl
 $ord = (string) @file_get_contents($akar . '/includes/orders.php');
 periksa('includes/orders.php terbaca', $ord !== '');
 $pos = strpos($ord, 'function update_order_status');
-$blok = $pos !== false ? substr($ord, $pos, 2600) : '';
+$blok = $pos !== false ? substr($ord, $pos, 6000) : '';
 periksa('fungsi update_order_status ketemu', $blok !== '');
 periksa(
     'UPDATE selesai bersyarat status masih pending',
