@@ -136,6 +136,9 @@ switch (true) {
     /* ── Ruang Ceri & akun ───────────────────────────────────────────── */
     case $a === 'ceri' && $b === 'curhat':                                wajib('POST'); rute_apl_ceri_curhat();
     case $a === 'akun' && $b === 'hapus':                                 wajib('POST'); rute_apl_hapus_akun();
+    case $a === 'mood' && $b === '':
+        if ($metode === 'POST') { rute_apl_mood_simpan(); }
+        wajib('GET'); rute_apl_mood();
 
     /* ── Chat & panggilan di aplikasi (Tahap B & C) ───────────────────── */
     case $a === 'sesi' && $b === '':                                       wajib('GET');  rute_sesi_daftar();
@@ -147,6 +150,8 @@ switch (true) {
     case $a === 'sesi' && ctype_digit($b) && $c === 'suara' && ctype_digit($d): wajib('GET'); rute_sesi_ambil_suara((int) $b, (int) $d);
     case $a === 'sesi' && ctype_digit($b) && $c === 'mengetik':            wajib('POST'); rute_sesi_mengetik((int) $b);
     case $a === 'sesi' && ctype_digit($b) && $c === 'akhiri':              wajib('POST'); rute_sesi_akhiri((int) $b);
+    case $a === 'sesi' && ctype_digit($b) && $c === 'perpanjang':          wajib('POST'); rute_sesi_perpanjang((int) $b);
+    case $a === 'sesi' && ctype_digit($b) && $c === 'tip':                 wajib('POST'); rute_sesi_tip((int) $b);
     case $a === 'lapor' && $b === '':                                      wajib('POST'); rute_lapor();
     case $a === 'blokir' && $b === '':
         if ($_SERVER['REQUEST_METHOD'] === 'GET') { rute_blokir_daftar(); }

@@ -530,5 +530,39 @@ function rute_apl_hapus_akun(): void
         error_log('[api hapus akun] ' . $e->getMessage());
     }
     token_cabut_semua($pdo, $sesi['peran'], (int) $a['id']);
+    require_once __DIR__ . '/../includes/mood.php';
+    mood_hapus_akun($pdo, (string) $sesi['peran'], (int) $a['id']);
     api_jawab(['pesan' => 'Permintaan hapus akun sudah kami terima. Akun dan data pribadinya dihapus paling lambat 7 hari.']);
 }
+
+/* ── Mood harian (12 Des 2026) ─────────────────────────────────────────── */
+
+/** GET /mood?hari=30 */
+function rute_apl_mood(): void
+{
+    $sesi = api_wajib_masuk();
+    require_once __DIR__ . '/../includes/mood.php';
+    $pdo = api_db();
+    $riwayat = mood_riwayat($pdo, (string) $sesi['peran'], (int) $sesi['akun']['id'], api_angka('hari', 30));
+    $hariIni = ($riwayat[0]['tanggal'] ?? '') === date('Y-m-d') ? $riwayat[0] : null;
+    api_jawab([
+        'hari_ini' => $hariIni,
+        'riwayat'  => $riwayat,
+        'ringkas'  => mood_ringkas($riwayat),
+        'label'    => MOOD_LABEL,
+    ]);
+}
+
+/** POST /mood {skor, catatan?} */
+function rute_apl_mood_simpan(): void
+{
+    $sesi = api_wajib_masuk();
+    api_rem('mood' . (int) $sesi['akun']['id'], 30, 3600);
+    require_once __DIR__ . '/../includes/mood.php';
+    $h = mood_simpan(api_db(), (string) $sesi['peran'], (int) $sesi['akun']['id'], api_angka('skor'), api_teks('catatan'));
+    if (!$h['ok']) {
+        api_galat('mood_gagal', (string) $h['error'], 422);
+    }
+    rute_apl_mood();
+}
+

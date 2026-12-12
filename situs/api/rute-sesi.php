@@ -254,7 +254,83 @@ function rute_sesi_detail(int $orderId): void
         'pesan'  => $pesan,
         'dibaca_lawan_sampai' => (int) $dibacaLawan->fetchColumn(),
         'panggilan' => api_sesi_bentuk_panggilan(sesi_panggilan_aktif($pdo, $orderId), $peran),
+        'tambahan' => api_sesi_tambahan($pdo, $o, $s, $peran),
     ]);
+}
+
+/** Tip dan perpanjang sesi (12 Des 2026) untuk layar sesi dan detail order. */
+function api_sesi_tambahan(PDO $pdo, array $o, array $s, string $peran): ?array
+{
+    if (!is_file(__DIR__ . '/../includes/tambahan.php')) {
+        return null;
+    }
+    require_once __DIR__ . '/../includes/tambahan.php';
+    try {
+        if (!tambahan_siap($pdo)) {
+            return null;
+        }
+        $orderId = (int) $o['id'];
+        $hasil = [
+            'menit'     => tambahan_menit($pdo, $orderId),
+            'tip_total' => tambahan_tip_total($pdo, $orderId),
+        ];
+        if ($peran !== 'customer') {
+            return $hasil;
+        }
+        $p = tambahan_cek_perpanjang($pdo, $o, $s);
+        $t = tambahan_cek_tip($o);
+        $hasil['saldo'] = dompet_ringkas($pdo, (int) $o['customer_id'])['tersedia'];
+        $hasil['perpanjang'] = [
+            'boleh'   => $p['boleh'],
+            'alasan'  => $p['alasan'],
+            'pilihan' => array_map(static fn ($x) => ['menit' => $x[0], 'harga' => $x[1]], $p['pilihan']),
+        ];
+        $hasil['tip'] = [
+            'boleh'   => $t['boleh'],
+            'alasan'  => $t['alasan'],
+            'pilihan' => TAMBAHAN_TIP_PILIHAN,
+            'min'     => TAMBAHAN_TIP_MIN,
+            'maks'    => TAMBAHAN_TIP_MAKS,
+        ];
+        return $hasil;
+    } catch (Throwable $e) {
+        error_log('[api tambahan] ' . $e->getMessage());
+        return null;
+    }
+}
+
+/** POST /sesi/{id}/perpanjang {menit} */
+function rute_sesi_perpanjang(int $orderId): void
+{
+    $masuk = api_wajib_masuk('customer');
+    [$o, $peran] = api_sesi_order($masuk, $orderId);
+    if ($peran !== 'customer') {
+        api_galat('bukan_customer', 'Hanya customer yang bisa memperpanjang sesi.', 403);
+    }
+    api_rem('perpanjang' . (int) $masuk['akun']['id'], 10, 600);
+    require_once __DIR__ . '/../includes/tambahan.php';
+    $h = tambahan_perpanjang(api_sesi_db(), (int) $masuk['akun']['id'], $orderId, api_angka('menit'));
+    if (empty($h['ok'])) {
+        api_galat('perpanjang_gagal', (string) $h['error'], 422);
+    }
+    api_jawab(['ok' => true, 'menit' => (int) $h['menit'], 'jumlah' => (int) $h['jumlah'], 'berakhir' => api_waktu($h['berakhir'])]);
+}
+
+/** POST /sesi/{id}/tip {jumlah, pesan?} */
+function rute_sesi_tip(int $orderId): void
+{
+    $masuk = api_wajib_masuk('customer');
+    [$o, $peran] = api_sesi_order($masuk, $orderId);
+    if ($peran !== 'customer') {
+        api_galat('bukan_customer', 'Hanya customer yang bisa memberi tip.', 403);
+    }
+    api_rem('tip' . (int) $masuk['akun']['id'], 10, 600);
+    require_once __DIR__ . '/../includes/tambahan.php';
+    $h = tambahan_tip(api_sesi_db(), (int) $masuk['akun']['id'], $orderId, api_angka('jumlah'), api_teks('pesan'));
+    if (empty($h['ok'])) {
+        api_galat('tip_gagal', (string) $h['error'], 422);
+    }
+    api_jawab(['ok' => true, 'jumlah' => (int) $h['jumlah']]);
 }
 
 /** POST /sesi/{id}/pesan {teks} */
