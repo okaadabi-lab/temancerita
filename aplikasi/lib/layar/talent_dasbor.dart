@@ -1529,10 +1529,10 @@ class _OrderMasukState extends State<OrderMasuk> {
                       const SizedBox(height: 2),
                       Text('${o['layanan_label']} · ${durasiTeks((o['durasi_menit'] as num).toInt())}',
                           maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: W.teks2, fontSize: 13)),
+                      const SizedBox(height: 6),
+                      Lencana('${o['status_label']}', warna: warna),
                     ]),
                   ),
-                  const SizedBox(width: 8),
-                  Lencana('${o['status_label']}', warna: warna),
                 ]),
                 BarisJadwal(booking),
                 const SizedBox(height: 10),
@@ -1579,10 +1579,17 @@ class _OrderMasukState extends State<OrderMasuk> {
                 ] else if (status == 'pending') ...[
                   const SizedBox(height: 12),
                   Row(children: [
-                    Expanded(child: OutlinedButton(onPressed: () => _ubah(o, 'cancelled'), child: const Text('Batalkan'))),
-                    const SizedBox(width: 10),
                     Expanded(
                       flex: 2,
+                      child: OutlinedButton(
+                        style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8)),
+                        onPressed: () => _ubah(o, 'cancelled'),
+                        child: const Text('Batalkan', maxLines: 1, softWrap: false, overflow: TextOverflow.fade),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      flex: 3,
                       child: FilledButton.icon(
                         onPressed: () => RuangChat.buka(context, (o['id'] as num).toInt(), lawan: {'nama': o['customer_nama']}),
                         icon: Icon(_ikonLayanan(kode, jenis), size: 18),
