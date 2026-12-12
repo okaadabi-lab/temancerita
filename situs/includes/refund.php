@@ -170,6 +170,15 @@ try {
 } catch (Throwable $e) {
     error_log('[refund] saldo gagal: ' . $e->getMessage());
 }
+/* Tip dan perpanjang sesi (12 Des 2026) ikut kembali ke saldo customer. */
+try {
+    if (is_file(__DIR__ . '/tambahan.php')) {
+        require_once __DIR__ . '/tambahan.php';
+        tambahan_kembalikan($pdo, $orderId, $oleh);
+    }
+} catch (Throwable $e) {
+    error_log('[refund] tambahan gagal: ' . $e->getMessage());
+}
 
 order_kabari_telegram($pdo, 'refund', $orderId, [
         'alasan' => REFUND_ALASAN[$alasan]['label'],

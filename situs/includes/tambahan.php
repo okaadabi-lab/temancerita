@@ -329,3 +329,38 @@ function tambahan_bagian_talent(PDO $pdo, int $talentId): array
     $r = $st->fetch(PDO::FETCH_ASSOC) ?: [];
     return ['omzet' => (int) ($r['omzet'] ?? 0), 'bagian' => (int) ($r['bagian'] ?? 0), 'tip' => (int) ($r['tip'] ?? 0)];
 }
+
+/**
+ * Order dibatalkan (refund) atau dialihkan ke talent lain: tip dan perpanjang
+ * yang sudah dibayar untuk order ini dikembalikan ke saldo customer. Kunci
+ * tambahan-kembali:ID membuat satu tambahan tidak pernah dikembalikan dua kali.
+ *
+ * @return int jumlah rupiah yang dikembalikan sekarang
+ */
+function tambahan_kembalikan(PDO $pdo, int $orderId, string $oleh): int
+{
+    if (!tambahan_siap($pdo)) {
+        return 0;
+    }
+    $st = $pdo->prepare('SELECT * FROM order_tambahan WHERE order_id = ? ORDER BY id');
+    $st->execute([$orderId]);
+    $total = 0;
+    foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $a) {
+        $kunci = 'tambahan-kembali:' . (int) $a['id'];
+        $ada = $pdo->prepare('SELECT 1 FROM dompet_mutasi WHERE kunci = ? LIMIT 1');
+        $ada->execute([$kunci]);
+        if ($ada->fetchColumn()) {
+            continue;
+        }
+        try {
+            dompet_catat($pdo, (int) $a['customer_id'], 'refund', (int) $a['jumlah'], [
+                'order_id' => $orderId, 'kunci' => $kunci, 'oleh' => $oleh,
+                'catatan' => ($a['jenis'] === 'tip' ? 'Tip' : 'Perpanjang sesi') . ' dikembalikan karena pesanan #' . $orderId . ' dibatalkan',
+            ]);
+            $total += (int) $a['jumlah'];
+        } catch (Throwable $e) {
+            error_log('[tambahan] kembalikan #' . $a['id'] . ': ' . $e->getMessage());
+        }
+    }
+    return $total;
+}

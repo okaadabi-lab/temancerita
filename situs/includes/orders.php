@@ -216,7 +216,14 @@ function order_tandai_dibayar(PDO $pdo, int $orderId): array
     }
 
     $persen = level_persen_untuk_order($pdo, (int) $order['talent_id']);
-    $pdo->prepare("UPDATE orders SET status = 'pending', paid_at = NOW(), talent_persen = ? WHERE id = ?")->execute([$persen, $orderId]);
+    /* Bersyarat status lama: dua jalur bayar yang bersamaan (misalnya saldo
+       dan QRIS Midtrans) hanya bisa menandai lunas sekali. Jalur yang kalah
+       mendapat gagal, dan uang QRIS-nya diamankan ke saldo customer. */
+    $up = $pdo->prepare("UPDATE orders SET status = 'pending', paid_at = NOW(), talent_persen = ? WHERE id = ? AND status IN ('awaiting_payment', 'expired')");
+    $up->execute([$persen, $orderId]);
+    if ($up->rowCount() !== 1) {
+        return ['success' => false, 'errors' => ['Order #' . $orderId . ' baru saja dibayar lewat cara lain.']];
+    }
 
     /* Booking terjadwal: buka jendela konfirmasi 1 jam untuk talent. Notifikasi
        "Booking baru" dikirim dari sana, jadi notifikasi order biasa dilewati. */
@@ -612,6 +619,16 @@ function order_alihkan(PDO $pdo, int $orderId, int $talentBaruId, string $oleh =
             $pdo->rollBack();
         }
         return ['success' => false, 'errors' => [$e instanceof RuntimeException ? $e->getMessage() : 'Pengalihan gagal disimpan. Coba lagi.'], 'order_id' => null];
+    }
+
+    /* Tip/perpanjang untuk talent lama (12 Des 2026) kembali ke saldo customer. */
+    try {
+        if (is_file(__DIR__ . '/tambahan.php')) {
+            require_once __DIR__ . '/tambahan.php';
+            tambahan_kembalikan($pdo, $orderId, 'pengalihan');
+        }
+    } catch (Throwable $e) {
+        error_log('[order] tambahan gagal dikembalikan: ' . $e->getMessage());
     }
 
     /* Talent pengganti dikabari seperti order yang baru dibayar. */

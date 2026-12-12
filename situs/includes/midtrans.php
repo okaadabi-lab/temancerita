@@ -277,7 +277,11 @@ function midtrans_terapkan_lunas(PDO $pdo, array $tx): string
             if (!empty($h['ok'])) {
                 dompet_kabari_customer_topup($pdo, (int) $tx['ref_id']);
             } else {
+                /* Contoh: permintaan isi saldonya sudah ditolak/kedaluwarsa,
+                   atau sudah diterima lewat QRIS lain. Uangnya sungguh masuk,
+                   jadi tetap dijadikan saldo. */
                 error_log('[midtrans] isi saldo #' . $tx['ref_id'] . ': ' . ($h['error'] ?? ''));
+                midtrans_amankan_ke_saldo($pdo, $tx, (string) ($h['error'] ?? ''));
             }
         } else {
             require_once __DIR__ . '/orders.php';
@@ -290,6 +294,21 @@ function midtrans_terapkan_lunas(PDO $pdo, array $tx): string
         }
     } catch (Throwable $e) {
         error_log('[midtrans] terapkan lunas ' . $tx['mt_order_id'] . ': ' . $e->getMessage());
+        /* Uang sudah masuk tapi penerapannya gagal di tengah jalan. Kalau
+           order/isi saldonya masih menunggu bayar, amankan uangnya ke saldo
+           supaya tidak hilang. Kunci mt:ID mencegah tercatat dua kali. */
+        try {
+            $tabel = $tx['jenis'] === 'topup' ? 'dompet_topup' : 'orders';
+            $st = $pdo->prepare('SELECT status FROM ' . $tabel . ' WHERE id = ?');
+            $st->execute([(int) $tx['ref_id']]);
+            $status = (string) $st->fetchColumn();
+            $belum = $tx['jenis'] === 'topup' ? $status !== 'diterima' : in_array($status, ['awaiting_payment', 'expired', ''], true);
+            if ($belum) {
+                midtrans_amankan_ke_saldo($pdo, $tx, $e->getMessage());
+            }
+        } catch (Throwable $e2) {
+            error_log('[midtrans] PERLU DITANGANI ADMIN: uang ' . $tx['mt_order_id'] . ' sebesar ' . $tx['jumlah'] . ' belum tercatat: ' . $e2->getMessage());
+        }
     }
     return 'dibayar';
 }
@@ -298,16 +317,24 @@ function midtrans_terapkan_lunas(PDO $pdo, array $tx): string
 function midtrans_amankan_ke_saldo(PDO $pdo, array $tx, string $alasan): void
 {
     require_once __DIR__ . '/dompet.php';
-    $st = $pdo->prepare('SELECT customer_id FROM orders WHERE id = ?');
+    $topup = $tx['jenis'] === 'topup';
+    $st = $pdo->prepare('SELECT customer_id FROM ' . ($topup ? 'dompet_topup' : 'orders') . ' WHERE id = ?');
     $st->execute([(int) $tx['ref_id']]);
     $cid = (int) $st->fetchColumn();
     if ($cid <= 0 || !dompet_siap($pdo)) {
-        error_log('[midtrans] uang order #' . $tx['ref_id'] . ' perlu ditangani admin: ' . $alasan);
+        error_log('[midtrans] uang ' . ($topup ? 'isi saldo' : 'order') . ' #' . $tx['ref_id'] . ' perlu ditangani admin: ' . $alasan);
         return;
     }
-    dompet_catat($pdo, $cid, 'refund', (int) $tx['jumlah'], [
-        'order_id' => (int) $tx['ref_id'], 'kunci' => 'mt:' . $tx['mt_order_id'], 'oleh' => 'midtrans',
-        'catatan' => 'Pembayaran QRIS masuk setelah pesanan tidak aktif, dikembalikan ke saldo',
+    $kunci = 'mt:' . $tx['mt_order_id'];
+    $ada = $pdo->prepare('SELECT 1 FROM dompet_mutasi WHERE kunci = ? LIMIT 1');
+    $ada->execute([$kunci]);
+    if ($ada->fetchColumn()) {
+        return;
+    }
+    dompet_catat($pdo, $cid, $topup ? 'topup' : 'refund', (int) $tx['jumlah'], [
+        'order_id' => $topup ? null : (int) $tx['ref_id'], 'topup_id' => $topup ? (int) $tx['ref_id'] : null,
+        'kunci' => $kunci, 'oleh' => 'midtrans',
+        'catatan' => $topup ? 'Pembayaran QRIS isi saldo diterima' : 'Pembayaran QRIS masuk setelah pesanan tidak aktif, dikembalikan ke saldo',
     ]);
 }
 
