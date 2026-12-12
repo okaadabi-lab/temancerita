@@ -1368,6 +1368,7 @@ function dt_ikon(string $nama): string
                         <div class="saldo-rincian">
                             <div><span><?= (int) $saldo['sesi'] ?> sesi selesai, harga sesi</span><b><?= e(format_rupiah((int) $saldo['omzet'])) ?></b></div>
                             <div><span>Bagian platform</span><b>&minus; <?= e(format_rupiah((int) $saldo['potongan'])) ?></b></div>
+                            <?php if ((int) ($saldo['tip'] ?? 0) > 0): ?><div><span>Tip dari customer</span><b>+ <?= e(format_rupiah((int) $saldo['tip'])) ?></b></div><?php endif; ?>
                             <div class="jumlah"><span>Bagianmu, masuk saldo</span><b><?= e(format_rupiah((int) $saldo['diperoleh'])) ?></b></div>
                         </div>
                     <?php endif; ?>

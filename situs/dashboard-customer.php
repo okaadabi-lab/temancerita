@@ -8,6 +8,7 @@ require_once __DIR__ . '/includes/orders.php';
 require_once __DIR__ . '/includes/level-customer.php';
 require_once __DIR__ . '/includes/qris.php';
 require_once __DIR__ . '/includes/dompet.php';
+require_once __DIR__ . '/includes/tambahan.php';
 
 $pdo = temancerita_db();
 require_customer_login();
@@ -240,6 +241,17 @@ require_once __DIR__ . '/includes/header.php';
 .o-aksi{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end;margin-top:8px;}
 @media(max-width:640px){.o-uang{text-align:left;}.o-aksi{justify-content:flex-start;}}
 .rating-kotak{flex-basis:100%;background:rgba(47, 98, 232, 0.048);border:1px dashed rgba(143,182,255,.45);border-radius:12px;padding:12px 14px;margin-top:4px;}
+.tb-kotak{flex-basis:100%;margin-top:4px;border:1px solid var(--garis);border-radius:12px;background:#FFF;}
+.tb-kotak summary{cursor:pointer;list-style:none;padding:10px 14px;font-size:13.5px;font-weight:700;color:#0F2D8A;display:flex;align-items:center;gap:8px;}
+.tb-kotak summary::-webkit-details-marker{display:none;}
+.tb-kotak summary small{font-weight:600;color:var(--teks2);margin-left:auto;}
+.tb-isi{padding:0 14px 12px;display:grid;gap:12px;}
+.tb-isi form{display:flex;flex-wrap:wrap;gap:6px;align-items:center;}
+.tb-isi .tb-judul{flex-basis:100%;font-size:12.5px;color:var(--teks2);font-weight:600;}
+.tb-isi button.tb-pil{font-family:inherit;font-size:13px;font-weight:700;padding:8px 12px;border-radius:999px;border:1px solid #D5DCEA;background:#F6F8FD;color:#0E1A3D;cursor:pointer;}
+.tb-isi button.tb-pil:hover{background:#0F2D8A;color:#FFF;border-color:#0F2D8A;}
+.tb-isi input[type=text]{flex:1 1 140px;padding:8px 11px;border-radius:9px;border:1px solid #D5DCEA;font-size:13px;font-family:inherit;}
+.tb-isi .tb-ket{flex-basis:100%;font-size:12px;color:var(--teks2);}
 .rating-kotak p{margin:0 0 6px;font-size:13px;color:var(--teks2);font-weight:600;}
 .star-picker{display:flex;gap:4px;margin-bottom:8px;}
 .star-btn{background:none;border:none;font-size:26px;line-height:1;color:#3E5FAD;cursor:pointer;padding:0 2px;transition:transform .1s;}
@@ -512,6 +524,43 @@ details.tips ul{margin:0 0 16px;padding-left:18px;font-size:13.5px;color:var(--t
                                         <?php endif; ?>
                                     </div>
                                 </div>
+                                <?php
+                                $tbPj = ($o['status'] === 'pending' && ($o['service_type'] ?? 'online') !== 'offline') ? tambahan_cek_perpanjang($pdo, $o) : ['boleh' => false];
+                                $tbTip = ($o['service_type'] ?? 'online') !== 'offline' ? tambahan_cek_tip($o) : ['boleh' => false];
+                                if ($tbPj['boleh'] || $tbTip['boleh']):
+                                    $tbSaldo = dompet_ringkas($pdo, (int) $customer['id'])['tersedia'];
+                                    $tbSudah = tambahan_tip_total($pdo, (int) $o['id']);
+                                ?>
+                                    <details class="tb-kotak"<?= $tbPj['boleh'] ? ' open' : '' ?>>
+                                        <summary>💝 <?= $tbPj['boleh'] ? 'Perpanjang sesi atau beri tip' : 'Beri tip untuk ' . e($o['talent_name']) ?><small>Saldo <?= e(format_rupiah($tbSaldo)) ?></small></summary>
+                                        <div class="tb-isi">
+                                            <?php if ($tbPj['boleh']): ?>
+                                                <form method="post" action="tambahan-aksi.php">
+                                                    <?= csrf_field() ?>
+                                                    <input type="hidden" name="aksi" value="perpanjang">
+                                                    <input type="hidden" name="order_id" value="<?= (int) $o['id'] ?>">
+                                                    <span class="tb-judul">Masih seru? Tambah waktu, langsung dipotong dari saldo:</span>
+                                                    <?php foreach ($tbPj['pilihan'] as [$m, $hg]): ?>
+                                                        <button class="tb-pil" type="submit" name="menit" value="<?= (int) $m ?>" onclick="return confirm('Perpanjang <?= (int) $m ?> menit seharga <?= e(format_rupiah((int) $hg)) ?> dari saldo?')">+<?= (int) $m ?> menit · <?= e(format_rupiah((int) $hg)) ?></button>
+                                                    <?php endforeach; ?>
+                                                </form>
+                                            <?php endif; ?>
+                                            <?php if ($tbTip['boleh']): ?>
+                                                <form method="post" action="tambahan-aksi.php">
+                                                    <?= csrf_field() ?>
+                                                    <input type="hidden" name="aksi" value="tip">
+                                                    <input type="hidden" name="order_id" value="<?= (int) $o['id'] ?>">
+                                                    <span class="tb-judul">Beri tip<?= $tbSudah > 0 ? ' (sudah ' . e(format_rupiah($tbSudah)) . ')' : '' ?>. <?= (int) TAMBAHAN_TIP_PERSEN_TALENT ?>% untuk talent:</span>
+                                                    <input type="text" name="pesan" maxlength="200" placeholder="Pesan singkat, opsional">
+                                                    <?php foreach (TAMBAHAN_TIP_PILIHAN as $nTip): ?>
+                                                        <button class="tb-pil" type="submit" name="jumlah" value="<?= (int) $nTip ?>" onclick="return confirm('Kirim tip <?= e(format_rupiah((int) $nTip)) ?> dari saldo?')"><?= e(format_rupiah((int) $nTip)) ?></button>
+                                                    <?php endforeach; ?>
+                                                    <span class="tb-ket">Saldo kurang? <a href="dompet.php">Isi saldo dulu</a>.</span>
+                                                </form>
+                                            <?php endif; ?>
+                                        </div>
+                                    </details>
+                                <?php endif; ?>
                                 <?php if ($o['status'] === 'completed' && empty($o['rating_id'])): ?>
                                     <div class="rating-kotak">
                                         <p>Bagaimana sesimu bersama <?= e($o['talent_name']) ?>?</p>
