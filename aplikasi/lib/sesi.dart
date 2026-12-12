@@ -11,6 +11,8 @@ import 'notif.dart';
 class Sesi extends ChangeNotifier {
   final _simpan = const FlutterSecureStorage();
   bool siap = false;
+  /// Sudah melihat layar perkenalan? Pengguna yang sudah masuk dianggap sudah.
+  bool kenalan = true;
   String? peran; // customer | talent
   Map<String, dynamic>? profil;
 
@@ -66,8 +68,19 @@ class Sesi extends ChangeNotifier {
         }
       }
     } catch (_) {}
+    try {
+      kenalan = masuk || await _simpan.read(key: 'kenalan_v1') == '1';
+    } catch (_) {}
     siap = true;
     notifyListeners();
+  }
+
+  Future<void> selesaiKenalan() async {
+    kenalan = true;
+    notifyListeners();
+    try {
+      await _simpan.write(key: 'kenalan_v1', value: '1');
+    } catch (_) {}
   }
 
   Future<void> _terima(Map<String, dynamic> d) async {

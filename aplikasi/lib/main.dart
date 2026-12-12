@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import 'layar/akun.dart';
+import 'layar/kenalan.dart';
 import 'layar/kunci_uji.dart';
 import 'layar/beranda.dart';
 import 'layar/chat.dart';
@@ -55,7 +56,13 @@ class _Beranda extends StatelessWidget {
   const _Beranda();
   @override
   Widget build(BuildContext context) {
-    return Consumer<Sesi>(builder: (_, s, __) => s.siap ? Cangkang(key: ValueKey(s.peran ?? 'tamu')) : const _Pembuka());
+    return Consumer<Sesi>(
+      builder: (_, s, _) => !s.siap
+          ? const _Pembuka()
+          : !s.kenalan
+          ? LayarKenalan(selesai: s.selesaiKenalan)
+          : Cangkang(key: ValueKey(s.peran ?? 'tamu')),
+    );
   }
 }
 
