@@ -12,6 +12,7 @@ import 'order_detail.dart';
 import 'lapor.dart';
 import 'panggilan.dart';
 import 'suara.dart';
+import 'tambahan.dart';
 
 /// Ruang chat satu sesi. Pesan baru ditanyakan ke server setiap 2,5 detik
 /// selama layar ini terbuka dan aplikasi sedang di depan.
@@ -179,6 +180,8 @@ class _RuangChatState extends State<RuangChat> with WidgetsBindingObserver {
       _muat();
     } else if (aksi == 'blokir') {
       if (await konfirmasiBlokir(context, nama: nama, orderId: widget.orderId)) _muat();
+    } else if (aksi == 'perpanjang' || aksi == 'tip') {
+      if (await bukaTambahan(context, widget.orderId, fokus: aksi, namaTalent: nama)) _muat();
     } else if (aksi == 'akhiri') {
       final talent = d?['peran'] == 'talent';
       final yakin = await showDialog<bool>(
@@ -280,6 +283,9 @@ class _RuangChatState extends State<RuangChat> with WidgetsBindingObserver {
     final s = (d?['sesi'] as Map?) ?? {};
     final terbuka = s['terbuka'] == true;
     final talent = d?['peran'] == 'talent';
+    final tb = (d?['tambahan'] as Map?) ?? {};
+    final bisaPerpanjang = !talent && (tb['perpanjang'] as Map?)?['boleh'] == true;
+    final bisaTip = !talent && (tb['tip'] as Map?)?['boleh'] == true;
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 0,
@@ -323,11 +329,15 @@ class _RuangChatState extends State<RuangChat> with WidgetsBindingObserver {
         actions: [
           if (bisa['suara'] == true) IconButton(tooltip: 'Telepon', onPressed: () => _telepon('suara'), icon: const Icon(Icons.call_rounded)),
           if (bisa['video'] == true) IconButton(tooltip: 'Video call', onPressed: () => _telepon('video'), icon: const Icon(Icons.videocam_rounded)),
+          if (bisaPerpanjang)
+            IconButton(tooltip: 'Perpanjang sesi', onPressed: () => _menu('perpanjang', lawan), icon: const Icon(Icons.more_time_rounded)),
           if (d != null)
             PopupMenuButton<String>(
               tooltip: 'Lainnya',
               onSelected: (v) => _menu(v, lawan),
               itemBuilder: (_) => [
+                if (bisaPerpanjang) const PopupMenuItem(value: 'perpanjang', child: ListTile(leading: Icon(Icons.more_time_rounded), title: Text('Perpanjang sesi'), contentPadding: EdgeInsets.zero)),
+                if (bisaTip) const PopupMenuItem(value: 'tip', child: ListTile(leading: Icon(Icons.volunteer_activism_rounded, color: W.pink), title: Text('Beri tip'), contentPadding: EdgeInsets.zero)),
                 if (terbuka) const PopupMenuItem(value: 'akhiri', child: ListTile(leading: Icon(Icons.stop_circle_outlined), title: Text('Akhiri sesi'), contentPadding: EdgeInsets.zero)),
                 const PopupMenuItem(value: 'lapor', child: ListTile(leading: Icon(Icons.flag_outlined), title: Text('Laporkan'), contentPadding: EdgeInsets.zero)),
                 if (d!['terblokir'] != true)
@@ -353,6 +363,38 @@ class _RuangChatState extends State<RuangChat> with WidgetsBindingObserver {
                         : ((d!['lambat']['level'] as num) >= 2
                               ? 'Talent belum membalas ${d!['lambat']['menit']} menit. Admin sudah dikabari dan akan membantu.'
                               : 'Talent belum membalas. Kami sudah mengingatkannya.'),
+                  ),
+                if (bisaPerpanjang && sisa != null && sisa! <= 300)
+                  Material(
+                    color: W.emas,
+                    child: InkWell(
+                      onTap: () => _menu('perpanjang', lawan),
+                      child: const Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                        child: Row(children: [
+                          Icon(Icons.more_time_rounded, size: 18, color: W.latar),
+                          SizedBox(width: 8),
+                          Expanded(child: Text('Waktu hampir habis. Masih mau ngobrol? Perpanjang sekarang.', style: TextStyle(color: W.latar, fontWeight: FontWeight.w800, fontSize: 13))),
+                          Icon(Icons.chevron_right_rounded, color: W.latar),
+                        ]),
+                      ),
+                    ),
+                  ),
+                if (!talent && !terbuka && bisaTip && d!['order']['status'] == 'completed' && ((tb['tip_total'] ?? 0) as num) == 0)
+                  Material(
+                    color: W.permukaan2,
+                    child: InkWell(
+                      onTap: () => _menu('tip', lawan),
+                      child: const Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                        child: Row(children: [
+                          Icon(Icons.volunteer_activism_rounded, size: 18, color: W.pink),
+                          SizedBox(width: 8),
+                          Expanded(child: Text('Sesinya berkesan? Beri tip sebagai tanda terima kasih.', style: TextStyle(color: W.teks2, fontWeight: FontWeight.w700, fontSize: 13))),
+                          Icon(Icons.chevron_right_rounded, color: W.teks2),
+                        ]),
+                      ),
+                    ),
                   ),
                 if (terbuka && s['belum_mulai'] == true)
                   _Pita(

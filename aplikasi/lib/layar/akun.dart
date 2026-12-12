@@ -10,6 +10,7 @@ import 'ceri.dart';
 import 'dompet.dart';
 import 'lapor.dart';
 import 'masuk.dart';
+import 'mood.dart';
 import 'booking.dart';
 import 'order_detail.dart';
 import 'talent.dart';
@@ -353,6 +354,13 @@ class _LayarAkunState extends State<LayarAkun> {
           if (s.customer) ..._dasborCustomer(),
           const JudulBagian('Ruang Ceri'),
           GrupMenu(anak: [
+            if (s.masuk)
+              BarisMenu(
+                ikon: Icons.mood_rounded,
+                judul: 'Mood harianku',
+                ket: 'Catat perasaanmu tiap hari, cuma kamu yang lihat',
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LayarMood())),
+              ),
             BarisMenu(
               ikon: Icons.battery_charging_full_rounded,
               judul: 'Cek social battery',

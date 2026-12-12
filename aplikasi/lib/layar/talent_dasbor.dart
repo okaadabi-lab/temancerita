@@ -991,6 +991,7 @@ class _TabSaldoState extends State<_TabSaldo> {
           _Baris('Sudah dicairkan', rupiah(_n(sal['dibayar']))),
           if (_n(sal['ditahan']) > 0) _Baris('Sedang diproses', rupiah(_n(sal['ditahan']))),
           _Baris('Omzet ${sal['sesi']} sesi', rupiah(_n(sal['omzet']))),
+          if (_n(sal['tip']) > 0) _Baris('Termasuk tip dari customer', rupiah(_n(sal['tip']))),
           const SizedBox(height: 14),
           SizedBox(
             width: double.infinity,

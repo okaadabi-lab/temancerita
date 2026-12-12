@@ -8,6 +8,7 @@ import '../api.dart';
 import '../komponen.dart';
 import '../sesi.dart';
 import '../tema.dart';
+import 'mood.dart';
 import 'talent.dart';
 
 /// Beranda customer: cari dan pilih talent. Hanya yang penting: sapaan
@@ -169,6 +170,10 @@ class _BerandaState extends State<Beranda> {
                 ]),
               ),
             ),
+            if (s.masuk && s.customer)
+              const SliverToBoxAdapter(
+                child: Padding(padding: EdgeInsets.fromLTRB(20, 12, 20, 0), child: KartuMood()),
+              ),
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),

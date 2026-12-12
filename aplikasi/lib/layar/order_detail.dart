@@ -12,6 +12,7 @@ import '../komponen.dart';
 import '../tema.dart';
 import 'booking.dart';
 import 'ruang_chat.dart';
+import 'tambahan.dart';
 
 /// Ambil foto bukti bayar dari galeri, sudah dikecilkan supaya cepat terkirim.
 Future<File?> pilihBukti() async {
@@ -242,7 +243,7 @@ class _DetailPesananState extends State<DetailPesanan> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               const Text('Dibayar pakai saldo', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
               const SizedBox(height: 4),
-              const Text('Saldomu sudah ditahan. Admin memotongnya dalam beberapa menit pada jam aktif, lalu pesanan diteruskan ke talent.', style: subjudul),
+              const Text('Saldomu sedang dipotong untuk pesanan ini. Tarik layar ke bawah kalau dalam semenit statusnya belum berubah.', style: subjudul),
               TextButton(onPressed: sibuk ? null : () => _saldo('batal'), child: const Text('Batalkan, bayar dengan cara lain')),
             ]),
           )
@@ -300,6 +301,15 @@ class _DetailPesananState extends State<DetailPesanan> {
           ] else
             const Kartu(child: Text('Pembayaran QRIS sedang ditutup. Hubungi Customer Service dari menu Akun untuk cara bayar lain.', style: subjudul)),
         ],
+      ] else if (d['status'] == 'completed') ...[
+        const SizedBox(height: 14),
+        OutlinedButton.icon(
+          onPressed: () async {
+            if (await bukaTambahan(context, widget.id, fokus: 'tip', namaTalent: '${d['talent_nama']}')) _muat();
+          },
+          icon: const Icon(Icons.volunteer_activism_rounded, color: W.pink),
+          label: const Text('Beri tip'),
+        ),
       ] else if (d['status'] == 'pending' && d['booking'] == null) ...[
         const Padding(
           padding: EdgeInsets.only(top: 16),
