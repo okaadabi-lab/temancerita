@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:flutter/services.dart';
 
 import 'package:cached_network_image/cached_network_image.dart';
@@ -29,6 +30,7 @@ class _BerandaState extends State<Beranda> {
   Object? _galat;
   int _total = 0;
   int _generasi = 0;
+
   /// Saringan (14 Des 2026, permintaan Oka): semua pilihan tampil tanpa
   /// digeser ke samping, tanpa tombol "Semua". Ketuk lagi untuk melepas.
   String _layanan = '', _gender = '', _urut = '';
@@ -61,18 +63,9 @@ class _BerandaState extends State<Beranda> {
     'test_kesetiaan': Icons.shield_moon_rounded,
   };
 
-  static const _kelompokUmur = [
-    (18.0, 22.0, '18–22'),
-    (23.0, 27.0, '23–27'),
-    (28.0, 35.0, '28–35'),
-    (36.0, _umurMaks, '36+'),
-  ];
+  static const _kelompokUmur = [(18.0, 22.0, '18–22'), (23.0, 27.0, '23–27'), (28.0, 35.0, '28–35'), (36.0, _umurMaks, '36+')];
 
-  static const _pilihanUrut = [
-    ('', 'Rekomendasi'),
-    ('umur_muda', 'Termuda'),
-    ('umur_tua', 'Tertua'),
-  ];
+  static const _pilihanUrut = [('', 'Rekomendasi'), ('umur_muda', 'Termuda'), ('umur_tua', 'Tertua')];
 
   Future<void> _muatLayanan() async {
     try {
@@ -159,24 +152,33 @@ class _BerandaState extends State<Beranda> {
         builder: (c, atur) => SafeArea(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(22, 0, 22, 18),
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Umur talent', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-              const SizedBox(height: 4),
-              Text('${nilai.start.round()} – ${nilai.end >= _umurMaks ? '${_umurMaks.round()}+' : nilai.end.round()} tahun', style: const TextStyle(color: W.teks2)),
-              RangeSlider(
-                values: nilai,
-                min: _umurMin,
-                max: _umurMaks,
-                divisions: (_umurMaks - _umurMin).round(),
-                labels: RangeLabels('${nilai.start.round()}', nilai.end >= _umurMaks ? '${_umurMaks.round()}+' : '${nilai.end.round()}'),
-                onChanged: (v) => atur(() => nilai = v),
-              ),
-              Row(children: [
-                TextButton(onPressed: () => Navigator.pop(c, const RangeValues(_umurMin, _umurMaks)), child: const Text('Semua umur')),
-                const Spacer(),
-                FilledButton(onPressed: () => Navigator.pop(c, nilai), child: const Text('Terapkan')),
-              ]),
-            ]),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Umur talent', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 4),
+                Text(
+                  '${nilai.start.round()} – ${nilai.end >= _umurMaks ? '${_umurMaks.round()}+' : nilai.end.round()} tahun',
+                  style: const TextStyle(color: W.teks2),
+                ),
+                RangeSlider(
+                  values: nilai,
+                  min: _umurMin,
+                  max: _umurMaks,
+                  divisions: (_umurMaks - _umurMin).round(),
+                  labels: RangeLabels('${nilai.start.round()}', nilai.end >= _umurMaks ? '${_umurMaks.round()}+' : '${nilai.end.round()}'),
+                  onChanged: (v) => atur(() => nilai = v),
+                ),
+                Row(
+                  children: [
+                    TextButton(onPressed: () => Navigator.pop(c, const RangeValues(_umurMin, _umurMaks)), child: const Text('Semua umur')),
+                    const Spacer(),
+                    FilledButton(onPressed: () => Navigator.pop(c, nilai), child: const Text('Terapkan')),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -194,87 +196,50 @@ class _BerandaState extends State<Beranda> {
   }
 
   void _reset() => _ubah(() {
-        _layanan = '';
-        _gender = '';
-        _verif = false;
-        _umur = const RangeValues(_umurMin, _umurMaks);
-      });
+    _layanan = '';
+    _gender = '';
+    _verif = false;
+    _umur = const RangeValues(_umurMin, _umurMaks);
+  });
 
-  Widget _bagian(IconData ikon, String judul, List<Widget> isi) => Padding(
-        padding: const EdgeInsets.only(top: 14),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            Icon(ikon, size: 14, color: W.redup),
-            const SizedBox(width: 6),
-            Text(judul, style: const TextStyle(color: W.redup, fontWeight: FontWeight.w800, fontSize: 11.5, letterSpacing: .8)),
-          ]),
-          const SizedBox(height: 8),
-          Wrap(spacing: 7, runSpacing: 8, children: isi),
-        ]),
-      );
+  Widget _bagian(String judul, List<Widget> isi) => Padding(
+    padding: const EdgeInsets.only(top: 12),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          judul,
+          style: const TextStyle(color: W.redup, fontWeight: FontWeight.w700, fontSize: 12.5),
+        ),
+        const SizedBox(height: 7),
+        Wrap(spacing: 7, runSpacing: 8, children: isi),
+      ],
+    ),
+  );
 
   Widget _panelSaringan() {
     final grupAktif = _kelompokUmur.any((g) => _umur.start == g.$1 && _umur.end == g.$2);
     final umurSendiri = _umurDipakai && !grupAktif;
-    final aktif = _jumlahAktif;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(24),
-          gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF182A57), Color(0xFF111D42)]),
-          border: Border.all(color: W.garis),
-          boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 18, offset: Offset(0, 8))],
-        ),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            Container(
-              width: 30,
-              height: 30,
-              decoration: BoxDecoration(color: W.aksen.withValues(alpha: .16), borderRadius: BorderRadius.circular(10)),
-              child: const Icon(Icons.tune_rounded, size: 17, color: W.aksen),
-            ),
-            const SizedBox(width: 10),
-            const Text('Saring talent', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5)),
-            const SizedBox(width: 8),
-            AnimatedScale(
-              scale: aktif > 0 ? 1 : 0,
-              duration: const Duration(milliseconds: 260),
-              curve: Curves.easeOutBack,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                decoration: BoxDecoration(color: W.emas, borderRadius: BorderRadius.circular(99)),
-                child: Text('$aktif', style: const TextStyle(color: Color(0xFF3A2600), fontWeight: FontWeight.w900, fontSize: 12)),
+      padding: const EdgeInsets.fromLTRB(20, 2, 20, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _bagian('Layanan', [
+            for (final (k, l) in _daftarLayanan)
+              PilihanSaring(
+                label: l,
+                ikon: _ikonLayanan[k] ?? Icons.auto_awesome_rounded,
+                pilih: _layanan == k,
+                ketuk: () => _ubah(() => _layanan = _layanan == k ? '' : k),
               ),
-            ),
-            const Spacer(),
-            AnimatedOpacity(
-              opacity: aktif > 0 ? 1 : 0,
-              duration: const Duration(milliseconds: 200),
-              child: IgnorePointer(
-                ignoring: aktif == 0,
-                child: TextButton.icon(
-                  onPressed: () {
-                    HapticFeedback.lightImpact();
-                    _reset();
-                  },
-                  style: TextButton.styleFrom(visualDensity: VisualDensity.compact, foregroundColor: W.aksen),
-                  icon: const Icon(Icons.restart_alt_rounded, size: 17),
-                  label: const Text('Reset', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
-                ),
-              ),
-            ),
           ]),
-          _bagian(Icons.grid_view_rounded, 'LAYANAN', [
-            for (final (k, l) in _daftarLayanan) PilihanSaring(label: l, ikon: _ikonLayanan[k] ?? Icons.auto_awesome_rounded, pilih: _layanan == k, ketuk: () => _ubah(() => _layanan = _layanan == k ? '' : k)),
-          ]),
-          _bagian(Icons.person_rounded, 'TALENT', [
+          _bagian('Talent', [
             PilihanSaring(label: 'Perempuan', ikon: Icons.female_rounded, pilih: _gender == 'P', ketuk: () => _ubah(() => _gender = _gender == 'P' ? '' : 'P')),
             PilihanSaring(label: 'Laki-laki', ikon: Icons.male_rounded, pilih: _gender == 'L', ketuk: () => _ubah(() => _gender = _gender == 'L' ? '' : 'L')),
             PilihanSaring(label: 'Terverifikasi', ikon: Icons.verified_rounded, pilih: _verif, ketuk: () => _ubah(() => _verif = !_verif)),
           ]),
-          _bagian(Icons.cake_rounded, 'UMUR', [
+          _bagian('Umur', [
             for (final (a, b, l) in _kelompokUmur)
               PilihanSaring(
                 label: l,
@@ -288,7 +253,7 @@ class _BerandaState extends State<Beranda> {
               ketuk: _pilihUmur,
             ),
           ]),
-        ]),
+        ],
       ),
     );
   }
@@ -310,16 +275,24 @@ class _BerandaState extends State<Beranda> {
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
-                child: Row(children: [
-                  Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(sapa, style: const TextStyle(color: W.teks2, fontSize: 14.5, fontWeight: FontWeight.w600)),
-                      const SizedBox(height: 2),
-                      const Text('Mau ditemani siapa?', style: judul),
-                    ]),
-                  ),
-                  Image.asset('assets/img/ceri-melambai.webp', width: 64),
-                ]),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            sapa,
+                            style: const TextStyle(color: W.teks2, fontSize: 14.5, fontWeight: FontWeight.w600),
+                          ),
+                          const SizedBox(height: 2),
+                          const Text('Mau ditemani siapa?', style: judul),
+                        ],
+                      ),
+                    ),
+                    Image.asset('assets/img/ceri-melambai.webp', width: 64),
+                  ],
+                ),
               ),
             ),
             if (s.masuk && s.customer)
@@ -343,7 +316,8 @@ class _BerandaState extends State<Beranda> {
                             onPressed: () {
                               _cari.clear();
                               _muat(ulang: true);
-                            }),
+                            },
+                          ),
                   ),
                 ),
               ),
@@ -354,9 +328,7 @@ class _BerandaState extends State<Beranda> {
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: TextButton.icon(
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => LayarFavorit(kunci: kunciFavorit)),
-                    ),
+                    onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => LayarFavorit(kunci: kunciFavorit))),
                     icon: const Icon(Icons.favorite_border_rounded),
                     label: const Text('Talent favorit'),
                   ),
@@ -366,62 +338,121 @@ class _BerandaState extends State<Beranda> {
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(22, 12, 16, 6),
-                  child: Row(children: [
-                    AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 250),
-                      transitionBuilder: (c, a) => FadeTransition(opacity: a, child: SlideTransition(position: Tween(begin: const Offset(0, .4), end: Offset.zero).animate(a), child: c)),
-                      child: Text('$_total talent', key: ValueKey(_total), style: const TextStyle(color: W.teks2, fontWeight: FontWeight.w800, fontSize: 13.5)),
-                    ),
-                    const Spacer(),
-                    PopupMenuButton<String>(
-                      initialValue: _urut,
-                      tooltip: 'Urutkan',
-                      color: W.permukaan2,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: W.garis)),
-                      onOpened: HapticFeedback.selectionClick,
-                      onSelected: (v) {
-                        HapticFeedback.selectionClick();
-                        _ubah(() => _urut = v);
-                      },
-                      itemBuilder: (_) => [
-                        for (final (k, l) in _pilihanUrut)
-                          PopupMenuItem(
-                            value: k,
-                            child: Row(children: [
-                              Icon(k == _urut ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded, size: 18, color: k == _urut ? W.aksen : W.redup),
-                              const SizedBox(width: 10),
-                              Text(l, style: TextStyle(fontWeight: k == _urut ? FontWeight.w800 : FontWeight.w600)),
-                            ]),
+                  child: Row(
+                    children: [
+                      AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 250),
+                        transitionBuilder: (c, a) => FadeTransition(
+                          opacity: a,
+                          child: SlideTransition(
+                            position: Tween(begin: const Offset(0, .4), end: Offset.zero).animate(a),
+                            child: c,
                           ),
-                      ],
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                        decoration: BoxDecoration(
-                          color: _urut.isEmpty ? W.permukaan : Colors.white,
-                          borderRadius: BorderRadius.circular(99),
-                          border: Border.all(color: _urut.isEmpty ? W.garis : Colors.white),
                         ),
-                        child: Row(mainAxisSize: MainAxisSize.min, children: [
-                          Icon(Icons.swap_vert_rounded, size: 17, color: _urut.isEmpty ? W.aksen : W.navy),
-                          const SizedBox(width: 5),
-                          Text(_pilihanUrut.firstWhere((p) => p.$1 == _urut).$2,
-                              style: TextStyle(color: _urut.isEmpty ? W.teks2 : W.navy, fontWeight: FontWeight.w800, fontSize: 12.5)),
-                          Icon(Icons.expand_more_rounded, size: 17, color: _urut.isEmpty ? W.redup : W.navy),
-                        ]),
+                        child: Text(
+                          '$_total talent',
+                          key: ValueKey(_total),
+                          style: const TextStyle(color: W.teks2, fontWeight: FontWeight.w800, fontSize: 13.5),
+                        ),
                       ),
-                    ),
-                  ]),
+                      AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 220),
+                        transitionBuilder: (c, a) => FadeTransition(
+                          opacity: a,
+                          child: ScaleTransition(scale: a, child: c),
+                        ),
+                        child: _jumlahAktif == 0
+                            ? const SizedBox.shrink()
+                            : TextButton(
+                                key: const ValueKey('reset'),
+                                onPressed: () {
+                                  HapticFeedback.lightImpact();
+                                  _reset();
+                                },
+                                style: TextButton.styleFrom(
+                                  visualDensity: VisualDensity.compact,
+                                  foregroundColor: W.aksen,
+                                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                                ),
+                                child: const Text('Hapus saringan', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5)),
+                              ),
+                      ),
+                      const Spacer(),
+                      PopupMenuButton<String>(
+                        initialValue: _urut,
+                        tooltip: 'Urutkan',
+                        color: W.permukaan2,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          side: const BorderSide(color: W.garis),
+                        ),
+                        onOpened: HapticFeedback.selectionClick,
+                        onSelected: (v) {
+                          HapticFeedback.selectionClick();
+                          _ubah(() => _urut = v);
+                        },
+                        itemBuilder: (_) => [
+                          for (final (k, l) in _pilihanUrut)
+                            PopupMenuItem(
+                              value: k,
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    k == _urut ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
+                                    size: 18,
+                                    color: k == _urut ? W.aksen : W.redup,
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Text(l, style: TextStyle(fontWeight: k == _urut ? FontWeight.w800 : FontWeight.w600)),
+                                ],
+                              ),
+                            ),
+                        ],
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                          decoration: BoxDecoration(
+                            color: _urut.isEmpty ? W.permukaan : Colors.white,
+                            borderRadius: BorderRadius.circular(99),
+                            border: Border.all(color: _urut.isEmpty ? W.garis : Colors.white),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.swap_vert_rounded, size: 17, color: _urut.isEmpty ? W.aksen : W.navy),
+                              const SizedBox(width: 5),
+                              Text(
+                                _pilihanUrut.firstWhere((p) => p.$1 == _urut).$2,
+                                style: TextStyle(color: _urut.isEmpty ? W.teks2 : W.navy, fontWeight: FontWeight.w800, fontSize: 12.5),
+                              ),
+                              Icon(Icons.expand_more_rounded, size: 17, color: _urut.isEmpty ? W.redup : W.navy),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             if (_galat != null && _daftar.isEmpty)
-              SliverFillRemaining(hasScrollBody: false, child: Kosong(judulnya: 'Belum bisa memuat talent', isi: '$_galat', pose: 'kaget', aksi: () => _muat(ulang: true)))
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: Kosong(judulnya: 'Belum bisa memuat talent', isi: '$_galat', pose: 'kaget', aksi: () => _muat(ulang: true)),
+              )
             else if (!_memuat && _daftar.isEmpty)
-              const SliverFillRemaining(hasScrollBody: false, child: Kosong(judulnya: 'Belum ada yang cocok', isi: 'Coba kata kunci atau saringan lain.'))
+              const SliverFillRemaining(
+                hasScrollBody: false,
+                child: Kosong(judulnya: 'Belum ada yang cocok', isi: 'Coba kata kunci atau saringan lain.'),
+              )
             else
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
                 sliver: SliverGrid(
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, mainAxisSpacing: 12, crossAxisSpacing: 12, childAspectRatio: .58),
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 2,
+                    mainAxisSpacing: 12,
+                    crossAxisSpacing: 12,
+                    childAspectRatio: .58,
+                  ),
                   delegate: SliverChildBuilderDelegate((c, n) => KartuTalent(t: _daftar[n]), childCount: _daftar.length),
                 ),
               ),
@@ -443,68 +474,129 @@ class KartuTalent extends StatelessWidget {
     final rating = (t['rating'] as num?) ?? 0;
     final jumlahUlasan = (t['jumlah_rating'] as num?)?.toInt() ?? 0;
     final jadwal = (t['jadwal_teks'] ?? '').toString().split(', ').first;
-    return TekanHidup(child: Material(
-      color: W.permukaan,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: const BorderSide(color: W.garis)),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        splashColor: W.aksen.withValues(alpha: .18),
-        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => DetailTalent(id: (t['id'] as num).toInt(), awal: t))),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Expanded(
-            child: Stack(fit: StackFit.expand, children: [
-              Hero(
-                tag: 'foto-${t['id']}',
-                child: t['foto'] == null
-                    ? Container(color: W.permukaan2, alignment: Alignment.center, child: Avatar(nama: '${t['nama']}', ukuran: 72))
-                    : CachedNetworkImage(imageUrl: '${t['foto']}', fit: BoxFit.cover, memCacheWidth: 420, placeholder: (_, __) => Container(color: W.permukaan2)),
-              ),
-              const DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.transparent, Colors.transparent, Color(0xE60B1330)], stops: [0, .5, 1]),
+    return TekanHidup(
+      child: Material(
+        color: W.permukaan,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: const BorderSide(color: W.garis),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          splashColor: W.aksen.withValues(alpha: .18),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => DetailTalent(id: (t['id'] as num).toInt(), awal: t),
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    Hero(
+                      tag: 'foto-${t['id']}',
+                      child: t['foto'] == null
+                          ? Container(
+                              color: W.permukaan2,
+                              alignment: Alignment.center,
+                              child: Avatar(nama: '${t['nama']}', ukuran: 72),
+                            )
+                          : CachedNetworkImage(
+                              imageUrl: '${t['foto']}',
+                              fit: BoxFit.cover,
+                              memCacheWidth: 420,
+                              placeholder: (_, __) => Container(color: W.permukaan2),
+                            ),
+                    ),
+                    const DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [Colors.transparent, Colors.transparent, Color(0xE60B1330)],
+                          stops: [0, .5, 1],
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      top: 8,
+                      left: 8,
+                      right: 8,
+                      child: Row(
+                        children: [
+                          if (online) const _Pil(teks: 'Online', titik: W.hijau) else if (jadwal.isNotEmpty) Flexible(child: _Pil(teks: jadwal)),
+                          const Spacer(),
+                          if (rating > 0) _Pil(teks: '★ ${rating.toStringAsFixed(1)}'),
+                        ],
+                      ),
+                    ),
+                    Positioned(
+                      left: 10,
+                      right: 10,
+                      bottom: 8,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  '${t['nama']}, ${t['umur']}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(fontFamily: 'DMSerif', fontSize: 17),
+                                ),
+                              ),
+                              if (t['terverifikasi'] == true)
+                                const Padding(
+                                  padding: EdgeInsets.only(left: 4),
+                                  child: Icon(Icons.verified_rounded, size: 16, color: W.aksen),
+                                ),
+                            ],
+                          ),
+                          Text(
+                            '${t['kota']}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 12.5, color: W.teks2),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            jumlahUlasan > 0 ? '$jumlahUlasan ulasan' : 'Talent baru',
+                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: W.emas),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              Positioned(
-                top: 8,
-                left: 8,
-                right: 8,
-                child: Row(children: [
-                  if (online)
-                    const _Pil(teks: 'Online', titik: W.hijau)
-                  else if (jadwal.isNotEmpty)
-                    Flexible(child: _Pil(teks: jadwal)),
-                  const Spacer(),
-                  if (rating > 0) _Pil(teks: '★ ${rating.toStringAsFixed(1)}'),
-                ]),
-              ),
-              Positioned(
-                left: 10,
-                right: 10,
-                bottom: 8,
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Row(children: [
-                    Flexible(
-                      child: Text('${t['nama']}, ${t['umur']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontFamily: 'DMSerif', fontSize: 17)),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'MULAI',
+                      style: TextStyle(fontSize: 10.5, color: W.redup, fontWeight: FontWeight.w800, letterSpacing: .6),
                     ),
-                    if (t['terverifikasi'] == true) const Padding(padding: EdgeInsets.only(left: 4), child: Icon(Icons.verified_rounded, size: 16, color: W.aksen)),
-                  ]),
-                  Text('${t['kota']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, color: W.teks2)),
-                  const SizedBox(height: 2),
-                  Text(jumlahUlasan > 0 ? '$jumlahUlasan ulasan' : 'Talent baru', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: W.emas)),
-                ]),
+                    Text(
+                      '${t['tarif_mulai_teks']}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+                    ),
+                  ],
+                ),
               ),
-            ]),
+            ],
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('MULAI', style: TextStyle(fontSize: 10.5, color: W.redup, fontWeight: FontWeight.w800, letterSpacing: .6)),
-              Text('${t['tarif_mulai_teks']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
-            ]),
-          ),
-        ]),
+        ),
       ),
-    ));
+    );
   }
 }
 
@@ -517,13 +609,27 @@ class _Pil extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(color: const Color(0xB30B1330), borderRadius: BorderRadius.circular(999)),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        if (titik != null) ...[
-          Container(width: 7, height: 7, decoration: BoxDecoration(color: titik, shape: BoxShape.circle)),
-          const SizedBox(width: 5),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (titik != null) ...[
+            Container(
+              width: 7,
+              height: 7,
+              decoration: BoxDecoration(color: titik, shape: BoxShape.circle),
+            ),
+            const SizedBox(width: 5),
+          ],
+          Flexible(
+            child: Text(
+              teks,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800),
+            ),
+          ),
         ],
-        Flexible(child: Text(teks, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800))),
-      ]),
+      ),
     );
   }
 }
@@ -549,22 +655,22 @@ class _TekanHidupState extends State<TekanHidup> {
 
   @override
   Widget build(BuildContext context) => Listener(
-        onPointerDown: (e) {
-          _awal = e.position;
-          _atur(true);
-        },
-        onPointerMove: (e) {
-          if (_awal != null && (e.position - _awal!).distance > 8) _atur(false);
-        },
-        onPointerUp: (_) => _atur(false),
-        onPointerCancel: (_) => _atur(false),
-        child: AnimatedScale(
-          scale: _tekan ? widget.skala : 1,
-          duration: Duration(milliseconds: _tekan ? 90 : 220),
-          curve: _tekan ? Curves.easeOut : Curves.easeOutBack,
-          child: widget.child,
-        ),
-      );
+    onPointerDown: (e) {
+      _awal = e.position;
+      _atur(true);
+    },
+    onPointerMove: (e) {
+      if (_awal != null && (e.position - _awal!).distance > 8) _atur(false);
+    },
+    onPointerUp: (_) => _atur(false),
+    onPointerCancel: (_) => _atur(false),
+    child: AnimatedScale(
+      scale: _tekan ? widget.skala : 1,
+      duration: Duration(milliseconds: _tekan ? 90 : 220),
+      curve: _tekan ? Curves.easeOut : Curves.easeOutBack,
+      child: widget.child,
+    ),
+  );
 }
 
 /// Tombol pilihan saringan: warna, bayangan, dan tanda centang berganti
@@ -599,9 +705,7 @@ class _PilihanSaringState extends State<PilihanSaring> {
               ? const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Colors.white, Color(0xFFD9E6FF)])
               : const LinearGradient(colors: [W.permukaan2, W.permukaan2]),
           border: Border.all(color: p ? Colors.white : W.garis, width: 1.2),
-          boxShadow: [
-            BoxShadow(color: p ? W.aksen.withValues(alpha: .45) : Colors.transparent, blurRadius: p ? 14 : 0, offset: const Offset(0, 4)),
-          ],
+          boxShadow: [BoxShadow(color: p ? W.aksen.withValues(alpha: .45) : Colors.transparent, blurRadius: p ? 14 : 0, offset: const Offset(0, 4))],
         ),
         child: Material(
           type: MaterialType.transparency,
@@ -618,29 +722,35 @@ class _PilihanSaringState extends State<PilihanSaring> {
             },
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                if (widget.ikon != null)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 6),
-                    child: TweenAnimationBuilder<Color?>(
-                      tween: ColorTween(end: p ? W.navy : W.aksen),
-                      duration: const Duration(milliseconds: 220),
-                      builder: (_, c, _) => Icon(widget.ikon, size: 16, color: c),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (widget.ikon != null)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 6),
+                      child: TweenAnimationBuilder<Color?>(
+                        tween: ColorTween(end: p ? W.navy : W.aksen),
+                        duration: const Duration(milliseconds: 220),
+                        builder: (_, c, _) => Icon(widget.ikon, size: 16, color: c),
+                      ),
                     ),
+                  AnimatedDefaultTextStyle(
+                    duration: const Duration(milliseconds: 200),
+                    style: TextStyle(fontFamily: 'DMSans', color: warnaTeks, fontWeight: p ? FontWeight.w800 : FontWeight.w700, fontSize: 13),
+                    child: Text(widget.label),
                   ),
-                AnimatedDefaultTextStyle(
-                  duration: const Duration(milliseconds: 200),
-                  style: TextStyle(fontFamily: 'DMSans', color: warnaTeks, fontWeight: p ? FontWeight.w800 : FontWeight.w700, fontSize: 13),
-                  child: Text(widget.label),
-                ),
-                AnimatedSize(
-                  duration: const Duration(milliseconds: 220),
-                  curve: Curves.easeOutBack,
-                  child: p
-                      ? const Padding(padding: EdgeInsets.only(left: 6), child: Icon(Icons.check_rounded, size: 15, color: W.navy))
-                      : const SizedBox.shrink(),
-                ),
-              ]),
+                  AnimatedSize(
+                    duration: const Duration(milliseconds: 220),
+                    curve: Curves.easeOutBack,
+                    child: p
+                        ? const Padding(
+                            padding: EdgeInsets.only(left: 6),
+                            child: Icon(Icons.check_rounded, size: 15, color: W.navy),
+                          )
+                        : const SizedBox.shrink(),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

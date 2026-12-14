@@ -1,4 +1,5 @@
 import 'package:intl/intl.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../api.dart';
@@ -113,10 +114,10 @@ class _LembarMoodState extends State<_LembarMood> {
 }
 
 class _BarisEmoji extends StatelessWidget {
-  const _BarisEmoji({required this.pilih, required this.onPilih, this.besar = 30});
+  const _BarisEmoji({required this.pilih, required this.onPilih});
   final int? pilih;
   final ValueChanged<int>? onPilih;
-  final double besar;
+  static const double besar = 30;
   @override
   Widget build(BuildContext context) => Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -177,81 +178,250 @@ class _KartuMoodState extends State<KartuMood> {
     if (await isiMood(context, awal: awal ?? (hi?['skor'] as num?)?.toInt(), catatan: hi?['catatan'] as String?)) _muat();
   }
 
+  Future<void> _bukaRiwayat() async {
+    HapticFeedback.selectionClick();
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LayarMood()));
+    _muat();
+  }
+
   @override
   Widget build(BuildContext context) {
     if (d == null || d!['gagal'] == true) return const SizedBox.shrink();
     final hi = d!['hari_ini'] as Map?;
     final skor = (hi?['skor'] as num?)?.toInt();
+    final catatan = (hi?['catatan'] as String? ?? '').trim();
     final riwayat = ((d!['riwayat'] as List?) ?? const []).cast<Map>();
     final peta = {for (final r in riwayat) '${r['tanggal']}': (r['skor'] as num).toInt()};
     final beruntun = ((d!['ringkas'] as Map?)?['beruntun'] as num? ?? 0).toInt();
-    final hari = List.generate(7, (i) => DateTime.now().subtract(Duration(days: 6 - i)));
+    final kini = DateTime.now();
+    final hari = List.generate(7, (i) => kini.subtract(Duration(days: 6 - i)));
     final fmt = DateFormat('yyyy-MM-dd');
+    final warna = skor == null ? W.aksen : moodWarna[skor]!;
 
-    return Container(
-      padding: const EdgeInsets.all(16),
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 400),
+      curve: Curves.easeOutCubic,
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(22),
-        gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF1C2C5A), Color(0xFF152348)]),
-        border: Border.all(color: W.garis),
+        borderRadius: BorderRadius.circular(26),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color.lerp(const Color(0xFF1D2F63), warna, .14)!, const Color(0xFF121E45)],
+        ),
+        border: Border.all(color: Color.lerp(W.garis, warna, .25)!),
+        boxShadow: [BoxShadow(color: warna.withValues(alpha: .10), blurRadius: 24, offset: const Offset(0, 10))],
       ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [
-          Expanded(
-            child: Text(
-              skor == null ? 'Gimana perasaanmu hari ini?' : 'Hari ini kamu merasa ${(_labelBawaan[skor] ?? '').toLowerCase()} ${moodEmoji[skor]}',
-              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5),
+      child: Stack(children: [
+        // cahaya lembut di pojok, warnanya ikut mood hari ini
+        Positioned(
+          right: -46,
+          top: -56,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 400),
+            width: 170,
+            height: 170,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: RadialGradient(colors: [warna.withValues(alpha: .28), warna.withValues(alpha: 0)]),
             ),
           ),
-          if (beruntun >= 2)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-              decoration: BoxDecoration(color: W.emas.withValues(alpha: .16), borderRadius: BorderRadius.circular(99)),
-              child: Text('🔥 $beruntun hari', style: const TextStyle(color: W.emas, fontWeight: FontWeight.w800, fontSize: 12)),
-            ),
-        ]),
-        const SizedBox(height: 12),
-        if (skor == null)
-          _BarisEmoji(pilih: null, onPilih: _isi, besar: 24)
-        else
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              for (final h in hari)
-                Column(children: [
-                  Container(
-                    width: 34,
-                    height: 34,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: peta[fmt.format(h)] != null ? moodWarna[peta[fmt.format(h)]]!.withValues(alpha: .2) : W.permukaan,
-                      border: fmt.format(h) == fmt.format(DateTime.now()) ? Border.all(color: W.aksen, width: 1.5) : null,
-                    ),
-                    child: Text(peta[fmt.format(h)] != null ? moodEmoji[peta[fmt.format(h)]]! : '·',
-                        style: TextStyle(fontSize: peta[fmt.format(h)] != null ? 17 : 16, color: W.redup)),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(18, 16, 18, 12),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(children: [
+              Text(_tglPanjang(kini).toUpperCase(), style: const TextStyle(color: W.redup, fontWeight: FontWeight.w800, fontSize: 11, letterSpacing: 1)),
+              const Spacer(),
+              if (beruntun >= 2)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(colors: [W.emas.withValues(alpha: .26), W.emas.withValues(alpha: .12)]),
+                    borderRadius: BorderRadius.circular(99),
+                    border: Border.all(color: W.emas.withValues(alpha: .35)),
                   ),
-                  const SizedBox(height: 4),
-                  Text(_hariPendek[h.weekday - 1], style: const TextStyle(color: W.redup, fontSize: 11, fontWeight: FontWeight.w700)),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    const Icon(Icons.local_fire_department_rounded, size: 15, color: W.emas),
+                    const SizedBox(width: 3),
+                    Text('$beruntun hari', style: const TextStyle(color: W.emas, fontWeight: FontWeight.w800, fontSize: 12)),
+                  ]),
+                ),
+            ]),
+            const SizedBox(height: 6),
+            AnimatedSwitcher(
+              duration: const Duration(milliseconds: 300),
+              layoutBuilder: (kini, lama) => Stack(alignment: Alignment.topLeft, children: [...lama, ?kini]),
+              child: skor == null
+                  ? const Text('Gimana perasaanmu\nhari ini?',
+                      key: ValueKey('tanya'), style: TextStyle(fontFamily: 'DMSerif', fontSize: 24, height: 1.15))
+                  : Row(key: ValueKey('isi$skor'), children: [
+                      Container(
+                        width: 56,
+                        height: 56,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: warna.withValues(alpha: .2),
+                          border: Border.all(color: warna.withValues(alpha: .7), width: 2),
+                          boxShadow: [BoxShadow(color: warna.withValues(alpha: .35), blurRadius: 16)],
+                        ),
+                        child: Text(moodEmoji[skor]!, style: const TextStyle(fontSize: 28, fontFamilyFallback: _emoji)),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          const Text('Hari ini kamu merasa', style: TextStyle(color: W.teks2, fontSize: 13, fontWeight: FontWeight.w600)),
+                          Text(_labelBawaan[skor] ?? '', style: TextStyle(fontFamily: 'DMSerif', fontSize: 23, color: warna, height: 1.2)),
+                          if (catatan.isNotEmpty)
+                            Text('“$catatan”', maxLines: 1, overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(color: W.redup, fontSize: 12.5, fontStyle: FontStyle.italic)),
+                        ]),
+                      ),
+                    ]),
+            ),
+            const SizedBox(height: 14),
+            if (skor == null) ...[
+              Row(children: [
+                for (var v = 1; v <= 5; v++) ...[
+                  if (v > 1) const SizedBox(width: 8),
+                  Expanded(child: _TombolMood(nilai: v, ketuk: () => _isi(v))),
+                ],
+              ]),
+              const SizedBox(height: 10),
+              const Text('Ketuk satu, catatan boleh dikosongkan. Hanya kamu yang bisa melihat.',
+                  textAlign: TextAlign.center, style: TextStyle(color: W.redup, fontSize: 11.5)),
+            ] else
+              Container(
+                padding: const EdgeInsets.fromLTRB(8, 10, 8, 8),
+                decoration: BoxDecoration(color: const Color(0x33000000), borderRadius: BorderRadius.circular(18)),
+                child: Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
+                  for (final h in hari)
+                    () {
+                      final s = peta[fmt.format(h)];
+                      final hariIni = fmt.format(h) == fmt.format(kini);
+                      return Column(children: [
+                        Container(
+                          width: 32,
+                          height: 32,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: s != null ? moodWarna[s]!.withValues(alpha: .22) : Colors.white.withValues(alpha: .04),
+                            border: Border.all(color: hariIni ? W.aksen : Colors.transparent, width: 1.6),
+                          ),
+                          child: s != null
+                              ? Text(moodEmoji[s]!, style: const TextStyle(fontSize: 16, fontFamilyFallback: _emoji))
+                              : Container(width: 5, height: 5, decoration: const BoxDecoration(color: W.garis, shape: BoxShape.circle)),
+                        ),
+                        const SizedBox(height: 5),
+                        Text(hariIni ? 'Hari ini' : _hariPendek[h.weekday - 1],
+                            style: TextStyle(color: hariIni ? W.aksen : W.redup, fontSize: 10.5, fontWeight: FontWeight.w800)),
+                      ]);
+                    }(),
                 ]),
-            ],
-          ),
-        const SizedBox(height: 6),
-        Row(children: [
-          TextButton.icon(
-            onPressed: () async {
-              await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LayarMood()));
-              _muat();
-            },
-            icon: const Icon(Icons.insights_rounded, size: 18),
-            label: const Text('Riwayat mood'),
-          ),
-          const Spacer(),
-          if (skor != null) TextButton(onPressed: () => _isi(null), child: const Text('Ubah')),
-        ]),
+              ),
+            const SizedBox(height: 10),
+            Row(children: [
+              _TombolKecil(ikon: Icons.insights_rounded, label: 'Riwayat mood', ketuk: _bukaRiwayat),
+              const Spacer(),
+              if (skor != null) _TombolKecil(ikon: Icons.edit_rounded, label: 'Ubah', ketuk: () => _isi(null)),
+            ]),
+          ]),
+        ),
       ]),
     );
   }
+}
+
+/// Android memakai emoji bawaan; nama ini hanya terpakai di uji tampilan.
+const _emoji = ['NotoColorEmoji'];
+const _labelPendek = {1: 'Berat', 2: 'Kurang', 3: 'Biasa', 4: 'Baik', 5: 'Senang'};
+
+/// Tombol pilihan mood di beranda: memantul saat ditekan, bercahaya
+/// sesuai warnanya, getar halus saat dipilih.
+class _TombolMood extends StatefulWidget {
+  const _TombolMood({required this.nilai, required this.ketuk});
+  final int nilai;
+  final VoidCallback ketuk;
+  @override
+  State<_TombolMood> createState() => _TombolMoodState();
+}
+
+class _TombolMoodState extends State<_TombolMood> {
+  bool _tekan = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final w = moodWarna[widget.nilai]!;
+    return GestureDetector(
+      onTapDown: (_) => setState(() => _tekan = true),
+      onTapCancel: () => setState(() => _tekan = false),
+      onTap: () async {
+        HapticFeedback.mediumImpact();
+        await Future<void>.delayed(const Duration(milliseconds: 120));
+        if (!mounted) return;
+        setState(() => _tekan = false);
+        widget.ketuk();
+      },
+      child: AnimatedScale(
+        scale: _tekan ? .9 : 1,
+        duration: Duration(milliseconds: _tekan ? 90 : 300),
+        curve: _tekan ? Curves.easeOut : Curves.elasticOut,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          padding: const EdgeInsets.symmetric(vertical: 11),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [w.withValues(alpha: _tekan ? .34 : .16), w.withValues(alpha: _tekan ? .18 : .06)],
+            ),
+            border: Border.all(color: w.withValues(alpha: _tekan ? .9 : .28), width: 1.3),
+            boxShadow: [BoxShadow(color: w.withValues(alpha: _tekan ? .4 : 0), blurRadius: 16)],
+          ),
+          child: Column(children: [
+            AnimatedScale(
+              scale: _tekan ? 1.25 : 1,
+              duration: const Duration(milliseconds: 160),
+              child: Text(moodEmoji[widget.nilai]!, style: const TextStyle(fontSize: 26, fontFamilyFallback: _emoji)),
+            ),
+            const SizedBox(height: 5),
+            Text(_labelPendek[widget.nilai]!, style: TextStyle(color: w, fontSize: 11, fontWeight: FontWeight.w800)),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+class _TombolKecil extends StatelessWidget {
+  const _TombolKecil({required this.ikon, required this.label, required this.ketuk});
+  final IconData ikon;
+  final String label;
+  final VoidCallback ketuk;
+  @override
+  Widget build(BuildContext context) => Material(
+        color: Colors.white.withValues(alpha: .06),
+        shape: const StadiumBorder(),
+        child: InkWell(
+          customBorder: const StadiumBorder(),
+          splashColor: W.aksen.withValues(alpha: .2),
+          onTap: () {
+            HapticFeedback.selectionClick();
+            ketuk();
+          },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Icon(ikon, size: 16, color: W.aksen),
+              const SizedBox(width: 6),
+              Text(label, style: const TextStyle(color: W.teks2, fontWeight: FontWeight.w800, fontSize: 12.5)),
+            ]),
+          ),
+        ),
+      );
 }
 
 /// Riwayat 30 hari: ringkasan, grafik titik, dan daftar catatan.
@@ -363,7 +533,7 @@ class _LayarMoodState extends State<LayarMood> {
           padding: const EdgeInsets.only(bottom: 8),
           child: Kartu(
             child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(moodEmoji[(r['skor'] as num).toInt()]!, style: const TextStyle(fontSize: 26)),
+              Text(moodEmoji[(r['skor'] as num).toInt()]!, style: const TextStyle(fontSize: 26, fontFamilyFallback: _emoji)),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

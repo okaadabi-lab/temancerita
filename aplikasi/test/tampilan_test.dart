@@ -17,6 +17,12 @@ Future<void> muatFont() async {
     final f = FontLoader(nama)..addFont(Future.value(ByteData.sublistView(File(berkas).readAsBytesSync())));
     await f.load();
   }
+  // Emoji untuk pratinjau (di HP memakai emoji bawaan Android).
+  final emoji = File('/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf');
+  if (emoji.existsSync()) {
+    final f = FontLoader('NotoColorEmoji')..addFont(Future.value(ByteData.sublistView(emoji.readAsBytesSync())));
+    await f.load();
+  }
   final akar = Platform.environment['FLUTTER_ROOT'] ?? '/opt/flutter';
   final ikon = [akar, '/opt/flutter', '/home/claude/flutter']
       .map((a) => File('$a/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf'))
