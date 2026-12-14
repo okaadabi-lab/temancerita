@@ -131,6 +131,12 @@ function rute_talent_daftar(): void
     $lewati  = max(0, api_angka('lewati', 0));
     $umurMin = api_angka('umur_min', 0);
     $umurMaks = api_angka('umur_maks', 0);
+    /* urut: kosong = rekomendasi (online, order selesai), umur_muda, umur_tua. */
+    $urutan = api_teks('urut');
+    if ($layanan !== '' && api_saring_layanan([$layanan]) === []) {
+        api_jawab(['total' => 0, 'batas' => $batas, 'lewati' => $lewati, 'talent' => []]);
+        return;
+    }
 
     /* akun_uji = 0: akun percobaan milik pemilik tidak ikut tampil di daftar. */
     $syarat = ['is_approved = 1', 'is_active = 1', 'arsip_pada IS NULL', 'akun_uji = 0'];
@@ -191,6 +197,13 @@ function rute_talent_daftar(): void
         $urut[] = [$on ? 1 : 0, $selesai[(int) $t['id']] ?? 0, -$i, $t];
     }
     usort($urut, static fn ($a, $b) => [$b[0], $b[1], $b[2]] <=> [$a[0], $a[1], $a[2]]);
+    if ($urutan === 'umur_muda' || $urutan === 'umur_tua') {
+        /* Urut umur; yang umurnya sama tetap memakai urutan rekomendasi. */
+        $posisi = array_flip(array_keys($urut));
+        $arah = $urutan === 'umur_muda' ? 1 : -1;
+        uksort($urut, static fn ($x, $y) => [$arah * (int) $urut[$x][3]['age'], $posisi[$x]] <=> [$arah * (int) $urut[$y][3]['age'], $posisi[$y]]);
+        $urut = array_values($urut);
+    }
     $total = count($urut);
     $baris = array_map(static fn ($u) => $u[3], array_slice($urut, $lewati, $batas));
 
@@ -301,10 +314,12 @@ function rute_talent_saringan(): void
          GROUP BY minat ORDER BY n DESC"
     )->fetchAll();
 
-    $kode = ['chat', 'voice', 'video', 'sleep', 'mabar', 'voicenote', 'pacar', 'reminder'];
+    /* Semua layanan yang ada (14 Des 2026: daftar lama memakai kode yang
+       salah, jadi hanya Chat, Mabar, dan Reminder yang muncul). Versi Play
+       tidak menerima layanan yang disembunyikan. */
     $layanan = [];
-    foreach ($kode as $k) {
-        if (service_valid($k)) { $layanan[] = ['kode' => $k, 'label' => service_label($k)]; }
+    foreach (api_saring_layanan(array_keys(TC_LAYANAN)) as $k) {
+        $layanan[] = ['kode' => $k, 'label' => service_label($k), 'ikon' => (string) (TC_LAYANAN[$k]['ikon'] ?? '')];
     }
 
     api_jawab([

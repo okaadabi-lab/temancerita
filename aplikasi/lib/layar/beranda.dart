@@ -28,25 +28,54 @@ class _BerandaState extends State<Beranda> {
   Object? _galat;
   int _total = 0;
   int _generasi = 0;
-  String _saring = 'semua';
+  /// Saringan (14 Des 2026, permintaan Oka): semua pilihan tampil tanpa
+  /// digeser ke samping, tanpa tombol "Semua". Ketuk lagi untuk melepas.
+  String _layanan = '', _gender = '', _urut = '';
   bool _verif = false;
   RangeValues _umur = const RangeValues(_umurMin, _umurMaks);
   static const double _umurMin = 18, _umurMaks = 45;
   bool get _umurDipakai => _umur.start > _umurMin || _umur.end < _umurMaks;
 
-  static const _saringan = [
-    ('semua', 'Semua'),
-    ('P', 'Perempuan'),
-    ('L', 'Laki-laki'),
-    ('sleep_call', 'Sleep Call'),
-    ('voice_call', 'Voice Call'),
-    ('chat', 'Chat'),
+  /// Dipakai sampai daftar dari server (GET talent/saringan) datang.
+  List<(String, String)> _daftarLayanan = const [
+    ('chat', '💬 Chat'),
+    ('voice_call', '📞 Voice Call'),
+    ('video_call', '📹 Video Call'),
+    ('sleep_call', '🌙 Sleep Call'),
+    ('voice_note', '🎤 Voice Note'),
+    ('mabar', '🎮 Teman Mabar'),
+    ('reminder', '⏰ Reminder'),
   ];
+
+  static const _kelompokUmur = [
+    (18.0, 22.0, '18–22'),
+    (23.0, 27.0, '23–27'),
+    (28.0, 35.0, '28–35'),
+    (36.0, _umurMaks, '36+'),
+  ];
+
+  static const _pilihanUrut = [
+    ('', 'Rekomendasi'),
+    ('umur_muda', 'Termuda'),
+    ('umur_tua', 'Tertua'),
+  ];
+
+  Future<void> _muatLayanan() async {
+    try {
+      final d = await Api.i.get('talent/saringan');
+      final l = (d['layanan'] as List?)?.cast<Map<String, dynamic>>() ?? const [];
+      if (!mounted || l.isEmpty) return;
+      setState(() => _daftarLayanan = [for (final x in l) ('${x['kode']}', '${x['ikon'] ?? ''} ${x['label']}'.trim())]);
+    } catch (_) {
+      // daftar bawaan tetap dipakai
+    }
+  }
 
   @override
   void initState() {
     super.initState();
     _muat(ulang: true);
+    _muatLayanan();
     _gulir.addListener(() {
       if (_gulir.position.pixels > _gulir.position.maxScrollExtent - 600) _muat();
     });
@@ -81,8 +110,9 @@ class _BerandaState extends State<Beranda> {
         q['umur_min'] = '${_umur.start.round()}';
         if (_umur.end < _umurMaks) q['umur_maks'] = '${_umur.end.round()}';
       }
-      if (_saring == 'P' || _saring == 'L') q['gender'] = _saring;
-      if (['sleep_call', 'voice_call', 'chat'].contains(_saring)) q['layanan'] = _saring;
+      if (_gender.isNotEmpty) q['gender'] = _gender;
+      if (_layanan.isNotEmpty) q['layanan'] = _layanan;
+      if (_urut.isNotEmpty) q['urut'] = _urut;
       final d = await Api.i.get('talent', q);
       if (!mounted || generasi != _generasi) return;
       final baru = (d['talent'] as List).cast<Map<String, dynamic>>();
@@ -141,6 +171,60 @@ class _BerandaState extends State<Beranda> {
     _muat(ulang: true);
   }
 
+  Widget _chip(String label, bool pilih, VoidCallback ketuk, {IconData? ikon}) => FilterChip(
+        avatar: ikon == null ? null : Icon(ikon, size: 16, color: pilih ? W.navy : W.aksen),
+        label: Text(label),
+        selected: pilih,
+        showCheckmark: false,
+        visualDensity: VisualDensity.compact,
+        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        labelStyle: const TextStyle(fontSize: 12.5),
+        onSelected: (_) {
+          ketuk();
+          _muat(ulang: true);
+        },
+      );
+
+  Widget _baris(String judul, List<Widget> isi) => Padding(
+        padding: const EdgeInsets.only(top: 10),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(judul, style: const TextStyle(color: W.redup, fontWeight: FontWeight.w800, fontSize: 12, letterSpacing: .3)),
+          const SizedBox(height: 6),
+          Wrap(spacing: 6, runSpacing: 6, children: isi),
+        ]),
+      );
+
+  Widget _panelSaringan() {
+    final grupAktif = _kelompokUmur.any((g) => _umur.start == g.$1 && _umur.end == g.$2);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 2, 20, 6),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        _baris('LAYANAN', [
+          for (final (k, l) in _daftarLayanan) _chip(l, _layanan == k, () => setState(() => _layanan = _layanan == k ? '' : k)),
+        ]),
+        _baris('TALENT', [
+          _chip('Perempuan', _gender == 'P', () => setState(() => _gender = _gender == 'P' ? '' : 'P')),
+          _chip('Laki-laki', _gender == 'L', () => setState(() => _gender = _gender == 'L' ? '' : 'L')),
+          _chip('Terverifikasi', _verif, () => setState(() => _verif = !_verif), ikon: Icons.verified_rounded),
+        ]),
+        _baris('UMUR', [
+          for (final (a, b, l) in _kelompokUmur)
+            _chip(l, _umur.start == a && _umur.end == b,
+                () => setState(() => _umur = (_umur.start == a && _umur.end == b) ? const RangeValues(_umurMin, _umurMaks) : RangeValues(a, b))),
+          ActionChip(
+            avatar: Icon(Icons.tune_rounded, size: 16, color: _umurDipakai && !grupAktif ? W.navy : W.aksen),
+            label: Text(_umurDipakai && !grupAktif ? '${_umur.start.round()}–${_umur.end >= _umurMaks ? '${_umurMaks.round()}+' : _umur.end.round()}' : 'Atur'),
+            visualDensity: VisualDensity.compact,
+            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            labelStyle: const TextStyle(fontSize: 12.5),
+            backgroundColor: _umurDipakai && !grupAktif ? Colors.white : null,
+            onPressed: _pilihUmur,
+          ),
+        ]),
+      ]),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = context.watch<Sesi>();
@@ -196,52 +280,7 @@ class _BerandaState extends State<Beranda> {
                 ),
               ),
             ),
-            SliverToBoxAdapter(
-              child: SizedBox(
-                height: 54,
-                child: ListView(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.fromLTRB(20, 10, 12, 4),
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: FilterChip(
-                        avatar: Icon(Icons.verified_rounded, size: 17, color: _verif ? W.navy : W.aksen),
-                        label: const Text('Terverifikasi'),
-                        selected: _verif,
-                        showCheckmark: false,
-                        onSelected: (v) {
-                          setState(() => _verif = v);
-                          _muat(ulang: true);
-                        },
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: FilterChip(
-                        avatar: Icon(Icons.cake_outlined, size: 17, color: _umurDipakai ? W.navy : W.aksen),
-                        label: Text(_umurDipakai ? 'Umur ${_umur.start.round()}–${_umur.end >= _umurMaks ? '${_umurMaks.round()}+' : _umur.end.round()}' : 'Umur'),
-                        selected: _umurDipakai,
-                        showCheckmark: false,
-                        onSelected: (_) => _pilihUmur(),
-                      ),
-                    ),
-                    for (final (k, l) in _saringan)
-                      Padding(
-                        padding: const EdgeInsets.only(right: 8),
-                        child: ChoiceChip(
-                          label: Text(l),
-                          selected: _saring == k,
-                          onSelected: (_) {
-                            setState(() => _saring = k);
-                            _muat(ulang: true);
-                          },
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ),
+            SliverToBoxAdapter(child: _panelSaringan()),
             if (kunciFavorit != null)
               SliverToBoxAdapter(
                 child: Padding(
@@ -258,8 +297,28 @@ class _BerandaState extends State<Beranda> {
             if (_daftar.isNotEmpty)
               SliverToBoxAdapter(
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(22, 8, 22, 6),
-                  child: Text('$_total talent', style: const TextStyle(color: W.redup, fontWeight: FontWeight.w700, fontSize: 13)),
+                  padding: const EdgeInsets.fromLTRB(22, 4, 12, 2),
+                  child: Row(children: [
+                    Text('$_total talent', style: const TextStyle(color: W.redup, fontWeight: FontWeight.w700, fontSize: 13)),
+                    const Spacer(),
+                    PopupMenuButton<String>(
+                      initialValue: _urut,
+                      tooltip: 'Urutkan',
+                      onSelected: (v) {
+                        setState(() => _urut = v);
+                        _muat(ulang: true);
+                      },
+                      itemBuilder: (_) => [for (final (k, l) in _pilihanUrut) PopupMenuItem(value: k, child: Text(l))],
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          const Icon(Icons.swap_vert_rounded, size: 18, color: W.teks2),
+                          const SizedBox(width: 4),
+                          Text(_pilihanUrut.firstWhere((p) => p.$1 == _urut).$2, style: const TextStyle(color: W.teks2, fontWeight: FontWeight.w700, fontSize: 13)),
+                        ]),
+                      ),
+                    ),
+                  ]),
                 ),
               ),
             if (_galat != null && _daftar.isEmpty)
