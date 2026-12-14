@@ -30,7 +30,7 @@ require_once __DIR__ . '/includes/header.php';
 
     <h1>Kebijakan Privasi TemanCerita</h1>
 
-    <p><strong>Berlaku sejak 21 September 2026, diperbarui 13 November 2026</strong> (masuk dengan Google dan bukti bayar QRIS). Berlaku untuk situs
+    <p><strong>Berlaku sejak 21 September 2026, diperbarui 14 Desember 2026</strong> (chat, pesan suara, foto, dan panggilan di dalam aplikasi). Berlaku untuk situs
     temanceritaa.com dan aplikasi TemanCerita di Android dan iOS.</p>
 
     <p>Halaman ini ditulis supaya bisa dimengerti tanpa bantuan pengacara.
@@ -51,6 +51,19 @@ require_once __DIR__ . '/includes/header.php';
         <li>Kalau kamu membayar lewat QRIS: tangkapan layar bukti bayar yang
         kamu unggah. Hanya admin yang bisa membukanya, dipakai untuk
         mencocokkan pembayaran dengan pesananmu</li>
+    </ul>
+
+    <h3>Yang kamu kirim di dalam aplikasi</h3>
+    <ul>
+        <li>Isi chat, pesan suara, dan foto yang kamu kirim ke talent atau
+        customer. Foto dikecilkan dan data tersembunyinya (lokasi GPS, merek
+        HP, waktu pemotretan) dibuang sebelum disimpan</li>
+        <li>Panggilan suara dan video berjalan lewat Agora dan <strong>tidak
+        direkam</strong>. Yang kami simpan hanya waktu mulai, waktu selesai,
+        dan siapa yang menelepon</li>
+        <li>Isi chat dan foto hanya bisa dibuka oleh kedua pihak di pesanan
+        itu, dan oleh admin kalau ada laporan penyalahgunaan. Setiap kali admin
+        membuka percakapan, alasannya dicatat</li>
     </ul>
 
     <h3>Kalau kamu masuk dengan Google</h3>
@@ -87,11 +100,11 @@ require_once __DIR__ . '/includes/header.php';
 
     <h3>Yang tidak pernah kami kumpulkan</h3>
     <ul>
-        <li>Isi obrolanmu dengan talent. Obrolan terjadi di WhatsApp, bukan di
-        sistem kami, jadi kami tidak punya aksesnya sama sekali</li>
+        <li>Rekaman panggilan suara atau video</li>
         <li>Lokasi persis. Kota diisi sendiri, tidak diambil dari GPS</li>
-        <li>Daftar kontak, galeri foto, mikrofon, atau kamera. Aplikasi tidak
-        meminta izin itu</li>
+        <li>Daftar kontak. Mikrofon, kamera, dan galeri hanya dipakai saat kamu
+        sendiri menelepon, video call, merekam pesan suara, atau memilih foto
+        untuk dikirim</li>
         <li>Nomor kartu atau data rekening customer. Pembayaran ditangani
         di luar sistem kami</li>
     </ul>
@@ -99,7 +112,11 @@ require_once __DIR__ . '/includes/header.php';
     <h2>Untuk apa data dipakai</h2>
     <ul>
         <li>Menjalankan akun dan memproses pesanan</li>
-        <li>Menghubungkanmu dengan talent lewat WhatsApp</li>
+        <li>Menjalankan chat, pesan suara, foto, dan panggilan antara kamu dan
+        talent di dalam aplikasi</li>
+        <li>Mencegah pertukaran kontak pribadi di luar aplikasi: pesan berisi
+        nomor HP, email, akun media sosial, atau tautan ditolak otomatis, dan
+        percobaannya dicatat tanpa menyimpan isi pesannya</li>
         <li>Mengirim kode verifikasi dan kode reset kata sandi</li>
         <li>Mengirim notifikasi tentang pesanan dan penarikan saldo</li>
         <li>Menghitung level, diskon, dan bagi hasil</li>
@@ -129,6 +146,9 @@ require_once __DIR__ . '/includes/header.php';
         <li><strong>Akun aktif:</strong> selama akunnya masih dipakai</li>
         <li><strong>Riwayat pesanan:</strong> lima tahun, untuk keperluan
         pembukuan dan penyelesaian sengketa</li>
+        <li><strong>Isi chat, pesan suara, dan foto di chat:</strong> [OKA: TENTUKAN
+        LAMA SIMPAN, misalnya 1 tahun setelah sesi selesai, dan dihapus saat akun
+        dihapus]</li>
         <li><strong>Foto KTP:</strong> sampai kamu meminta penghapusan, atau
         sampai akunnya dihapus</li>
         <li><strong>Catatan keamanan dan percobaan masuk:</strong> 90 hari</li>
@@ -179,8 +199,15 @@ require_once __DIR__ . '/includes/header.php';
 
     <h2>Layanan pihak ketiga</h2>
     <ul>
-        <li><strong>Expo Push</strong>, untuk mengirim notifikasi. Yang
-        dikirim ke sana hanya token perangkat, judul, dan isi notifikasi</li>
+        <li><strong>Google Firebase Cloud Messaging</strong>, untuk mengirim
+        notifikasi dan panggilan masuk. Yang dikirim ke sana hanya token
+        perangkat, judul, dan isi notifikasi</li>
+        <li><strong>Agora</strong>, untuk menyambungkan panggilan suara dan
+        video. Suara dan gambar panggilan lewat server Agora secara langsung
+        dan tidak direkam</li>
+        <li><strong>Midtrans</strong>, kalau kamu membayar dengan QRIS
+        otomatis. Midtrans menerima nomor pesanan dan nominal, bukan data
+        kartu atau rekeningmu</li>
         <li><strong>Meta (Instagram dan Facebook)</strong>, untuk mengukur hasil
         iklan. Kami mengirim jenis kejadian (membuka situs, memesan, menghubungi
         CS) beserta penanda perangkat. Isi obrolanmu tidak pernah dikirim ke
@@ -188,8 +215,6 @@ require_once __DIR__ . '/includes/header.php';
         Meta-mu sendiri, atau lewat pemblokir iklan di peramban</li>
         <li><strong>Google Analytics</strong>, statistik kunjungan situs.
         Tidak dipakai di aplikasi</li>
-        <li><strong>WhatsApp</strong>, tempat obrolan berlangsung. Obrolanmu
-        di sana tunduk pada kebijakan privasi WhatsApp, bukan kebijakan ini</li>
         <li><strong>Google Sign-In</strong>, kalau kamu memilih masuk dengan
         Google. Google memberi tahu kami nama dan emailmu, dan mencatat bahwa
         kamu masuk ke TemanCerita. Sambungannya bisa kamu putus kapan saja di
