@@ -120,6 +120,8 @@ void main() {
   testWidgets('customer akun', (t) => _foto(t, const LayarAkun(), 'customer', 'goldens/d_cust.png'));
   testWidgets('beranda filter', (t) => _foto(t, const Scaffold(body: Beranda()), 'customer', 'goldens/d_beranda.png'));
   testWidgets('beranda filter dipilih', (t) => _foto(t, const Scaffold(body: Beranda()), 'customer', 'goldens/d_beranda2.png', lalu: () async {
+        await t.tap(find.text('Filter'));
+        for (var n = 0; n < 4; n++) { await t.pump(const Duration(milliseconds: 100)); }
         await t.tap(find.textContaining('Sleep Call').first);
         await t.tap(find.textContaining('Perempuan').first);
         await t.tap(find.text('23–27'));

@@ -220,43 +220,172 @@ class _BerandaState extends State<Beranda> {
   Widget _panelSaringan() {
     final grupAktif = _kelompokUmur.any((g) => _umur.start == g.$1 && _umur.end == g.$2);
     final umurSendiri = _umurDipakai && !grupAktif;
+    final ringkas = [
+      if (_layanan.isNotEmpty) _daftarLayanan.firstWhere((x) => x.$1 == _layanan, orElse: () => (_layanan, _layanan)).$2,
+      if (_gender == 'P') 'Perempuan',
+      if (_gender == 'L') 'Laki-laki',
+      if (_verif) 'Terverifikasi',
+      if (_umurDipakai) '${_umur.start.round()}–${_umur.end >= _umurMaks ? '${_umurMaks.round()}+' : _umur.end.round()} th',
+    ];
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 2, 20, 0),
+      padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _bagian('Layanan', [
-            for (final (k, l) in _daftarLayanan)
-              PilihanSaring(
-                label: l,
-                ikon: _ikonLayanan[k] ?? Icons.auto_awesome_rounded,
-                pilih: _layanan == k,
-                ketuk: () => _ubah(() => _layanan = _layanan == k ? '' : k),
-              ),
-          ]),
-          _bagian('Talent', [
-            PilihanSaring(label: 'Perempuan', ikon: Icons.female_rounded, pilih: _gender == 'P', ketuk: () => _ubah(() => _gender = _gender == 'P' ? '' : 'P')),
-            PilihanSaring(label: 'Laki-laki', ikon: Icons.male_rounded, pilih: _gender == 'L', ketuk: () => _ubah(() => _gender = _gender == 'L' ? '' : 'L')),
-            PilihanSaring(label: 'Terverifikasi', ikon: Icons.verified_rounded, pilih: _verif, ketuk: () => _ubah(() => _verif = !_verif)),
-          ]),
-          _bagian('Umur', [
-            for (final (a, b, l) in _kelompokUmur)
-              PilihanSaring(
-                label: l,
-                pilih: _umur.start == a && _umur.end == b,
-                ketuk: () => _ubah(() => _umur = (_umur.start == a && _umur.end == b) ? const RangeValues(_umurMin, _umurMaks) : RangeValues(a, b)),
-              ),
-            PilihanSaring(
-              label: umurSendiri ? '${_umur.start.round()}–${_umur.end >= _umurMaks ? '${_umurMaks.round()}+' : _umur.end.round()}' : 'Atur',
-              ikon: Icons.tune_rounded,
-              pilih: umurSendiri,
-              ketuk: _pilihUmur,
-            ),
-          ]),
+          Row(
+            children: [
+              Expanded(child: _tombolFilter(ringkas)),
+              const SizedBox(width: 8),
+              _tombolUrut(),
+            ],
+          ),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 280),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.topCenter,
+            child: !_bukaSaring
+                ? const SizedBox(width: double.infinity)
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _bagian('Layanan', [
+                        for (final (k, l) in _daftarLayanan)
+                          PilihanSaring(
+                            label: l,
+                            ikon: _ikonLayanan[k] ?? Icons.auto_awesome_rounded,
+                            pilih: _layanan == k,
+                            ketuk: () => _ubah(() => _layanan = _layanan == k ? '' : k),
+                          ),
+                      ]),
+                      _bagian('Talent', [
+                        PilihanSaring(
+                          label: 'Perempuan',
+                          ikon: Icons.female_rounded,
+                          pilih: _gender == 'P',
+                          ketuk: () => _ubah(() => _gender = _gender == 'P' ? '' : 'P'),
+                        ),
+                        PilihanSaring(
+                          label: 'Laki-laki',
+                          ikon: Icons.male_rounded,
+                          pilih: _gender == 'L',
+                          ketuk: () => _ubah(() => _gender = _gender == 'L' ? '' : 'L'),
+                        ),
+                        PilihanSaring(label: 'Terverifikasi', ikon: Icons.verified_rounded, pilih: _verif, ketuk: () => _ubah(() => _verif = !_verif)),
+                      ]),
+                      _bagian('Umur', [
+                        for (final (a, b, l) in _kelompokUmur)
+                          PilihanSaring(
+                            label: l,
+                            pilih: _umur.start == a && _umur.end == b,
+                            ketuk: () => _ubah(() => _umur = (_umur.start == a && _umur.end == b) ? const RangeValues(_umurMin, _umurMaks) : RangeValues(a, b)),
+                          ),
+                        PilihanSaring(
+                          label: umurSendiri ? '${_umur.start.round()}–${_umur.end >= _umurMaks ? '${_umurMaks.round()}+' : _umur.end.round()}' : 'Atur',
+                          ikon: Icons.tune_rounded,
+                          pilih: umurSendiri,
+                          ketuk: _pilihUmur,
+                        ),
+                      ]),
+                      const SizedBox(height: 4),
+                    ],
+                  ),
+          ),
         ],
       ),
     );
   }
+
+  bool _bukaSaring = false;
+
+  Widget _tombolFilter(List<String> ringkas) {
+    final aktif = ringkas.isNotEmpty;
+    return TekanHidup(
+      skala: .97,
+      child: Material(
+        color: aktif ? Colors.white : W.permukaan,
+        shape: StadiumBorder(side: BorderSide(color: aktif ? Colors.white : W.garis)),
+        child: InkWell(
+          customBorder: const StadiumBorder(),
+          splashColor: W.aksen.withValues(alpha: .2),
+          onTap: () {
+            HapticFeedback.selectionClick();
+            setState(() => _bukaSaring = !_bukaSaring);
+          },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+            child: Row(
+              children: [
+                Icon(Icons.tune_rounded, size: 18, color: aktif ? W.navy : W.aksen),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    aktif ? ringkas.join(' · ') : 'Filter',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: aktif ? W.navy : W.teks2, fontWeight: FontWeight.w800, fontSize: 13),
+                  ),
+                ),
+                AnimatedRotation(
+                  turns: _bukaSaring ? .5 : 0,
+                  duration: const Duration(milliseconds: 250),
+                  curve: Curves.easeOutCubic,
+                  child: Icon(Icons.expand_more_rounded, size: 20, color: aktif ? W.navy : W.redup),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _tombolUrut() => PopupMenuButton<String>(
+    initialValue: _urut,
+    tooltip: 'Urutkan',
+    color: W.permukaan2,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(16),
+      side: const BorderSide(color: W.garis),
+    ),
+    onOpened: HapticFeedback.selectionClick,
+    onSelected: (v) {
+      HapticFeedback.selectionClick();
+      _ubah(() => _urut = v);
+    },
+    itemBuilder: (_) => [
+      for (final (k, l) in _pilihanUrut)
+        PopupMenuItem(
+          value: k,
+          child: Row(
+            children: [
+              Icon(k == _urut ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded, size: 18, color: k == _urut ? W.aksen : W.redup),
+              const SizedBox(width: 10),
+              Text(l, style: TextStyle(fontWeight: k == _urut ? FontWeight.w800 : FontWeight.w600)),
+            ],
+          ),
+        ),
+    ],
+    child: Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: _urut.isEmpty ? W.permukaan : Colors.white,
+        borderRadius: BorderRadius.circular(99),
+        border: Border.all(color: _urut.isEmpty ? W.garis : Colors.white),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.swap_vert_rounded, size: 17, color: _urut.isEmpty ? W.aksen : W.navy),
+          const SizedBox(width: 5),
+          Text(
+            _pilihanUrut.firstWhere((p) => p.$1 == _urut).$2,
+            style: TextStyle(color: _urut.isEmpty ? W.teks2 : W.navy, fontWeight: FontWeight.w800, fontSize: 12.5),
+          ),
+          Icon(Icons.expand_more_rounded, size: 17, color: _urut.isEmpty ? W.redup : W.navy),
+        ],
+      ),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -376,58 +505,6 @@ class _BerandaState extends State<Beranda> {
                                 ),
                                 child: const Text('Hapus saringan', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5)),
                               ),
-                      ),
-                      const Spacer(),
-                      PopupMenuButton<String>(
-                        initialValue: _urut,
-                        tooltip: 'Urutkan',
-                        color: W.permukaan2,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                          side: const BorderSide(color: W.garis),
-                        ),
-                        onOpened: HapticFeedback.selectionClick,
-                        onSelected: (v) {
-                          HapticFeedback.selectionClick();
-                          _ubah(() => _urut = v);
-                        },
-                        itemBuilder: (_) => [
-                          for (final (k, l) in _pilihanUrut)
-                            PopupMenuItem(
-                              value: k,
-                              child: Row(
-                                children: [
-                                  Icon(
-                                    k == _urut ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
-                                    size: 18,
-                                    color: k == _urut ? W.aksen : W.redup,
-                                  ),
-                                  const SizedBox(width: 10),
-                                  Text(l, style: TextStyle(fontWeight: k == _urut ? FontWeight.w800 : FontWeight.w600)),
-                                ],
-                              ),
-                            ),
-                        ],
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                          decoration: BoxDecoration(
-                            color: _urut.isEmpty ? W.permukaan : Colors.white,
-                            borderRadius: BorderRadius.circular(99),
-                            border: Border.all(color: _urut.isEmpty ? W.garis : Colors.white),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Icons.swap_vert_rounded, size: 17, color: _urut.isEmpty ? W.aksen : W.navy),
-                              const SizedBox(width: 5),
-                              Text(
-                                _pilihanUrut.firstWhere((p) => p.$1 == _urut).$2,
-                                style: TextStyle(color: _urut.isEmpty ? W.teks2 : W.navy, fontWeight: FontWeight.w800, fontSize: 12.5),
-                              ),
-                              Icon(Icons.expand_more_rounded, size: 17, color: _urut.isEmpty ? W.redup : W.navy),
-                            ],
-                          ),
-                        ),
                       ),
                     ],
                   ),
