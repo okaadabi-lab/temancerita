@@ -129,6 +129,18 @@ try {
     cron_catat('periksa sesi gagal: ' . $eSesi->getMessage());
 }
 
+/* Lama simpan isi chat (kebijakan privasi 14 Des 2026): hapus isi chat 1 tahun
+   setelah sesi selesai, dan 7 hari setelah permintaan hapus akun. */
+try {
+    require_once __DIR__ . '/../includes/retensi.php';
+    [$retOrder, $retPesan] = retensi_jalankan($pdo, 50);
+    if ($retOrder > 0) {
+        cron_catat('retensi chat: ' . $retOrder . ' pesanan, ' . $retPesan . ' pesan dihapus isinya');
+    }
+} catch (Throwable $eRetensi) {
+    cron_catat('retensi chat gagal: ' . $eRetensi->getMessage());
+}
+
 /* QRIS Midtrans: jaring terakhir kalau notifikasi pembayaran tidak sampai. */
 try {
     require_once __DIR__ . '/../includes/midtrans.php';

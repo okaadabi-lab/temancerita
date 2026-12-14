@@ -45,6 +45,7 @@ Terakhir diperbarui: 14 Des 2026, 15.00 WIB.
 - Menu Akun → Tes notifikasi & panggilan.
 - Tes: `tests/uji-kontak.php` (89 cek), `tests/uji-chat-gambar.php` (21 cek).
 - Versi Google Play: AAB dibuild dengan `--dart-define=TOKO=play`, aplikasi mengirim header `X-TC-Toko: play`, server (`includes/toko.php`) menyembunyikan Pacar Virtual dan Rental Pacar (offline) dari versi itu tanpa menghapus layanan talent yang sudah aktif. Keputusan Oka 14 Des: QRIS tetap dipakai di aplikasi (risiko kebijakan pembayaran Play sudah dijelaskan). Tes `tests/uji-toko-play.php`.
+- Kebijakan privasi diperbarui 14 Des (keputusan Oka): isi chat, pesan suara, dan foto di chat disimpan 1 tahun setelah sesi selesai; ikut dihapus 7 hari setelah permintaan hapus akun; chat yang laporannya masih ditangani ditahan sampai laporan selesai. Dijalankan cron (`includes/retensi.php`, dipanggil dari `cron/kirim-antrean.php`, maks 50 order per putaran). Barisnya tetap ada dengan teks "Pesan sudah dihapus". Batas umur jadi 18+ di kebijakan dan form daftar customer (talent sudah 18–60). Tes `tests/uji-retensi.php` (10 cek).
 - Panduan rilis Play Store: dokumen "Rilis TemanCerita ke Google Play" di Claude (akun developer Play belum dibuat per 14 Des).
 
 ## Belum selesai
@@ -53,7 +54,7 @@ Terakhir diperbarui: 14 Des 2026, 15.00 WIB.
 2. **Keamanan Agora:** certificate baru (`0ad60c…`) primary, call & video call produksi sudah dites Oka (14 Des). Mematikan certificate lama (`3a2083…`) butuh kode verifikasi Agora yang dikirim ke Oka; jendela konfirmasi sudah dibuka, tinggal Oka isi kodenya.
 3. Hapus berkas kunci service account Firebase yang masih ada di folder Downloads Oka.
 4. Tes di HP sungguhan dengan APK uji terbaru: booking, QRIS Midtrans (mode sandbox), tip, perpanjang sesi, notifikasi, call.
-5. Persiapan Google Play: perbarui kebijakan privasi (contoh suara, mood harian).
+5. ~~Kebijakan privasi untuk Google Play~~ selesai 14 Des (1 tahun, 18+).
 6. ~~Merge ke `main` dan deploy website asli~~ selesai 14 Des. Berikutnya: akun Google Play (pribadi, dibuat Oka), closed test 12 tester × 14 hari, lalu produksi. Panduan: dokumen "Rilis TemanCerita ke Google Play".
 
 ## Menunggu keputusan Oka

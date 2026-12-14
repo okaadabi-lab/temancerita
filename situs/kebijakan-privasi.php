@@ -146,9 +146,12 @@ require_once __DIR__ . '/includes/header.php';
         <li><strong>Akun aktif:</strong> selama akunnya masih dipakai</li>
         <li><strong>Riwayat pesanan:</strong> lima tahun, untuk keperluan
         pembukuan dan penyelesaian sengketa</li>
-        <li><strong>Isi chat, pesan suara, dan foto di chat:</strong> [OKA: TENTUKAN
-        LAMA SIMPAN, misalnya 1 tahun setelah sesi selesai, dan dihapus saat akun
-        dihapus]</li>
+        <li><strong>Isi chat, pesan suara, dan foto di chat:</strong> satu tahun
+        setelah sesinya selesai, lalu dihapus otomatis. Kalau kamu menghapus
+        akun, isi chat di semua pesananmu ikut dihapus paling lambat 7 hari.
+        Satu pengecualian: chat pesanan yang sedang dilaporkan disimpan sampai
+        laporannya selesai ditangani, karena itu bukti pemeriksaannya. Waktu
+        kirim dan jumlah pesan tetap tercatat bersama riwayat pesanan</li>
         <li><strong>Foto KTP:</strong> sampai kamu meminta penghapusan, atau
         sampai akunnya dihapus</li>
         <li><strong>Catatan keamanan dan percobaan masuk:</strong> 90 hari</li>
@@ -191,7 +194,7 @@ require_once __DIR__ . '/includes/header.php';
     mengetahuinya.</p>
 
     <h2>Anak di bawah umur</h2>
-    <p>TemanCerita hanya untuk 17 tahun ke atas. Kami tidak menerima
+    <p>TemanCerita hanya untuk 18 tahun ke atas. Kami tidak menerima
     pendaftaran di bawah itu. Kalau kami menemukan akun milik anak di bawah
     umur, akunnya dihapus beserta datanya. Kalau kamu orang tua dan menemukan
     anakmu terdaftar, kirim email dan kami hapus tanpa perlu penjelasan

@@ -116,6 +116,7 @@ require_once __DIR__ . '/includes/header.php';
                         <input type="password" name="password_confirm" placeholder="Ulangi password" required minlength="8">
                     </div>
                 </div>
+                <p style="font-size:13px;line-height:1.6;margin:4px 0 14px;opacity:.85;">Dengan mendaftar, kamu menyatakan sudah berusia <strong>18 tahun ke atas</strong> dan setuju dengan <a href="kebijakan-privasi.php">kebijakan privasi</a> TemanCerita.</p>
                 <button type="submit" class="btn btn-primary btn-block btn-lg">Daftar Sekarang</button>
             </form>
             <p class="form-footer-link">Sudah punya akun? <a href="masuk.php">Masuk di sini</a></p>
