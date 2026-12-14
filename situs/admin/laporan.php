@@ -82,7 +82,7 @@ if ($id > 0) {
             && strtotime($audit[0]['created_at']) > time() - 900;
         if ($bolehChat && $kasus['order_id']) {
             try {
-                $st = $pdo->prepare('SELECT pengirim, jenis, teks, created_at FROM chat_pesan WHERE order_id = ? ORDER BY id DESC LIMIT 150');
+                $st = $pdo->prepare('SELECT id, pengirim, jenis, teks, created_at FROM chat_pesan WHERE order_id = ? ORDER BY id DESC LIMIT 150');
                 $st->execute([(int) $kasus['order_id']]);
                 $chat = array_reverse($st->fetchAll(PDO::FETCH_ASSOC));
             } catch (Throwable $e) {
@@ -169,7 +169,7 @@ textarea,select{width:100%;box-sizing:border-box;padding:9px 11px;border:1px sol
     <div class="kartu chat">
         <h3 style="margin-top:0">Percakapan order #<?= (int) $kasus['order_id'] ?> <span class="kecil">(akses tercatat atas nama <?= e($saya) ?>)</span></h3>
         <?php foreach ($chat as $c): ?>
-            <p><span class="kecil"><?= e(substr($c['created_at'], 5, 11)) ?></span> <b><?= e($c['pengirim']) ?>:</b> <?= ($c['jenis'] ?? 'teks') === 'suara' ? '<i>[pesan suara]</i>' : e($c['teks']) ?></p>
+            <p><span class="kecil"><?= e(substr($c['created_at'], 5, 11)) ?></span> <b><?= e($c['pengirim']) ?>:</b> <?php if (($c['jenis'] ?? 'teks') === 'suara'): ?><i>[pesan suara]</i><?php elseif (($c['jenis'] ?? '') === 'gambar'): ?><br><a href="gambar-chat.php?k=<?= (int) $kasus['id'] ?>&amp;p=<?= (int) $c['id'] ?>" target="_blank" rel="noopener"><img src="gambar-chat.php?k=<?= (int) $kasus['id'] ?>&amp;p=<?= (int) $c['id'] ?>" alt="Gambar dari chat" style="max-width:220px;max-height:220px;border-radius:8px;margin-top:4px"></a><?php else: ?><?= e($c['teks']) ?><?php endif; ?></p>
         <?php endforeach; ?>
     </div>
     <?php endif; ?>

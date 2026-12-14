@@ -469,9 +469,28 @@ function rute_customer_rating(): void
         api_galat('isian_kurang', 'Pilih order dan beri bintang 1 sampai 5.');
     }
 
-    $hasil = submit_rating(api_db(), $orderId, (int) $sesi['akun']['id'], $nilai, $komen === '' ? null : $komen);
+    /* Ulasan tampil di profil publik talent, jadi kontak pribadi ikut disaring. */
+    require_once __DIR__ . '/../includes/kontak.php';
+    if ($komen !== '' && kontak_terlarang($komen) !== null) {
+        api_galat('rating_kontak', 'Ulasan tidak boleh berisi nomor HP, email, akun media sosial, atau tautan.', 422);
+    }
+    $pdo = api_db();
+    $hasil = submit_rating($pdo, $orderId, (int) $sesi['akun']['id'], $nilai, $komen === '' ? null : $komen);
     if (empty($hasil['success'])) {
         api_galat('rating_gagal', $hasil['errors'][0] ?? 'Penilaian gagal disimpan.', 422);
+    }
+    /* Kabari talent bahwa ada ulasan baru (14 Des 2026). */
+    try {
+        $st = $pdo->prepare('SELECT talent_id FROM orders WHERE id = ?');
+        $st->execute([$orderId]);
+        $talentId = (int) $st->fetchColumn();
+        if ($talentId > 0) {
+            require_once __DIR__ . '/../includes/push.php';
+            push_kirim($pdo, 'talent', $talentId, 'Ulasan baru ' . str_repeat('★', $nilai),
+                'Customer memberi ' . $nilai . ' bintang untuk sesimu. Lihat di dashboard.', ['jenis' => 'ulasan', 'order_id' => $orderId]);
+        }
+    } catch (Throwable $e) {
+        error_log('[rating] push: ' . $e->getMessage());
     }
     api_jawab(['tersimpan' => true]);
 }

@@ -127,7 +127,7 @@ function token_cabut_semua(PDO $pdo, string $peran, int $userId): int
 function token_simpan_push(PDO $pdo, int $tokenId, string $pushToken): void
 {
     $pushToken = trim($pushToken);
-    if ($pushToken !== '' && !preg_match('/^(ExponentPushToken\[[A-Za-z0-9_-]+\]|ExpoPushToken\[[A-Za-z0-9_-]+\]|fcm:[A-Za-z0-9_:\-]{20,400})$/', $pushToken)) {
+    if ($pushToken !== '' && !preg_match('/^(ExponentPushToken\[[A-Za-z0-9_-]+\]|ExpoPushToken\[[A-Za-z0-9_-]+\]|fcm2?:[A-Za-z0-9_:\-]{20,400})$/', $pushToken)) {
         return;   // bentuknya tidak dikenali, abaikan diam-diam
     }
     $pdo->prepare('UPDATE api_token SET push_token = ? WHERE id = ?')

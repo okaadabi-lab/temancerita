@@ -13,7 +13,9 @@ import 'masuk.dart';
 import 'mood.dart';
 import 'booking.dart';
 import 'order_detail.dart';
+import 'rating.dart';
 import 'talent.dart';
+import 'tes_notif.dart';
 
 class LayarAkun extends StatefulWidget {
   const LayarAkun({super.key});
@@ -51,38 +53,7 @@ class _LayarAkunState extends State<LayarAkun> {
   }
 
   Future<void> _nilai(Map<String, dynamic> o) async {
-    var bintang = 5;
-    final komen = TextEditingController();
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (c) => StatefulBuilder(
-        builder: (c, atur) => AlertDialog(
-          title: Text('Nilai sesi dengan ${o['talent_nama']}'),
-          content: Column(mainAxisSize: MainAxisSize.min, children: [
-            Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              for (var i = 1; i <= 5; i++)
-                IconButton(
-                  onPressed: () => atur(() => bintang = i),
-                  icon: Icon(i <= bintang ? Icons.star_rounded : Icons.star_outline_rounded, color: W.emas, size: 34),
-                ),
-            ]),
-            TextField(controller: komen, maxLines: 3, maxLength: 500, decoration: const InputDecoration(hintText: 'Cerita singkat soal sesinya (opsional)')),
-          ]),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Nanti')),
-            FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Kirim')),
-          ],
-        ),
-      ),
-    );
-    if (ok != true) return;
-    try {
-      await Api.i.post('customer/rating', {'order_id': o['id'], 'rating': bintang, 'komentar': komen.text.trim()});
-      if (mounted) kabar(context, 'Terima kasih! Ulasanmu membantu talent baik lebih mudah ditemukan.');
-      _muatSaldo();
-    } catch (e) {
-      if (mounted) kabar(context, e);
-    }
+    if (await bukaRating(context, orderId: (o['id'] as num).toInt(), nama: '${o['talent_nama']}')) _muatSaldo();
   }
 
   Future<void> _ubahProfil(Map p) async {
@@ -384,6 +355,12 @@ class _LayarAkunState extends State<LayarAkun> {
             GrupMenu(anak: [
               if (s.customer) BarisMenu(ikon: Icons.person_outline_rounded, judul: 'Ubah profil', ket: 'Nama dan nomor WhatsApp', onTap: () => _ubahProfil(p)),
               if (s.customer) BarisMenu(ikon: Icons.password_rounded, judul: 'Ganti password', onTap: _gantiSandi),
+              BarisMenu(
+                ikon: Icons.notifications_active_outlined,
+                judul: 'Tes notifikasi & panggilan',
+                ket: 'Cek kenapa panggilan tidak berdering',
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LayarTesNotif())),
+              ),
               BarisMenu(ikon: Icons.block_rounded, judul: 'Akun yang diblokir', onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LayarBlokir()))),
               BarisMenu(ikon: Icons.logout_rounded, judul: 'Keluar', onTap: () => konfirmasiKeluar(context)),
               BarisMenu(ikon: Icons.delete_outline_rounded, judul: 'Hapus akun', ket: 'Ajukan penghapusan akun dan data pribadi', bahaya: true, onTap: _hapusAkun),

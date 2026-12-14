@@ -63,11 +63,12 @@ function push_kirim(PDO $pdo, string $peran, int $userId, string $judul, string 
     /* Aplikasi native (Flutter, Des 2026) memakai Firebase Cloud Messaging
        langsung; tokennya disimpan dengan awalan "fcm:". Aplikasi lama
        berbasis Expo tetap lewat Expo. */
-    $fcm = array_values(array_filter($token, fn($t) => str_starts_with((string) $t, 'fcm:')));
-    $token = array_values(array_filter($token, fn($t) => !str_starts_with((string) $t, 'fcm:')));
+    $fcm = array_values(array_filter($token, fn($t) => push_fcm_token((string) $t) !== null));
+    $token = array_values(array_filter($token, fn($t) => push_fcm_token((string) $t) === null));
     $okFcm = false;
     foreach ($fcm as $t) {
-        $okFcm = push_fcm_kirim($pdo, substr((string) $t, 4), $judul, $isi, $data + ['notif_id' => $idNotif]) || $okFcm;
+        [$mentah, $v2] = push_fcm_token((string) $t);
+        $okFcm = push_fcm_kirim($pdo, $mentah, $judul, $isi, $data + ['notif_id' => $idNotif], $v2) || $okFcm;
     }
     if ($okFcm) {
         try {
@@ -150,6 +151,83 @@ function push_kirim_mentah(array $pesan): bool
 }
 
 /**
+ * Pisahkan token FCM dari awalannya. "fcm:" = aplikasi sampai 2.6.0,
+ * "fcm2:" = aplikasi yang sudah bisa menampilkan layar dering sendiri
+ * (14 Des 2026). Mengembalikan [token, v2] atau null kalau bukan token FCM.
+ */
+function push_fcm_token(string $t): ?array
+{
+    if (str_starts_with($t, 'fcm2:')) { return [substr($t, 5), true]; }
+    if (str_starts_with($t, 'fcm:')) { return [substr($t, 4), false]; }
+    return null;
+}
+
+/**
+ * Kirim pesan data tanpa notifikasi (tidak dicatat di app_notif) ke perangkat
+ * "fcm2:" milik satu akun. Dipakai untuk mematikan layar dering di HP
+ * penerima saat penelepon membatalkan panggilan.
+ */
+function push_senyap(PDO $pdo, string $peran, int $userId, array $data): void
+{
+    try {
+        $stmt = $pdo->prepare(
+            "SELECT DISTINCT push_token FROM api_token
+             WHERE peran = ? AND user_id = ? AND push_token LIKE 'fcm2:%'
+               AND dicabut_pada IS NULL AND kedaluwarsa > NOW()"
+        );
+        $stmt->execute([$peran, $userId]);
+        foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $t) {
+            push_fcm_kirim($pdo, substr((string) $t, 5), '', '', $data, true);
+        }
+    } catch (Throwable $e) {
+        error_log('[push] senyap: ' . $e->getMessage());
+    }
+}
+
+/**
+ * Bentuk pesan FCM v1. Untuk aplikasi v2, panggilan masuk dan pesan senyap
+ * dikirim sebagai data saja (tanpa blok notification), supaya aplikasi yang
+ * menampilkan layar dering penuh walaupun sedang di belakang atau tertutup.
+ */
+function push_fcm_pesan(string $token, string $judul, string $isi, array $data, bool $v2): array
+{
+    $dataTeks = [];
+    foreach ($data as $k => $v) {
+        if (is_scalar($v)) { $dataTeks[(string) $k] = (string) $v; }
+    }
+    $jenis = (string) ($data['jenis'] ?? '');
+    $panggilan = $jenis === 'panggilan';
+    $dataSaja = $v2 && ($panggilan || $jenis === 'panggilan_batal');
+    if ($dataSaja) {
+        $dataTeks['judul'] = $judul;
+        $dataTeks['isi'] = $isi;
+        return ['message' => [
+            'token'   => $token,
+            'data'    => $dataTeks,
+            'android' => ['priority' => 'HIGH', 'ttl' => '45s', 'direct_boot_ok' => false],
+        ]];
+    }
+    $pesan = ['message' => [
+        'token'        => $token,
+        'notification' => ['title' => $judul, 'body' => $isi],
+        'data'         => $dataTeks,
+        'android'      => [
+            'priority'     => 'HIGH',
+            'ttl'          => $panggilan ? '45s' : '86400s',
+            'notification' => [
+                'channel_id' => $panggilan ? 'panggilan' : ($jenis === 'chat' ? 'chat' : 'umum'),
+                'sound'      => 'default',
+                'tag'        => isset($data['order_id']) ? ('o' . $data['order_id'] . ($panggilan ? 'p' : 'c')) : null,
+            ],
+        ],
+    ]];
+    if ($pesan['message']['android']['notification']['tag'] === null) {
+        unset($pesan['message']['android']['notification']['tag']);
+    }
+    return $pesan;
+}
+
+/**
  * Kirim satu notifikasi lewat Firebase Cloud Messaging (API HTTP v1).
  *
  * Kunci akun layanan Firebase ditempel admin di Pengaturan Aplikasi dan
@@ -157,7 +235,7 @@ function push_kirim_mentah(array $pesan): bool
  * berlaku satu jam, jadi disimpan sementara di folder temp supaya tidak
  * diminta ulang di setiap notifikasi.
  */
-function push_fcm_kirim(PDO $pdo, string $token, string $judul, string $isi, array $data): bool
+function push_fcm_kirim(PDO $pdo, string $token, string $judul, string $isi, array $data, bool $v2 = false): bool
 {
     try {
         require_once __DIR__ . '/mailer.php';
@@ -168,28 +246,7 @@ function push_fcm_kirim(PDO $pdo, string $token, string $judul, string $isi, arr
         $akses = push_fcm_akses($sa);
         if ($akses === '') { return false; }
 
-        $dataTeks = [];
-        foreach ($data as $k => $v) {
-            if (is_scalar($v)) { $dataTeks[(string) $k] = (string) $v; }
-        }
-        $panggilan = ($data['jenis'] ?? '') === 'panggilan';
-        $pesan = ['message' => [
-            'token'        => $token,
-            'notification' => ['title' => $judul, 'body' => $isi],
-            'data'         => $dataTeks,
-            'android'      => [
-                'priority'     => 'HIGH',
-                'ttl'          => $panggilan ? '45s' : '86400s',
-                'notification' => [
-                    'channel_id' => $panggilan ? 'panggilan' : (($data['jenis'] ?? '') === 'chat' ? 'chat' : 'umum'),
-                    'sound'      => 'default',
-                    'tag'        => isset($data['order_id']) ? ('o' . $data['order_id'] . ($panggilan ? 'p' : 'c')) : null,
-                ],
-            ],
-        ]];
-        if ($pesan['message']['android']['notification']['tag'] === null) {
-            unset($pesan['message']['android']['notification']['tag']);
-        }
+        $pesan = push_fcm_pesan($token, $judul, $isi, $data, $v2);
 
         $ch = curl_init('https://fcm.googleapis.com/v1/projects/' . rawurlencode((string) $sa['project_id']) . '/messages:send');
         curl_setopt_array($ch, [
@@ -205,7 +262,7 @@ function push_fcm_kirim(PDO $pdo, string $token, string $judul, string $isi, arr
         curl_close($ch);
         if ($kode === 200) { return true; }
         if ($kode === 404 || str_contains((string) $badan, 'UNREGISTERED')) {
-            push_matikan_token('fcm:' . $token);
+            push_matikan_token(($v2 ? 'fcm2:' : 'fcm:') . $token);
         }
         error_log('[push] FCM menolak: ' . $kode . ' ' . mb_substr((string) $badan, 0, 300));
         return false;

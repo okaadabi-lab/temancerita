@@ -72,6 +72,7 @@ switch (true) {
     case $a === 'auth' && $b === 'daftar':       wajib('POST');  rute_auth_daftar_customer();
     case $a === 'auth' && $b === 'saya':         wajib('GET');   rute_auth_saya();
     case $a === 'auth' && $b === 'keluar':       wajib('POST');  rute_auth_keluar();
+    case $a === 'auth' && $b === 'push' && $c === 'tes': wajib('POST'); rute_auth_push_tes();
     case $a === 'auth' && $b === 'push':         wajib('POST');  rute_auth_push();
     case $a === 'auth' && $b === 'ganti-sandi':  wajib('POST');  rute_auth_ganti_sandi();
     case $a === 'auth' && $b === 'lupa-sandi':   wajib('POST');  rute_auth_lupa_sandi();
@@ -148,6 +149,9 @@ switch (true) {
     case $a === 'sesi' && ctype_digit($b) && $c === 'panggil':             wajib('POST'); rute_sesi_panggil((int) $b);
     case $a === 'sesi' && ctype_digit($b) && $c === 'suara' && $d === '':   wajib('POST'); rute_sesi_kirim_suara((int) $b);
     case $a === 'sesi' && ctype_digit($b) && $c === 'suara' && ctype_digit($d): wajib('GET'); rute_sesi_ambil_suara((int) $b, (int) $d);
+    /* Kirim gambar di chat (14 Des 2026). */
+    case $a === 'sesi' && ctype_digit($b) && $c === 'gambar' && $d === '':   wajib('POST'); rute_sesi_kirim_gambar((int) $b);
+    case $a === 'sesi' && ctype_digit($b) && $c === 'gambar' && ctype_digit($d): wajib('GET'); rute_sesi_ambil_gambar((int) $b, (int) $d);
     case $a === 'sesi' && ctype_digit($b) && $c === 'mengetik':            wajib('POST'); rute_sesi_mengetik((int) $b);
     case $a === 'sesi' && ctype_digit($b) && $c === 'akhiri':              wajib('POST'); rute_sesi_akhiri((int) $b);
     case $a === 'sesi' && ctype_digit($b) && $c === 'perpanjang':          wajib('POST'); rute_sesi_perpanjang((int) $b);

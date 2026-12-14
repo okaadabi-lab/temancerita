@@ -243,6 +243,7 @@ function rute_sesi_detail(int $orderId): void
             'chat'  => $terbuka,
             'teks'  => $terbuka && sesi_boleh_teks($o),
             'vn'    => $terbuka && sesi_boleh_vn($o),
+            'gambar'=> $terbuka && sesi_boleh_gambar($o),
             /* Layanan telepon yang kuncinya belum diisi admin. */
             'telepon_belum_aktif' => $terbuka && $jenis !== [] && !$agora,
             'suara' => $terbuka && $agora && in_array('suara', $jenis, true),
@@ -404,6 +405,40 @@ function rute_sesi_kirim_suara(int $orderId): void
         api_galat('suara_ditolak', (string) $h['pesan'], 422);
     }
     api_jawab(['id' => (int) $h['id']]);
+}
+
+/** POST /sesi/{id}/gambar  (multipart: gambar) */
+function rute_sesi_kirim_gambar(int $orderId): void
+{
+    $masuk = api_wajib_masuk();
+    [$o, $peran] = api_sesi_order($masuk, $orderId);
+    api_rem('gambar_' . $peran . (int) $masuk['akun']['id'], 20, 300);
+    $h = sesi_kirim_gambar(api_sesi_db(), $o, $peran, (array) ($_FILES['gambar'] ?? []));
+    if (!$h['ok']) {
+        api_galat('gambar_ditolak', (string) $h['pesan'], 422);
+    }
+    api_jawab(['id' => (int) $h['id']]);
+}
+
+/** GET /sesi/{id}/gambar/{pesanId}  -> JPEG, hanya untuk kedua pihak order */
+function rute_sesi_ambil_gambar(int $orderId, int $pesanId): void
+{
+    $masuk = api_wajib_masuk();
+    api_sesi_order($masuk, $orderId);
+    $st = api_sesi_db()->prepare("SELECT berkas FROM chat_pesan WHERE id = ? AND order_id = ? AND jenis = 'gambar' LIMIT 1");
+    $st->execute([$pesanId, $orderId]);
+    $nama = (string) $st->fetchColumn();
+    $jalur = sesi_folder_gambar() . '/' . basename($nama);
+    if ($nama === '' || !is_file($jalur)) {
+        api_galat('gambar_hilang', 'Gambar tidak ditemukan.', 404);
+    }
+    header_remove('Content-Type');
+    header('Content-Type: image/jpeg');
+    header('Content-Length: ' . filesize($jalur));
+    header('Cache-Control: private, max-age=604800');
+    header('X-Content-Type-Options: nosniff');
+    readfile($jalur);
+    exit;
 }
 
 /** GET /sesi/{id}/suara/{pesanId}  -> berkas audio, hanya untuk kedua pihak order */

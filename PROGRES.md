@@ -9,14 +9,14 @@ File ini catatan kerja bersama. Siapa pun yang melanjutkan pekerjaan (Claude dar
 Link baca langsung (bisa dibuka Claude mana pun):
 `https://raw.githubusercontent.com/okaadabi-lab/temancerita/main/PROGRES.md`
 
-Terakhir diperbarui: 14 Des 2026, 09.30 WIB.
+Terakhir diperbarui: 14 Des 2026, 15.00 WIB.
 
 ---
 
 ## Posisi sekarang
 
 - Pemilik: Oka. Website `temanceritaa.com` (PHP/MySQL, Hostinger) + aplikasi Android Flutter.
-- **Branch kerja aktif: `uji-fitur-bayar`** (commit terakhir `3007c5c`, 12 Des 22.55). Semua fitur baru ada di sini.
+- **Branch kerja aktif: `uji-call-gambar`** (dibuat 14 Des dari `uji-fitur-bayar` `0bcbbb3`). Berisi semua fitur `uji-fitur-bayar` + perbaikan 14 Des (lihat log). Aplikasi 2.7.0.
 - `main` belum berubah sejak `6ca146e` (9 Des). Website asli dan database produksi belum disentuh fitur baru.
 - Branch lama (sudah tergabung ke `uji-fitur-bayar`): `uji-retensi`, `uji-tahap1`, `uji-contoh-suara`.
 - Situs uji: `uji.temanceritaa.com` → folder `public_html/uji`, database terpisah `u803244396_tcuji`. Dilindungi kunci situs uji (`TC_UJI_KUNCI` di `public_html/uji/includes/uji-kunci.php`, jangan ditulis di sini).
@@ -34,11 +34,21 @@ Terakhir diperbarui: 14 Des 2026, 09.30 WIB.
 - Tip (100% ke talent, sampai 7 hari setelah sesi) dan perpanjang sesi (+15/30/60 menit, maks 180) dibayar dari saldo; kembali ke saldo kalau batal.
 - Mood harian, layar perkenalan sekali, beranda talent baru.
 
+## Tambahan di `uji-call-gambar` (14 Des)
+
+- Panggilan masuk saat aplikasi di belakang/tertutup: layar dering penuh (nada dering HP, Angkat/Tolak, berhenti sendiri 45 detik atau saat dibatalkan). Token aplikasi baru berawalan `fcm2:`; server mengirim panggilan sebagai pesan data hanya ke token `fcm2:`, token `fcm:` (aplikasi lama) tetap memakai cara lama.
+- Video call bisa dikecilkan jadi jendela kecil (picture-in-picture), otomatis mengecil saat tombol Home ditekan. Tombol kamera mati/nyala terpisah dari putar kamera.
+- Kirim gambar di chat (layanan yang membolehkan chat teks). Gambar dikodekan ulang jadi JPEG 1600 px tanpa metadata, disimpan di luar folder web (`gambar-chat/`), admin bisa melihatnya di halaman laporan.
+- Filter kontak di chat diperkuat (`includes/kontak.php`): nomor (juga ditulis huruf, disamarkan o/l, atau dipecah ke beberapa pesan), email, akun "@", ajakan pindah ke WA/IG/Telegram dll, tautan. Percobaan dicatat di `security_log` (`kontak_chat`), admin dikabari Telegram pada percobaan ke-3 di order yang sama. Ulasan juga disaring.
+- Rating diperbaiki: tombol "Beri rating" sebelumnya membuka detail pesanan yang tidak punya form rating. Sekarang form rating ada di chat, detail pesanan, daftar pesanan, dan Akun; talent dapat notifikasi ulasan baru.
+- Menu Akun → Tes notifikasi & panggilan.
+- Tes: `tests/uji-kontak.php` (89 cek), `tests/uji-chat-gambar.php` (21 cek).
+
 ## Belum selesai
 
-1. Pasang kunci notifikasi FCM staging (service account `temancerita-f598b`) di admin situs uji → Pengaturan → Aplikasi HP.
-2. Pasang kunci Agora staging di admin situs uji (untuk tes call).
-3. **Keamanan:** App Certificate Agora sempat terlihat di link share chat publik. Ganti (rotate) di konsol Agora, pasang yang baru di admin, jangan bagikan link itu lagi.
+1. ~~Kunci FCM staging & Agora di admin situs uji~~ sudah terpasang (dicek 14 Des).
+2. **Keamanan Agora:** certificate baru (`0ad60c…`) sudah jadi primary dan terpasang di admin situs uji (dicek) dan produksi (menurut Oka). Certificate lama (`3a2083…`) masih aktif sebagai secondary. Matikan ("Disable Secondary") setelah satu panggilan di aplikasi produksi terbukti tersambung.
+3. Hapus berkas kunci service account Firebase yang masih ada di folder Downloads Oka.
 4. Tes di HP sungguhan dengan APK uji terbaru: booking, QRIS Midtrans (mode sandbox), tip, perpanjang sesi, notifikasi, call.
 5. Persiapan Google Play: perbarui kebijakan privasi (contoh suara, mood harian).
 6. Setelah semua lulus dan Oka setuju: rencana merge ke `main` dan deploy ke website asli.
@@ -63,6 +73,13 @@ Terakhir diperbarui: 14 Des 2026, 09.30 WIB.
 ---
 
 ## Log kerja (terbaru di atas)
+
+### 14 Des 2026 (siang)
+- Cek situs uji: kunci FCM staging & Agora terpasang, kode `uji-fitur-bayar` sudah di `public_html/uji`. Folder `tests` di situs uji diperbarui (40 → 59 berkas).
+- Rotasi certificate Agora (lihat "Belum selesai").
+- Branch `uji-call-gambar`: layar dering panggilan, jendela kecil video call, kirim gambar, filter kontak, perbaikan rating, tes notifikasi. Aplikasi 2.7.0+10.
+- Dicek: `php -l`, tes PHP baru lulus (89 + 21 cek), tes lama tidak ada yang berubah hasilnya, `flutter analyze` tanpa error/warning baru. Golden test aplikasi memang beda piksel di Linux (sudah begitu sebelum perubahan).
+- Catatan: di produksi (2.2.0) notifikasi chat sampai saat aplikasi di belakang, tapi panggilan tidak. Perbaikan di atas belum ada di produksi.
 
 ### 14 Des 2026
 - Membuat file `PROGRES.md` ini sebagai catatan bersama lintas akun Claude. Salinan utama di `main` (hanya file catatan ini, kode `main` tidak berubah); salinan yang sama di `uji-fitur-bayar`.

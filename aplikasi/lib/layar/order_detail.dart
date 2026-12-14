@@ -11,6 +11,7 @@ import '../api.dart';
 import '../komponen.dart';
 import '../tema.dart';
 import 'booking.dart';
+import 'rating.dart';
 import 'ruang_chat.dart';
 import 'tambahan.dart';
 
@@ -303,6 +304,28 @@ class _DetailPesananState extends State<DetailPesanan> {
         ],
       ] else if (d['status'] == 'completed') ...[
         const SizedBox(height: 14),
+        if (d['bisa_dinilai'] == true)
+          Kartu(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              const Text('Sesi sudah selesai. Bagaimana pengalamanmu?', style: TextStyle(fontWeight: FontWeight.w700)),
+              const SizedBox(height: 10),
+              FilledButton.icon(
+                onPressed: () async {
+                  if (await bukaRating(context, orderId: widget.id, nama: '${d['talent_nama']}')) _muat();
+                },
+                icon: const Icon(Icons.star_rounded),
+                label: const Text('Beri rating'),
+              ),
+            ]),
+          )
+        else if (d['rating'] is Map)
+          Kartu(
+            child: RatingTerkirim(
+              bintang: ((d['rating'] as Map)['bintang'] as num).toInt(),
+              komentar: '${(d['rating'] as Map)['komentar'] ?? ''}',
+            ),
+          ),
+        const SizedBox(height: 10),
         OutlinedButton.icon(
           onPressed: () async {
             if (await bukaTambahan(context, widget.id, fokus: 'tip', namaTalent: '${d['talent_nama']}')) _muat();

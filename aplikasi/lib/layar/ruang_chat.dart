@@ -1,5 +1,8 @@
 import 'dart:async';
+import 'dart:io';
+import 'dart:typed_data';
 
+import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -8,8 +11,8 @@ import '../api.dart';
 import '../komponen.dart';
 import '../notif.dart';
 import '../tema.dart';
-import 'order_detail.dart';
 import 'lapor.dart';
+import 'rating.dart';
 import 'panggilan.dart';
 import 'suara.dart';
 import 'tambahan.dart';
@@ -42,6 +45,7 @@ class _RuangChatState extends State<RuangChat> with WidgetsBindingObserver {
   Timer? _tanya;
   Timer? _detik;
   bool _mengirim = false;
+  bool _kirimGambar = false;
   bool _jalan = false;
   bool _depan = true;
   bool _merekam = false;
@@ -142,6 +146,64 @@ class _RuangChatState extends State<RuangChat> with WidgetsBindingObserver {
     }
   }
 
+  /// Pilih foto dari kamera atau galeri lalu kirim. Server mengecilkan dan
+  /// membuang metadata (lokasi, merek HP) sebelum disimpan.
+  Future<void> _pilihGambar() async {
+    if (_kirimGambar) return;
+    final sumber = await showModalBottomSheet<ImageSource>(
+      context: context,
+      showDragHandle: true,
+      builder: (c) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(leading: const Icon(Icons.photo_camera_rounded), title: const Text('Ambil foto'), onTap: () => Navigator.pop(c, ImageSource.camera)),
+            ListTile(leading: const Icon(Icons.photo_library_rounded), title: const Text('Pilih dari galeri'), onTap: () => Navigator.pop(c, ImageSource.gallery)),
+            const Padding(
+              padding: EdgeInsets.fromLTRB(20, 4, 20, 14),
+              child: Text(
+                'Jangan kirim foto berisi nomor HP, akun media sosial, atau data pribadi. Admin bisa memeriksa gambar kalau ada laporan.',
+                style: TextStyle(color: W.teks2, fontSize: 12.5, height: 1.4),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (sumber == null || !mounted) return;
+    final XFile? x;
+    try {
+      x = await ImagePicker().pickImage(source: sumber, maxWidth: 1600, maxHeight: 1600, imageQuality: 85);
+    } catch (e) {
+      if (mounted) kabar(context, 'Kamera atau galeri belum diizinkan. Buka pengaturan HP untuk mengizinkan.');
+      return;
+    }
+    if (x == null || !mounted) return;
+    setState(() => _kirimGambar = true);
+    try {
+      await Api.i.unggah('sesi/${widget.orderId}/gambar', kolom: 'gambar', berkas: File(x.path));
+      await _muat();
+    } catch (e) {
+      if (mounted) kabar(context, e);
+    } finally {
+      if (mounted) setState(() => _kirimGambar = false);
+    }
+  }
+
+  Widget _tombolGambar(Map bisa) {
+    if (bisa['gambar'] != true) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(right: 4),
+      child: IconButton(
+        tooltip: 'Kirim gambar',
+        onPressed: _kirimGambar ? null : _pilihGambar,
+        icon: _kirimGambar
+            ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.4))
+            : const Icon(Icons.image_outlined),
+      ),
+    );
+  }
+
   Future<void> _telepon(String jenis) async {
     final izin = await [Permission.microphone, if (jenis == 'video') Permission.camera].request();
     if (!izin.values.every((s) => s.isGranted)) {
@@ -221,6 +283,7 @@ class _RuangChatState extends State<RuangChat> with WidgetsBindingObserver {
       return Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
+          _tombolGambar(bisa),
           Expanded(
             child: TextField(
               controller: _ketik,
@@ -441,6 +504,7 @@ class _RuangChatState extends State<RuangChat> with WidgetsBindingObserver {
                               Row(
                               crossAxisAlignment: CrossAxisAlignment.end,
                               children: [
+                                _tombolGambar(bisa),
                                 Expanded(
                                   child: TextField(
                                     controller: _ketik,
@@ -491,7 +555,10 @@ class _RuangChatState extends State<RuangChat> with WidgetsBindingObserver {
                           if (!talent && d!['order']['status'] == 'completed') ...[
                             const SizedBox(height: 10),
                             FilledButton.icon(
-                              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => DetailPesanan(id: widget.orderId))),
+                              onPressed: () async {
+                                final nama = '${(d!['lawan'] as Map?)?['nama'] ?? d!['order']['talent_nama'] ?? 'talent'}';
+                                if (await bukaRating(context, orderId: widget.orderId, nama: nama)) _muat();
+                              },
                               icon: const Icon(Icons.star_rounded),
                               label: const Text('Beri rating'),
                             ),
@@ -583,6 +650,8 @@ class _Gelembung extends StatelessWidget {
           children: [
             if (p['jenis'] == 'suara')
               PemutarSuara(orderId: orderId, pesanId: (p['id'] as num).toInt(), durasi: ((p['durasi'] ?? 0) as num).toInt(), saya: saya)
+            else if (p['jenis'] == 'gambar')
+              GambarChat(orderId: orderId, pesanId: (p['id'] as num).toInt())
             else
               SelectableText('${p['teks']}', style: TextStyle(color: saya ? W.latar : W.teks, fontSize: 15, height: 1.38)),
             const SizedBox(height: 2),
@@ -598,6 +667,87 @@ class _Gelembung extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Gambar di gelembung chat. Diambil lewat API (wajib login sebagai pihak
+/// order itu), disimpan sementara di memori supaya tidak diunduh ulang
+/// setiap layar digambar ulang.
+class GambarChat extends StatefulWidget {
+  const GambarChat({super.key, required this.orderId, required this.pesanId});
+  final int orderId;
+  final int pesanId;
+
+  static final _simpanan = <String, Uint8List>{};
+
+  @override
+  State<GambarChat> createState() => _GambarChatState();
+}
+
+class _GambarChatState extends State<GambarChat> {
+  Uint8List? _data;
+  bool _gagal = false;
+
+  String get _jalur => 'sesi/${widget.orderId}/gambar/${widget.pesanId}';
+
+  @override
+  void initState() {
+    super.initState();
+    _data = GambarChat._simpanan[_jalur];
+    if (_data == null) _ambil();
+  }
+
+  Future<void> _ambil() async {
+    setState(() => _gagal = false);
+    try {
+      final b = await Api.i.gambar(_jalur);
+      if (GambarChat._simpanan.length > 60) GambarChat._simpanan.remove(GambarChat._simpanan.keys.first);
+      GambarChat._simpanan[_jalur] = b;
+      if (mounted) setState(() => _data = b);
+    } catch (_) {
+      if (mounted) setState(() => _gagal = true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const sisi = 220.0;
+    if (_data == null) {
+      return SizedBox(
+        width: sisi,
+        height: 160,
+        child: Center(
+          child: _gagal
+              ? TextButton.icon(onPressed: _ambil, icon: const Icon(Icons.refresh_rounded), label: const Text('Muat ulang gambar'))
+              : const CircularProgressIndicator(strokeWidth: 2.4),
+        ),
+      );
+    }
+    return GestureDetector(
+      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => _LihatGambar(data: _data!))),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(12),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: sisi, maxHeight: 300),
+          child: Image.memory(_data!, fit: BoxFit.cover, gaplessPlayback: true),
+        ),
+      ),
+    );
+  }
+}
+
+class _LihatGambar extends StatelessWidget {
+  const _LihatGambar({required this.data});
+  final Uint8List data;
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.black,
+      appBar: AppBar(backgroundColor: Colors.black, foregroundColor: Colors.white),
+      body: Center(
+        child: InteractiveViewer(minScale: 1, maxScale: 5, child: Image.memory(data)),
       ),
     );
   }

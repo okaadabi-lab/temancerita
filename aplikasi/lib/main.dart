@@ -159,11 +159,16 @@ class _CangkangState extends State<Cangkang> with WidgetsBindingObserver {
     final orderId = int.tryParse('${d['order_id'] ?? ''}');
     final c = navigator.currentContext;
     if (jenis == 'panggilan') {
+      /* Tombol "Angkat" di layar dering: layar panggilan langsung menerima. */
+      final pid = int.tryParse('${d['panggilan_id'] ?? ''}');
+      if (d['aksi'] == 'angkat' && pid != null) LayarPanggilan.angkatSegera.value = pid;
       _cekDering();
     } else if (diketuk && jenis == 'chat' && orderId != null && c != null) {
       RuangChat.buka(c, orderId);
     } else if (diketuk && (jenis == 'sesi' || jenis == 'order')) {
       pilih(3);
+    } else if (diketuk && jenis == 'ulasan') {
+      pilih(0);
     } else if (diketuk && jenis == 'saldo') {
       pilih(0);
     }

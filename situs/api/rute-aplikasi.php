@@ -54,7 +54,15 @@ function apl_bentuk_order_lengkap(PDO $pdo, array $o, array $customer): array
     } catch (Throwable $e) {
         $saldo = null;
     }
+    /* Rating (14 Des 2026): aplikasi menampilkan form bintang di detail
+       pesanan yang sudah selesai dan belum dinilai. */
+    $rt = $pdo->prepare('SELECT rating, comment FROM ratings WHERE order_id = ? LIMIT 1');
+    $rt->execute([(int) $o['id']]);
+    $nilai = $rt->fetch(PDO::FETCH_ASSOC) ?: null;
     return $dasar + [
+        'sudah_dinilai' => $nilai !== null,
+        'rating'        => $nilai ? ['bintang' => (int) $nilai['rating'], 'komentar' => (string) ($nilai['comment'] ?? '')] : null,
+        'bisa_dinilai'  => $o['status'] === 'completed' && $nilai === null,
         'talent_foto' => api_url_berkas($o['talent_foto'] ?? null),
         'bayar' => [
             'menunggu'       => $menunggu,

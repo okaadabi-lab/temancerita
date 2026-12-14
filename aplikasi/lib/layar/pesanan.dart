@@ -9,6 +9,7 @@ import '../tema.dart';
 import 'masuk.dart';
 import 'booking.dart';
 import 'order_detail.dart';
+import 'rating.dart';
 import 'talent.dart';
 
 class LayarPesanan extends StatefulWidget {
@@ -91,13 +92,24 @@ class _LayarPesananState extends State<LayarPesanan> {
                                     BarisJadwal(o['booking'] as Map?),
                                     const SizedBox(height: 8),
                                     Lencana(status == 'awaiting_payment' && o['booking'] == null ? 'Menunggu bayar' : '${o['status_label']}', warna: warnaStatus(status)),
-                                    if (status == 'completed' && talentId != null && talentId > 0)
-                                      TextButton(
-                                        onPressed: () => Navigator.of(context).push(
-                                          MaterialPageRoute(builder: (_) => DetailTalent(id: talentId)),
-                                        ),
-                                        child: const Text('Pesan lagi'),
-                                      ),
+                                    if (status == 'completed')
+                                      Wrap(spacing: 4, children: [
+                                        if (o['sudah_dinilai'] == false)
+                                          TextButton.icon(
+                                            onPressed: () async {
+                                              if (await bukaRating(context, orderId: (o['id'] as num).toInt(), nama: '${o['talent_nama']}')) _muat();
+                                            },
+                                            icon: const Icon(Icons.star_rounded, color: W.emas, size: 18),
+                                            label: const Text('Beri rating'),
+                                          ),
+                                        if (talentId != null && talentId > 0)
+                                          TextButton(
+                                            onPressed: () => Navigator.of(context).push(
+                                              MaterialPageRoute(builder: (_) => DetailTalent(id: talentId)),
+                                            ),
+                                            child: const Text('Pesan lagi'),
+                                          ),
+                                      ]),
                                   ]),
                                 ),
                                 Text(rupiah(o['total'] as num), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
