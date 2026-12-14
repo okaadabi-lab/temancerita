@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/services.dart';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
@@ -172,57 +173,110 @@ class _BerandaState extends State<Beranda> {
     _muat(ulang: true);
   }
 
-  Widget _chip(String label, bool pilih, VoidCallback ketuk, {IconData? ikon}) => FilterChip(
-        avatar: ikon == null ? null : Icon(ikon, size: 16, color: pilih ? W.navy : W.aksen),
-        label: Text(label),
-        selected: pilih,
-        showCheckmark: false,
-        visualDensity: VisualDensity.compact,
-        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        labelStyle: const TextStyle(fontSize: 12.5),
-        onSelected: (_) {
-          ketuk();
-          _muat(ulang: true);
-        },
-      );
+  int get _jumlahAktif => [_layanan.isNotEmpty, _gender.isNotEmpty, _verif, _umurDipakai].where((x) => x).length;
 
-  Widget _baris(String judul, List<Widget> isi) => Padding(
-        padding: const EdgeInsets.only(top: 10),
+  void _ubah(VoidCallback f) {
+    setState(f);
+    _muat(ulang: true);
+  }
+
+  void _reset() => _ubah(() {
+        _layanan = '';
+        _gender = '';
+        _verif = false;
+        _umur = const RangeValues(_umurMin, _umurMaks);
+      });
+
+  Widget _bagian(IconData ikon, String judul, List<Widget> isi) => Padding(
+        padding: const EdgeInsets.only(top: 14),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(judul, style: const TextStyle(color: W.redup, fontWeight: FontWeight.w800, fontSize: 12, letterSpacing: .3)),
-          const SizedBox(height: 6),
-          Wrap(spacing: 6, runSpacing: 6, children: isi),
+          Row(children: [
+            Icon(ikon, size: 14, color: W.redup),
+            const SizedBox(width: 6),
+            Text(judul, style: const TextStyle(color: W.redup, fontWeight: FontWeight.w800, fontSize: 11.5, letterSpacing: .8)),
+          ]),
+          const SizedBox(height: 8),
+          Wrap(spacing: 7, runSpacing: 8, children: isi),
         ]),
       );
 
   Widget _panelSaringan() {
     final grupAktif = _kelompokUmur.any((g) => _umur.start == g.$1 && _umur.end == g.$2);
+    final umurSendiri = _umurDipakai && !grupAktif;
+    final aktif = _jumlahAktif;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 2, 20, 6),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        _baris('LAYANAN', [
-          for (final (k, l) in _daftarLayanan) _chip(l, _layanan == k, () => setState(() => _layanan = _layanan == k ? '' : k)),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(24),
+          gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF182A57), Color(0xFF111D42)]),
+          border: Border.all(color: W.garis),
+          boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 18, offset: Offset(0, 8))],
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Container(
+              width: 30,
+              height: 30,
+              decoration: BoxDecoration(color: W.aksen.withValues(alpha: .16), borderRadius: BorderRadius.circular(10)),
+              child: const Icon(Icons.tune_rounded, size: 17, color: W.aksen),
+            ),
+            const SizedBox(width: 10),
+            const Text('Saring talent', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5)),
+            const SizedBox(width: 8),
+            AnimatedScale(
+              scale: aktif > 0 ? 1 : 0,
+              duration: const Duration(milliseconds: 260),
+              curve: Curves.easeOutBack,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(color: W.emas, borderRadius: BorderRadius.circular(99)),
+                child: Text('$aktif', style: const TextStyle(color: Color(0xFF3A2600), fontWeight: FontWeight.w900, fontSize: 12)),
+              ),
+            ),
+            const Spacer(),
+            AnimatedOpacity(
+              opacity: aktif > 0 ? 1 : 0,
+              duration: const Duration(milliseconds: 200),
+              child: IgnorePointer(
+                ignoring: aktif == 0,
+                child: TextButton.icon(
+                  onPressed: () {
+                    HapticFeedback.lightImpact();
+                    _reset();
+                  },
+                  style: TextButton.styleFrom(visualDensity: VisualDensity.compact, foregroundColor: W.aksen),
+                  icon: const Icon(Icons.restart_alt_rounded, size: 17),
+                  label: const Text('Reset', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+                ),
+              ),
+            ),
+          ]),
+          _bagian(Icons.grid_view_rounded, 'LAYANAN', [
+            for (final (k, l) in _daftarLayanan) PilihanSaring(label: l, pilih: _layanan == k, ketuk: () => _ubah(() => _layanan = _layanan == k ? '' : k)),
+          ]),
+          _bagian(Icons.person_rounded, 'TALENT', [
+            PilihanSaring(label: '👩 Perempuan', pilih: _gender == 'P', ketuk: () => _ubah(() => _gender = _gender == 'P' ? '' : 'P')),
+            PilihanSaring(label: '👨 Laki-laki', pilih: _gender == 'L', ketuk: () => _ubah(() => _gender = _gender == 'L' ? '' : 'L')),
+            PilihanSaring(label: 'Terverifikasi', ikon: Icons.verified_rounded, pilih: _verif, ketuk: () => _ubah(() => _verif = !_verif)),
+          ]),
+          _bagian(Icons.cake_rounded, 'UMUR', [
+            for (final (a, b, l) in _kelompokUmur)
+              PilihanSaring(
+                label: l,
+                pilih: _umur.start == a && _umur.end == b,
+                ketuk: () => _ubah(() => _umur = (_umur.start == a && _umur.end == b) ? const RangeValues(_umurMin, _umurMaks) : RangeValues(a, b)),
+              ),
+            PilihanSaring(
+              label: umurSendiri ? '${_umur.start.round()}–${_umur.end >= _umurMaks ? '${_umurMaks.round()}+' : _umur.end.round()}' : 'Atur',
+              ikon: Icons.tune_rounded,
+              pilih: umurSendiri,
+              ketuk: _pilihUmur,
+            ),
+          ]),
         ]),
-        _baris('TALENT', [
-          _chip('Perempuan', _gender == 'P', () => setState(() => _gender = _gender == 'P' ? '' : 'P')),
-          _chip('Laki-laki', _gender == 'L', () => setState(() => _gender = _gender == 'L' ? '' : 'L')),
-          _chip('Terverifikasi', _verif, () => setState(() => _verif = !_verif), ikon: Icons.verified_rounded),
-        ]),
-        _baris('UMUR', [
-          for (final (a, b, l) in _kelompokUmur)
-            _chip(l, _umur.start == a && _umur.end == b,
-                () => setState(() => _umur = (_umur.start == a && _umur.end == b) ? const RangeValues(_umurMin, _umurMaks) : RangeValues(a, b))),
-          ActionChip(
-            avatar: Icon(Icons.tune_rounded, size: 16, color: _umurDipakai && !grupAktif ? W.navy : W.aksen),
-            label: Text(_umurDipakai && !grupAktif ? '${_umur.start.round()}–${_umur.end >= _umurMaks ? '${_umurMaks.round()}+' : _umur.end.round()}' : 'Atur'),
-            visualDensity: VisualDensity.compact,
-            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            labelStyle: const TextStyle(fontSize: 12.5),
-            backgroundColor: _umurDipakai && !grupAktif ? Colors.white : null,
-            onPressed: _pilihUmur,
-          ),
-        ]),
-      ]),
+      ),
     );
   }
 
@@ -298,24 +352,48 @@ class _BerandaState extends State<Beranda> {
             if (_daftar.isNotEmpty)
               SliverToBoxAdapter(
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(22, 4, 12, 2),
+                  padding: const EdgeInsets.fromLTRB(22, 12, 16, 6),
                   child: Row(children: [
-                    Text('$_total talent', style: const TextStyle(color: W.redup, fontWeight: FontWeight.w700, fontSize: 13)),
+                    AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 250),
+                      transitionBuilder: (c, a) => FadeTransition(opacity: a, child: SlideTransition(position: Tween(begin: const Offset(0, .4), end: Offset.zero).animate(a), child: c)),
+                      child: Text('$_total talent', key: ValueKey(_total), style: const TextStyle(color: W.teks2, fontWeight: FontWeight.w800, fontSize: 13.5)),
+                    ),
                     const Spacer(),
                     PopupMenuButton<String>(
                       initialValue: _urut,
                       tooltip: 'Urutkan',
+                      color: W.permukaan2,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: W.garis)),
+                      onOpened: HapticFeedback.selectionClick,
                       onSelected: (v) {
-                        setState(() => _urut = v);
-                        _muat(ulang: true);
+                        HapticFeedback.selectionClick();
+                        _ubah(() => _urut = v);
                       },
-                      itemBuilder: (_) => [for (final (k, l) in _pilihanUrut) PopupMenuItem(value: k, child: Text(l))],
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                      itemBuilder: (_) => [
+                        for (final (k, l) in _pilihanUrut)
+                          PopupMenuItem(
+                            value: k,
+                            child: Row(children: [
+                              Icon(k == _urut ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded, size: 18, color: k == _urut ? W.aksen : W.redup),
+                              const SizedBox(width: 10),
+                              Text(l, style: TextStyle(fontWeight: k == _urut ? FontWeight.w800 : FontWeight.w600)),
+                            ]),
+                          ),
+                      ],
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                        decoration: BoxDecoration(
+                          color: _urut.isEmpty ? W.permukaan : Colors.white,
+                          borderRadius: BorderRadius.circular(99),
+                          border: Border.all(color: _urut.isEmpty ? W.garis : Colors.white),
+                        ),
                         child: Row(mainAxisSize: MainAxisSize.min, children: [
-                          const Icon(Icons.swap_vert_rounded, size: 18, color: W.teks2),
-                          const SizedBox(width: 4),
-                          Text(_pilihanUrut.firstWhere((p) => p.$1 == _urut).$2, style: const TextStyle(color: W.teks2, fontWeight: FontWeight.w700, fontSize: 13)),
+                          Icon(Icons.swap_vert_rounded, size: 17, color: _urut.isEmpty ? W.aksen : W.navy),
+                          const SizedBox(width: 5),
+                          Text(_pilihanUrut.firstWhere((p) => p.$1 == _urut).$2,
+                              style: TextStyle(color: _urut.isEmpty ? W.teks2 : W.navy, fontWeight: FontWeight.w800, fontSize: 12.5)),
+                          Icon(Icons.expand_more_rounded, size: 17, color: _urut.isEmpty ? W.redup : W.navy),
                         ]),
                       ),
                     ),
@@ -352,11 +430,12 @@ class KartuTalent extends StatelessWidget {
     final rating = (t['rating'] as num?) ?? 0;
     final jumlahUlasan = (t['jumlah_rating'] as num?)?.toInt() ?? 0;
     final jadwal = (t['jadwal_teks'] ?? '').toString().split(', ').first;
-    return Material(
+    return TekanHidup(child: Material(
       color: W.permukaan,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: const BorderSide(color: W.garis)),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
+        splashColor: W.aksen.withValues(alpha: .18),
         onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => DetailTalent(id: (t['id'] as num).toInt(), awal: t))),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Expanded(
@@ -412,7 +491,7 @@ class KartuTalent extends StatelessWidget {
           ),
         ]),
       ),
-    );
+    ));
   }
 }
 
@@ -432,6 +511,120 @@ class _Pil extends StatelessWidget {
         ],
         Flexible(child: Text(teks, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800))),
       ]),
+    );
+  }
+}
+
+/// Efek tekan untuk kartu: sedikit mengecil saat disentuh, kembali saat
+/// dilepas atau saat jari mulai menggulir. Tidak mengambil alih ketukan,
+/// jadi InkWell di dalamnya tetap bekerja.
+class TekanHidup extends StatefulWidget {
+  const TekanHidup({super.key, required this.child, this.skala = .965});
+  final Widget child;
+  final double skala;
+  @override
+  State<TekanHidup> createState() => _TekanHidupState();
+}
+
+class _TekanHidupState extends State<TekanHidup> {
+  bool _tekan = false;
+  Offset? _awal;
+
+  void _atur(bool v) {
+    if (_tekan != v) setState(() => _tekan = v);
+  }
+
+  @override
+  Widget build(BuildContext context) => Listener(
+        onPointerDown: (e) {
+          _awal = e.position;
+          _atur(true);
+        },
+        onPointerMove: (e) {
+          if (_awal != null && (e.position - _awal!).distance > 8) _atur(false);
+        },
+        onPointerUp: (_) => _atur(false),
+        onPointerCancel: (_) => _atur(false),
+        child: AnimatedScale(
+          scale: _tekan ? widget.skala : 1,
+          duration: Duration(milliseconds: _tekan ? 90 : 220),
+          curve: _tekan ? Curves.easeOut : Curves.easeOutBack,
+          child: widget.child,
+        ),
+      );
+}
+
+/// Tombol pilihan saringan: warna, bayangan, dan tanda centang berganti
+/// dengan animasi, mengecil saat ditekan, ada riak dan getar halus.
+class PilihanSaring extends StatefulWidget {
+  const PilihanSaring({super.key, required this.label, required this.pilih, required this.ketuk, this.ikon});
+  final String label;
+  final bool pilih;
+  final VoidCallback ketuk;
+  final IconData? ikon;
+  @override
+  State<PilihanSaring> createState() => _PilihanSaringState();
+}
+
+class _PilihanSaringState extends State<PilihanSaring> {
+  bool _tekan = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = widget.pilih;
+    final warnaTeks = p ? W.navy : W.teks2;
+    return AnimatedScale(
+      scale: _tekan ? .92 : 1,
+      duration: Duration(milliseconds: _tekan ? 80 : 260),
+      curve: _tekan ? Curves.easeOut : Curves.easeOutBack,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 240),
+        curve: Curves.easeOutCubic,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(99),
+          gradient: p
+              ? const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Colors.white, Color(0xFFD9E6FF)])
+              : const LinearGradient(colors: [W.permukaan2, W.permukaan2]),
+          border: Border.all(color: p ? Colors.white : W.garis, width: 1.2),
+          boxShadow: [
+            BoxShadow(color: p ? W.aksen.withValues(alpha: .45) : Colors.transparent, blurRadius: p ? 14 : 0, offset: const Offset(0, 4)),
+          ],
+        ),
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            customBorder: const StadiumBorder(),
+            splashColor: (p ? W.navy : W.aksen).withValues(alpha: .18),
+            highlightColor: Colors.transparent,
+            onTapDown: (_) => setState(() => _tekan = true),
+            onTapCancel: () => setState(() => _tekan = false),
+            onTap: () {
+              setState(() => _tekan = false);
+              HapticFeedback.selectionClick();
+              widget.ketuk();
+            },
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                AnimatedSize(
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOutCubic,
+                  child: p
+                      ? const Padding(padding: EdgeInsets.only(right: 5), child: Icon(Icons.check_circle_rounded, size: 16, color: W.navy))
+                      : widget.ikon != null
+                          ? Padding(padding: const EdgeInsets.only(right: 5), child: Icon(widget.ikon, size: 15, color: W.aksen))
+                          : const SizedBox.shrink(),
+                ),
+                AnimatedDefaultTextStyle(
+                  duration: const Duration(milliseconds: 200),
+                  style: TextStyle(fontFamily: 'DMSans', color: warnaTeks, fontWeight: p ? FontWeight.w800 : FontWeight.w700, fontSize: 13),
+                  child: Text(widget.label),
+                ),
+              ]),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
