@@ -140,7 +140,7 @@ jobs:
 
       - name: Build AAB Play Store
         if: env.VARIAN == 'asli'
-        run: flutter build appbundle --release --flavor asli
+        run: flutter build appbundle --release --flavor asli --dart-define=TOKO=play
 
       - name: Periksa APK (ID aplikasi, nama, server)
         run: |

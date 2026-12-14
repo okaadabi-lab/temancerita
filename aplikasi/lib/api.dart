@@ -14,6 +14,11 @@ const varian = String.fromEnvironment('FLUTTER_APP_FLAVOR', defaultValue: 'asli'
 /// Build uji (com.temanceritaa.app.uji): situsnya dijaga kunci.
 const situsUji = varian == 'uji';
 
+/// Toko tempat aplikasi ini dibagikan (14 Des 2026). Build untuk Google Play
+/// memakai --dart-define=TOKO=play; server lalu menyembunyikan layanan yang
+/// tidak cocok untuk Play Store. APK yang dipasang langsung mengosongkannya.
+const toko = String.fromEnvironment('TOKO');
+
 /// Alamat server.
 const situs = situsUji ? 'https://uji.temanceritaa.com' : 'https://temanceritaa.com';
 
@@ -44,6 +49,7 @@ class Api {
   Map<String, String> get kepala => {
         'Accept': 'application/json',
         'X-TC-App': versiAplikasi,
+        if (toko.isNotEmpty) 'X-TC-Toko': toko,
         if (token != null) 'Authorization': 'Bearer $token',
         if (kunciUji != null) 'X-TC-Uji-Kunci': kunciUji!,
       };

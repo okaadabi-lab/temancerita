@@ -48,13 +48,14 @@ function rute_dasbor_talent(): void
     $rating  = get_talent_rating_stats($pdo, $id);
     $nyawa   = nyawa_status($pdo, $id);
     $jadwal  = availability_parse($t['availability'] ?? null);
-    $layanan = talent_services($t);
+    $layanan = api_saring_layanan(talent_services($t));
     $khusus  = tarif_talent($pdo, $id);
     $rek     = rekening_talent($pdo, $id);
     $menunggu = get_talent_orders_menunggu($pdo, $id);
 
     $tarif = [];
     foreach (TC_LAYANAN as $kode => $rinci) {
+        if (!in_array($kode, api_saring_layanan([$kode]), true)) { continue; }
         [$min, $maks] = tarif_batas($kode);
         $tarif[] = [
             'kode'    => $kode,
@@ -177,6 +178,7 @@ function rute_dasbor_tarif(): void
     $id = (int) $sesi['akun']['id'];
     $m = api_masukan();
     $kode = (array) ($m['layanan'] ?? []);
+    $kode = api_gabung_layanan_tersembunyi($kode, talent_services($sesi['akun']));
     $hasil = update_talent_services($pdo, $id, $kode);
     if (empty($hasil['success'])) {
         api_galat('layanan_gagal', $hasil['errors'][0] ?? 'Pilihan layanan gagal disimpan.', 422);

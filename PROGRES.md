@@ -43,11 +43,13 @@ Terakhir diperbarui: 14 Des 2026, 15.00 WIB.
 - Rating diperbaiki: tombol "Beri rating" sebelumnya membuka detail pesanan yang tidak punya form rating. Sekarang form rating ada di chat, detail pesanan, daftar pesanan, dan Akun; talent dapat notifikasi ulasan baru.
 - Menu Akun → Tes notifikasi & panggilan.
 - Tes: `tests/uji-kontak.php` (89 cek), `tests/uji-chat-gambar.php` (21 cek).
+- Versi Google Play: AAB dibuild dengan `--dart-define=TOKO=play`, aplikasi mengirim header `X-TC-Toko: play`, server (`includes/toko.php`) menyembunyikan Pacar Virtual dan Rental Pacar (offline) dari versi itu tanpa menghapus layanan talent yang sudah aktif. Keputusan Oka 14 Des: QRIS tetap dipakai di aplikasi (risiko kebijakan pembayaran Play sudah dijelaskan). Tes `tests/uji-toko-play.php`.
+- Panduan rilis Play Store: dokumen "Rilis TemanCerita ke Google Play" di Claude (akun developer Play belum dibuat per 14 Des).
 
 ## Belum selesai
 
 1. ~~Kunci FCM staging & Agora di admin situs uji~~ sudah terpasang (dicek 14 Des).
-2. **Keamanan Agora:** certificate baru (`0ad60c…`) sudah jadi primary dan terpasang di admin situs uji (dicek) dan produksi (menurut Oka). Certificate lama (`3a2083…`) masih aktif sebagai secondary. Matikan ("Disable Secondary") setelah satu panggilan di aplikasi produksi terbukti tersambung.
+2. **Keamanan Agora:** certificate baru (`0ad60c…`) primary, call & video call produksi sudah dites Oka (14 Des). Mematikan certificate lama (`3a2083…`) butuh kode verifikasi Agora yang dikirim ke Oka; jendela konfirmasi sudah dibuka, tinggal Oka isi kodenya.
 3. Hapus berkas kunci service account Firebase yang masih ada di folder Downloads Oka.
 4. Tes di HP sungguhan dengan APK uji terbaru: booking, QRIS Midtrans (mode sandbox), tip, perpanjang sesi, notifikasi, call.
 5. Persiapan Google Play: perbarui kebijakan privasi (contoh suara, mood harian).

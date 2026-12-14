@@ -69,7 +69,7 @@ function rute_talent_dashboard(): void
         'rating'      => ['nilai' => round((float) ($rating['average'] ?? 0), 1), 'jumlah' => (int) ($rating['count'] ?? 0)],
         'order_baru'  => $baru,
         'jumlah_order'=> count($order),
-        'layanan'     => talent_services($sesi['akun']),
+        'layanan'     => api_saring_layanan(talent_services($sesi['akun'])),
         /* Tautan profil publik untuk tombol bagikan di aplikasi. Hanya aktif
            kalau talent tampil di beranda; selain itu halaman profilnya 404. */
         'profil_publik' => [
@@ -317,12 +317,12 @@ function rute_talent_status_aktif(): void
 function rute_talent_layanan(): void
 {
     $sesi = api_wajib_masuk('talent');
-    $kode = api_masukan()['layanan'] ?? [];
+    $kode = api_gabung_layanan_tersembunyi((array) (api_masukan()['layanan'] ?? []), talent_services($sesi['akun']));
     $hasil = update_talent_services(api_db(), (int) $sesi['akun']['id'], $kode);
     if (empty($hasil['success'])) {
         api_galat('layanan_gagal', $hasil['errors'][0] ?? 'Pilihan layanan gagal disimpan.', 422);
     }
-    api_jawab(['layanan' => services_normalize($kode)]);
+    api_jawab(['layanan' => api_saring_layanan(services_normalize($kode))]);
 }
 
 /** PATCH /akun/profil */

@@ -24,7 +24,7 @@ require_once __DIR__ . '/rute-dasbor.php';
 /* Aplikasi native tidak butuh CORS, tapi mode pengembangan Expo berjalan di
    browser. Izinnya dibatasi ke metode dan header yang memang dipakai. */
 header('Access-Control-Allow-Origin: *');
-header('Access-Control-Allow-Headers: Authorization, Content-Type, X-TC-App');
+header('Access-Control-Allow-Headers: Authorization, Content-Type, X-TC-App, X-TC-Toko');
 header('Access-Control-Allow-Methods: GET, POST, PATCH, OPTIONS');
 header('Vary: Origin');
 

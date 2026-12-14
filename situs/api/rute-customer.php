@@ -51,7 +51,7 @@ function cust_kartu_talent(array $t, array $rating, array $tarifKhusus = []): ar
 {
     $r = $rating[(int) $t['id']] ?? ['avg' => 0, 'count' => 0];
 
-    $layananTalent = talent_services($t);
+    $layananTalent = api_saring_layanan(talent_services($t));
     $tarifPerLayanan = [];
     foreach (tarif_semua($tarifKhusus, (int) $t['rate_per_hour'], $layananTalent) as $kodeLay => $nilaiLay) {
         $tarifPerLayanan[] = [
@@ -85,7 +85,7 @@ function cust_kartu_talent(array $t, array $rating, array $tarifKhusus = []): ar
         /* Terverifikasi = KTP sudah diperiksa, sama dengan lencana di situs.
            is_verified hanya verifikasi email waktu mendaftar. */
         'terverifikasi' => ktp_terverifikasi($t),
-        'offline'       => offline_aktif($t),
+        'offline'       => !api_toko_play() && offline_aktif($t),
         /* Aplikasi native (8 Des 2026): status online sama dengan situs
            (jadwal jam aktif), ringkasan jadwal, dan paket durasi + harga
            per layanan supaya aplikasi tidak perlu menghitung sendiri. */
@@ -138,7 +138,7 @@ function rute_talent_daftar(): void
 
     if (in_array($gender, ['P', 'L'], true)) { $syarat[] = 'gender = ?'; $nilai[] = $gender; }
     if ($verif)   { $syarat[] = "ktp_status = '" . KTP_TERVERIFIKASI . "'"; }
-    if ($offline) { $syarat[] = offline_syarat_sql(); }
+    if ($offline && !api_toko_play()) { $syarat[] = offline_syarat_sql(); }
     if ($minat !== '') { $syarat[] = 'minat = ?'; $nilai[] = $minat; }
     if ($umurMin >= 17) { $syarat[] = 'age >= ?'; $nilai[] = $umurMin; }
     if ($umurMaks >= 17 && $umurMaks < 99) { $syarat[] = 'age <= ?'; $nilai[] = $umurMaks; }
@@ -244,8 +244,8 @@ function rute_talent_detail(int $id): void
             'hobi'                => (string) $t['hobbies'],
             'jadwal'              => availability_parse($t['availability'] ?? null),
             'catatan_jadwal'      => (string) ($t['availability_note'] ?? ''),
-            'tarif_offline'       => offline_aktif($t) ? (int) $t['offline_rate_per_hour'] : 0,
-            'offline_terverifikasi'=> offline_aktif($t),
+            'tarif_offline'       => !api_toko_play() && offline_aktif($t) ? (int) $t['offline_rate_per_hour'] : 0,
+            'offline_terverifikasi'=> !api_toko_play() && offline_aktif($t),
             /* Contoh suara yang sudah disetujui admin, atau null. */
             'contoh_suara'        => cust_contoh_suara($pdo, $id),
         ],
@@ -328,6 +328,9 @@ function rute_customer_order_buat(): void
 
     if ($talentId <= 0 || $menit <= 0) {
         api_galat('isian_kurang', 'Pilih talent dan durasinya dulu.');
+    }
+    if (($jenis !== 'online' && api_toko_play()) || !in_array($layanan, api_saring_layanan([$layanan]), true)) {
+        api_galat('layanan_tutup', 'Layanan ini tidak tersedia di aplikasi. Pilih layanan lain.', 422);
     }
 
     /* Booking terjadwal (10 Des 2026): jadwal = 'YYYY-MM-DD HH:MM' jam server.
@@ -417,7 +420,7 @@ function rute_talent_slot(int $id): void
     if (!$t) {
         api_galat('tidak_ada', 'Talent tidak ditemukan.', 404);
     }
-    if (!in_array($layanan, talent_services($t), true)) {
+    if (!in_array($layanan, api_saring_layanan(talent_services($t)), true)) {
         api_galat('layanan_tutup', 'Talent ini tidak membuka layanan itu.', 422);
     }
     $tanggal = api_teks('tanggal', '');
