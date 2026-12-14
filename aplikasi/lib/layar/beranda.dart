@@ -64,7 +64,8 @@ class _BerandaState extends State<Beranda> {
     try {
       final d = await Api.i.get('talent/saringan');
       final l = (d['layanan'] as List?)?.cast<Map<String, dynamic>>() ?? const [];
-      if (!mounted || l.isEmpty) return;
+      // Server lama (sebelum 14 Des) hanya mengirim 3 layanan tanpa 'ikon': abaikan.
+      if (!mounted || l.isEmpty || !l.first.containsKey('ikon')) return;
       setState(() => _daftarLayanan = [for (final x in l) ('${x['kode']}', '${x['ikon'] ?? ''} ${x['label']}'.trim())]);
     } catch (_) {
       // daftar bawaan tetap dipakai
