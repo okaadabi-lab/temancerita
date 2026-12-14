@@ -1,7 +1,9 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 import 'api.dart';
+import 'sesi.dart';
 import 'tema.dart';
 
 void kabar(BuildContext c, Object pesan) {
@@ -174,4 +176,21 @@ class GrupMenu extends StatelessWidget {
     }
     return Kartu(padding: EdgeInsets.zero, child: Column(children: isi));
   }
+}
+
+
+/// Tanya dulu sebelum keluar akun, supaya tidak keluar karena salah pencet.
+Future<void> konfirmasiKeluar(BuildContext context) async {
+  final yakin = await showDialog<bool>(
+    context: context,
+    builder: (c) => AlertDialog(
+      title: const Text('Keluar dari akun?'),
+      content: const Text('Kamu perlu masuk lagi untuk melihat pesanan, chat, dan saldo.', style: TextStyle(color: W.teks2, height: 1.5)),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Batal')),
+        FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Ya, keluar')),
+      ],
+    ),
+  );
+  if (yakin == true && context.mounted) await context.read<Sesi>().keluar();
 }

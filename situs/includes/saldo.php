@@ -44,6 +44,16 @@ function saldo_talent(PDO $pdo, int $talentId): array
     $omzet = (int) ($o['omzet'] ?? 0);
     $diperoleh = (int) ($o['bagian'] ?? 0);
 
+    /* Tip dan perpanjang sesi (12 Des 2026) dari order yang sudah selesai. */
+    $tip = 0;
+    if (is_file(__DIR__ . '/tambahan.php')) {
+        require_once __DIR__ . '/tambahan.php';
+        $t = tambahan_bagian_talent($pdo, $talentId);
+        $omzet += $t['omzet'];
+        $diperoleh += $t['bagian'];
+        $tip = $t['tip'];
+    }
+
     $st = $pdo->prepare(
         "SELECT
             COALESCE(SUM(CASE WHEN status = 'dibayar' THEN jumlah ELSE 0 END), 0) AS dibayar,
@@ -63,8 +73,9 @@ function saldo_talent(PDO $pdo, int $talentId): array
     return [
         'sesi'      => $sesi,
         'omzet'     => $omzet,
-        'potongan'  => max(0, $omzet - $diperoleh),
+        'potongan'  => max(0, $omzet - ($diperoleh - $tip)),
         'diperoleh' => $diperoleh,
+        'tip'       => $tip,
         'dibayar'   => $dibayar,
         'ditahan'   => $ditahan,
         'tersedia'  => max(0, $diperoleh - $dibayar - $ditahan),

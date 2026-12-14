@@ -6,6 +6,8 @@ import '../api.dart';
 import '../komponen.dart';
 import '../sesi.dart';
 import '../tema.dart';
+import 'lapor.dart';
+import 'contoh_suara.dart';
 import 'masuk.dart';
 import 'order_detail.dart';
 
@@ -18,6 +20,14 @@ class DetailTalent extends StatefulWidget {
 }
 
 class _DetailTalentState extends State<DetailTalent> {
+  final _gulir = ScrollController();
+
+  @override
+  void dispose() {
+    _gulir.dispose();
+    super.dispose();
+  }
+
   Map<String, dynamic>? t;
   List<Map<String, dynamic>> ulasan = [];
   Object? galat;
@@ -32,12 +42,13 @@ class _DetailTalentState extends State<DetailTalent> {
   Future<void> _muat() async {
     try {
       final d = await Api.i.get('talent/${widget.id}');
+      if (!mounted) return;
       setState(() {
         t = (d['talent'] as Map).cast<String, dynamic>();
         ulasan = ((d['ulasan'] as List?) ?? []).cast<Map<String, dynamic>>();
       });
     } catch (e) {
-      setState(() => galat = e);
+      if (mounted) setState(() => galat = e);
     }
   }
 
@@ -60,29 +71,87 @@ class _DetailTalentState extends State<DetailTalent> {
     if (data == null) {
       return Scaffold(appBar: AppBar(), body: galat != null ? Kosong(judulnya: 'Talent tidak ditemukan', isi: '$galat', pose: 'kaget') : const Memuat());
     }
+    final sesi = context.watch<Sesi>();
+    final kunci = sesi.kunciFavorit;
     final online = data['online'] == true;
     final rating = (data['rating'] as num?) ?? 0;
-    final selesai = (data['order_selesai'] as num?)?.toInt() ?? 0;
+    final jumlahUlasan = (data['jumlah_rating'] as num?)?.toInt() ?? 0;
     final paket = ((data['paket'] as List?) ?? []).cast<Map<String, dynamic>>();
     return Scaffold(
-      body: CustomScrollView(slivers: [
+      body: CustomScrollView(controller: _gulir, slivers: [
         SliverAppBar(
           expandedHeight: MediaQuery.of(context).size.width * 1.05,
           pinned: true,
           backgroundColor: W.latar,
+          surfaceTintColor: Colors.transparent,
+          scrolledUnderElevation: 0,
+          title: _Judul(gulir: _gulir, batas: MediaQuery.of(context).size.width * 0.9, teks: '${data['nama']}'),
+          leading: Padding(
+            padding: const EdgeInsets.all(8),
+            child: Material(
+              color: Colors.black.withValues(alpha: .35),
+              shape: const CircleBorder(),
+              child: InkWell(
+                customBorder: const CircleBorder(),
+                onTap: () => Navigator.of(context).maybePop(),
+                child: const Icon(Icons.arrow_back_rounded, size: 22),
+              ),
+            ),
+          ),
+          actions: [
+            if (kunci != null)
+              _TombolFavorit(key: ValueKey((kunci, widget.id)), kunci: kunci,
+                id: widget.id, nama: '${data['nama']}'),
+            if (sesi.masuk && sesi.customer)
+              PopupMenuButton<String>(
+                tooltip: 'Lainnya',
+                onSelected: (v) async {
+                  if (v == 'lapor') {
+                    await bukaLapor(context, nama: '${data['nama']}', sumber: 'profil', talentId: widget.id);
+                  } else if (await konfirmasiBlokir(context, nama: '${data['nama']}', talentId: widget.id)) {
+                    _muat();
+                  }
+                },
+                itemBuilder: (_) => [
+                  const PopupMenuItem(value: 'lapor', child: Text('Laporkan')),
+                  if (data['terblokir'] != true) const PopupMenuItem(value: 'blokir', child: Text('Blokir')),
+                ],
+              ),
+          ],
           flexibleSpace: FlexibleSpaceBar(
             background: Stack(fit: StackFit.expand, children: [
               Hero(
                 tag: 'foto-${data['id']}',
                 child: data['foto'] == null
                     ? Container(color: W.permukaan2, alignment: Alignment.center, child: Avatar(nama: '${data['nama']}', ukuran: 120))
-                    : CachedNetworkImage(imageUrl: '${data['foto']}', fit: BoxFit.cover),
+                    : GestureDetector(
+                        onTap: () => LihatFoto.buka(context, '${data['foto']}', 'foto-${data['id']}'),
+                        child: CachedNetworkImage(imageUrl: '${data['foto']}', fit: BoxFit.cover),
+                      ),
               ),
-              const DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x660B1330), Colors.transparent, W.latar], stops: [0, .4, 1]),
+              const IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x660B1330), Colors.transparent, W.latar], stops: [0, .4, 1]),
+                  ),
                 ),
               ),
+              if (data['foto'] != null)
+                Positioned(
+                  right: 14,
+                  bottom: 18,
+                  child: IgnorePointer(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      decoration: BoxDecoration(color: Colors.black.withValues(alpha: .45), borderRadius: BorderRadius.circular(999)),
+                      child: const Row(mainAxisSize: MainAxisSize.min, children: [
+                        Icon(Icons.zoom_in_rounded, size: 16),
+                        SizedBox(width: 4),
+                        Text('Ketuk untuk perbesar', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                      ]),
+                    ),
+                  ),
+                ),
             ]),
           ),
         ),
@@ -99,9 +168,15 @@ class _DetailTalentState extends State<DetailTalent> {
               const SizedBox(height: 12),
               Wrap(spacing: 8, runSpacing: 8, children: [
                 Lencana(online ? '● Online sekarang' : ((data['jadwal_teks'] ?? '').toString().isEmpty ? 'Jadwal menyesuaikan' : '${data['jadwal_teks']}'), warna: online ? W.hijau : W.teks2),
-                Lencana(selesai > 0 ? '$selesai order selesai' : 'Talent baru', warna: W.emas),
-                if (rating > 0) Lencana('★ ${rating.toStringAsFixed(1)} · ${data['jumlah_rating']} ulasan', warna: W.aksen),
+                Lencana(
+                  jumlahUlasan > 0 ? (rating > 0 ? '★ ${rating.toStringAsFixed(1)} · $jumlahUlasan ulasan' : '$jumlahUlasan ulasan') : 'Talent baru',
+                  warna: W.emas,
+                ),
               ]),
+              if (data['contoh_suara'] is Map) ...[
+                const SizedBox(height: 14),
+                TombolContohSuara(talentId: (data['id'] as num).toInt(), data: data['contoh_suara'] as Map),
+              ],
               if ((data['bio'] ?? '').toString().trim().isNotEmpty) ...[
                 const JudulBagian('Tentang'),
                 Text('${data['bio']}', style: const TextStyle(fontSize: 15, height: 1.6, color: W.teks2)),
@@ -109,6 +184,25 @@ class _DetailTalentState extends State<DetailTalent> {
               if ((data['hobi'] ?? '').toString().trim().isNotEmpty) ...[
                 const JudulBagian('Suka ngobrolin'),
                 Text('${data['hobi']}', style: const TextStyle(fontSize: 15, height: 1.6, color: W.teks2)),
+              ],
+              if (((data['jadwal'] as Map?) ?? {}).isNotEmpty) ...[
+                const JudulBagian('Jam aktif'),
+                Kartu(
+                  child: Column(children: [
+                    for (final e in (((data['jadwal'] as Map).entries.toList())..sort((a, b) => int.parse('${a.key}').compareTo(int.parse('${b.key}')))))
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        child: Row(children: [
+                          Expanded(child: Text(const ['', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'][int.tryParse('${e.key}') ?? 0], style: const TextStyle(color: W.teks2))),
+                          Text('${(e.value as Map)['mulai']} – ${(e.value as Map)['selesai']}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                        ]),
+                      ),
+                    if ('${data['catatan_jadwal'] ?? ''}'.trim().isNotEmpty) ...[
+                      const Divider(height: 18),
+                      Text('${data['catatan_jadwal']}', style: const TextStyle(color: W.teks2, fontSize: 13.5, height: 1.5)),
+                    ],
+                  ]),
+                ),
               ],
               const JudulBagian('Layanan & tarif'),
               Kartu(
@@ -158,7 +252,9 @@ class _DetailTalentState extends State<DetailTalent> {
               Text('${data['tarif_mulai_teks']}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
             ]),
           ),
-          FilledButton.icon(onPressed: paket.isEmpty ? null : _pesan, icon: const Icon(Icons.chat_bubble_rounded, size: 18), label: const Text('Pesan sesi')),
+          data['terblokir'] == true
+              ? const Text('Akun diblokir', style: TextStyle(color: W.bahaya, fontWeight: FontWeight.w700))
+              : FilledButton.icon(onPressed: paket.isEmpty ? null : _pesan, icon: const Icon(Icons.chat_bubble_rounded, size: 18), label: const Text('Pesan sesi')),
         ]),
       ),
     );
@@ -180,13 +276,27 @@ class LembarPesan extends StatefulWidget {
   State<LembarPesan> createState() => _LembarPesanState();
 }
 
+/// Layanan yang bisa dibooking untuk jam tertentu (sama dengan BOOKING_LAYANAN di server).
+const layananBooking = {'chat', 'voice_call', 'video_call', 'sleep_call', 'mabar', 'test_kesetiaan'};
+
 class _LembarPesanState extends State<LembarPesan> {
   late final List<Map<String, dynamic>> paket = ((widget.t['paket'] as List?) ?? []).cast<Map<String, dynamic>>();
   late Map<String, dynamic> layanan = paket.first;
   Map<String, dynamic>? durasi;
   bool kirim = false;
 
+  /* Booking terjadwal. Semua slot dihitung server dengan jam server. */
+  bool jadwalkan = false;
+  List<Map<String, dynamic>>? hari;
+  String? aturan;
+  String? tanggal;
+  List<String>? slot;
+  String? jam;
+  bool muatSlot = false;
+  Object? galatSlot;
+
   List<Map<String, dynamic>> get _durasi => ((layanan['durasi'] as List?) ?? []).cast<Map<String, dynamic>>();
+  bool get _bisaBooking => layananBooking.contains(layanan['kode']) && durasi != null && (durasi!['menit'] as num) <= 480;
 
   @override
   void initState() {
@@ -194,8 +304,68 @@ class _LembarPesanState extends State<LembarPesan> {
     durasi = _durasi.isNotEmpty ? _durasi.first : null;
   }
 
+  /// Pilihan layanan/durasi berubah: jadwal yang sudah dipilih tidak berlaku lagi.
+  void _ulangJadwal() {
+    hari = null;
+    tanggal = null;
+    slot = null;
+    jam = null;
+    galatSlot = null;
+    if (!_bisaBooking) jadwalkan = false;
+    if (jadwalkan) _muatHari();
+  }
+
+  Future<void> _muatHari() async {
+    final kode = layanan['kode'];
+    final menit = durasi?['menit'];
+    setState(() {
+      muatSlot = true;
+      galatSlot = null;
+    });
+    try {
+      final d = await Api.i.get('talent/${widget.t['id']}/slot', {'layanan': '$kode', 'durasi_menit': '$menit'});
+      if (!mounted || kode != layanan['kode'] || menit != durasi?['menit']) return;
+      setState(() {
+        hari = ((d['hari'] as List?) ?? []).cast<Map<String, dynamic>>();
+        aturan = d['aturan'] as String?;
+      });
+    } catch (e) {
+      if (mounted) setState(() => galatSlot = e);
+    } finally {
+      if (mounted) setState(() => muatSlot = false);
+    }
+  }
+
+  Future<void> _pilihTanggal(String tg) async {
+    setState(() {
+      tanggal = tg;
+      slot = null;
+      jam = null;
+      muatSlot = true;
+      galatSlot = null;
+    });
+    try {
+      final d = await Api.i.get('talent/${widget.t['id']}/slot', {'layanan': '${layanan['kode']}', 'durasi_menit': '${durasi?['menit']}', 'tanggal': tg});
+      if (!mounted || tanggal != tg) return;
+      setState(() => slot = ((d['slot'] as List?) ?? []).cast<String>());
+    } catch (e) {
+      if (mounted) setState(() => galatSlot = e);
+    } finally {
+      if (mounted) setState(() => muatSlot = false);
+    }
+  }
+
+  static const _hariPendek = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+  static const _bulanPendek = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+
+  String _labelTanggal(String tg) {
+    final t = DateTime.parse(tg);
+    return '${_hariPendek[t.weekday - 1]} ${t.day} ${_bulanPendek[t.month - 1]}';
+  }
+
   Future<void> _buat() async {
     if (durasi == null) return;
+    if (jadwalkan && (tanggal == null || jam == null)) return;
     setState(() => kirim = true);
     try {
       final d = await Api.i.post('customer/order', {
@@ -203,6 +373,7 @@ class _LembarPesanState extends State<LembarPesan> {
         'layanan': layanan['kode'],
         'durasi_menit': durasi!['menit'],
         'jenis': 'online',
+        if (jadwalkan) 'jadwal': '$tanggal $jam',
       });
       final id = ((d['order'] as Map)['id'] as num).toInt();
       if (!mounted) return;
@@ -210,13 +381,74 @@ class _LembarPesanState extends State<LembarPesan> {
       Navigator.of(context).push(MaterialPageRoute(builder: (_) => DetailPesanan(id: id, baru: true)));
     } catch (e) {
       if (mounted) kabar(context, e);
+      /* Slot bisa saja baru diambil orang lain: muat ulang pilihannya. */
+      if (mounted && jadwalkan && tanggal != null) _pilihTanggal(tanggal!);
     } finally {
       if (mounted) setState(() => kirim = false);
     }
   }
 
+  Widget _bagianJadwal() {
+    if (!_bisaBooking) return const SizedBox.shrink();
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const SizedBox(height: 18),
+      const Text('Kapan?', style: TextStyle(fontWeight: FontWeight.w800, color: W.teks2)),
+      const SizedBox(height: 8),
+      Wrap(spacing: 8, children: [
+        ChoiceChip(label: const Text('Sekarang'), selected: !jadwalkan, onSelected: (_) => setState(() => jadwalkan = false)),
+        ChoiceChip(
+          label: const Text('Jadwalkan'),
+          selected: jadwalkan,
+          onSelected: (_) {
+            setState(() => jadwalkan = true);
+            if (hari == null) _muatHari();
+          },
+        ),
+      ]),
+      if (jadwalkan) ...[
+        const SizedBox(height: 12),
+        if (galatSlot != null)
+          Text('$galatSlot', style: const TextStyle(color: W.bahaya))
+        else if (hari == null)
+          const Padding(padding: EdgeInsets.all(8), child: Center(child: CircularProgressIndicator()))
+        else ...[
+          SizedBox(
+            height: 48,
+            child: ListView(scrollDirection: Axis.horizontal, children: [
+              for (final h in hari!)
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: ChoiceChip(
+                    label: Text(_labelTanggal('${h['tanggal']}')),
+                    selected: tanggal == h['tanggal'],
+                    onSelected: (h['jumlah'] as num) > 0 ? (_) => _pilihTanggal('${h['tanggal']}') : null,
+                  ),
+                ),
+            ]),
+          ),
+          const SizedBox(height: 10),
+          if (tanggal == null)
+            const Text('Pilih tanggal dulu. Tanggal yang pudar sudah penuh atau di luar jam aktif talent.', style: TextStyle(color: W.redup, fontSize: 12.5))
+          else if (muatSlot)
+            const Padding(padding: EdgeInsets.all(8), child: Center(child: CircularProgressIndicator()))
+          else if ((slot ?? []).isEmpty)
+            const Text('Tidak ada jam kosong di tanggal ini.', style: TextStyle(color: W.redup))
+          else
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final j in slot!) ChoiceChip(label: Text(j), selected: jam == j, onSelected: (_) => setState(() => jam = j)),
+            ]),
+          if (aturan != null) ...[
+            const SizedBox(height: 10),
+            Text(aturan!, style: const TextStyle(color: W.redup, fontSize: 12.5, height: 1.4)),
+          ],
+        ],
+      ],
+    ]);
+  }
+
   @override
   Widget build(BuildContext context) {
+    final siap = durasi != null && (!jadwalkan || (tanggal != null && jam != null));
     return SafeArea(
       child: Padding(
         padding: EdgeInsets.fromLTRB(20, 0, 20, 16 + MediaQuery.of(context).viewInsets.bottom),
@@ -234,6 +466,7 @@ class _LembarPesanState extends State<LembarPesan> {
                   onSelected: (_) => setState(() {
                     layanan = p;
                     durasi = _durasi.isNotEmpty ? _durasi.first : null;
+                    _ulangJadwal();
                   }),
                 ),
             ]),
@@ -242,8 +475,16 @@ class _LembarPesanState extends State<LembarPesan> {
             const SizedBox(height: 8),
             Wrap(spacing: 8, runSpacing: 8, children: [
               for (final d in _durasi)
-                ChoiceChip(label: Text('${d['label']}'), selected: identical(d, durasi), onSelected: (_) => setState(() => durasi = d)),
+                ChoiceChip(
+                  label: Text('${d['label']}'),
+                  selected: identical(d, durasi),
+                  onSelected: (_) => setState(() {
+                    durasi = d;
+                    _ulangJadwal();
+                  }),
+                ),
             ]),
+            _bagianJadwal(),
             const SizedBox(height: 20),
             Kartu(
               warna: W.permukaan2,
@@ -258,13 +499,241 @@ class _LembarPesanState extends State<LembarPesan> {
             SizedBox(
               width: double.infinity,
               child: FilledButton(
-                onPressed: kirim || durasi == null ? null : _buat,
-                child: kirim ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: W.navy)) : const Text('Buat pesanan'),
+                onPressed: kirim || !siap ? null : _buat,
+                child: kirim
+                    ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: W.navy))
+                    : Text(jadwalkan ? 'Booking ${jam ?? ''}'.trim() : 'Buat pesanan'),
               ),
             ),
           ]),
         ),
       ),
+    );
+  }
+}
+
+class _TombolFavorit extends StatefulWidget {
+  const _TombolFavorit({super.key, required this.kunci, required this.id, required this.nama});
+  final String kunci;
+  final int id;
+  final String nama;
+
+  @override
+  State<_TombolFavorit> createState() => _TombolFavoritState();
+}
+
+class _TombolFavoritState extends State<_TombolFavorit> {
+  bool favorit = false;
+  bool sibuk = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _muat();
+  }
+
+  Future<void> _muat() async {
+    try {
+      final daftar = await context.read<Sesi>().bacaFavorit(widget.kunci);
+      if (mounted) setState(() => favorit = daftar.containsKey('${widget.id}'));
+    } catch (_) {
+      if (mounted) kabar(context, 'Favorit belum bisa dimuat.');
+    } finally {
+      if (mounted) setState(() => sibuk = false);
+    }
+  }
+
+  Future<void> _ubah() async {
+    setState(() => sibuk = true);
+    try {
+      final hasil = await context.read<Sesi>().ubahFavorit(widget.kunci, widget.id, widget.nama);
+      if (mounted) setState(() => favorit = hasil);
+    } catch (e) {
+      if (mounted) kabar(context, e is StateError ? e.message.toString() : 'Favorit belum bisa diperbarui.');
+    } finally {
+      if (mounted) setState(() => sibuk = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+    tooltip: favorit ? 'Hapus dari favorit' : 'Simpan ke favorit',
+    onPressed: sibuk ? null : _ubah,
+    icon: Icon(favorit ? Icons.favorite_rounded : Icons.favorite_border_rounded),
+  );
+}
+
+class LayarFavorit extends StatefulWidget {
+  const LayarFavorit({super.key, required this.kunci});
+  final String kunci;
+
+  @override
+  State<LayarFavorit> createState() => _LayarFavoritState();
+}
+
+class _LayarFavoritState extends State<LayarFavorit> {
+  late Future<Map<String, String>> daftar;
+
+  @override
+  void initState() {
+    super.initState();
+    daftar = context.read<Sesi>().bacaFavorit(widget.kunci);
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Talent favorit')),
+    body: context.watch<Sesi>().kunciFavorit != widget.kunci
+      ? const Center(child: Text('Masuk untuk melihat favorit.'))
+      : FutureBuilder<Map<String, String>>(
+        future: daftar,
+        builder: (context, hasil) {
+          if (hasil.connectionState != ConnectionState.done) return const Memuat();
+          if (hasil.hasError) {
+            return Center(child: TextButton(
+              onPressed: () => setState(() => daftar = context.read<Sesi>().bacaFavorit(widget.kunci)),
+              child: const Text('Gagal memuat. Coba lagi'),
+            ));
+          }
+          final isi = hasil.data!.entries.toList();
+          if (isi.isEmpty) return const Center(child: Text('Belum ada talent favorit.'));
+          return ListView.builder(
+            itemCount: isi.length,
+            itemBuilder: (context, i) => ListTile(
+              title: Text(isi[i].value),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () async {
+                final id = int.tryParse(isi[i].key);
+                if (id == null) return;
+                await Navigator.of(context).push(MaterialPageRoute(builder: (_) => DetailTalent(id: id)));
+                if (mounted && this.context.read<Sesi>().kunciFavorit == widget.kunci) {
+                  setState(() => daftar = this.context.read<Sesi>().bacaFavorit(widget.kunci));
+                }
+              },
+            ),
+          );
+        },
+      ),
+  );
+}
+
+
+/// Nama talent di bilah atas, baru muncul setelah foto tergulir habis.
+class _Judul extends StatelessWidget {
+  const _Judul({required this.gulir, required this.batas, required this.teks});
+  final ScrollController gulir;
+  final double batas;
+  final String teks;
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+        animation: gulir,
+        builder: (_, __) {
+          final tampil = gulir.hasClients && gulir.offset > batas;
+          return AnimatedOpacity(
+            opacity: tampil ? 1 : 0,
+            duration: const Duration(milliseconds: 180),
+            child: Text(teks, style: const TextStyle(fontFamily: 'DMSans', fontSize: 18, fontWeight: FontWeight.w800)),
+          );
+        },
+      );
+}
+
+/// Foto layar penuh: cubit atau ketuk dua kali untuk memperbesar,
+/// geser ke bawah atau tekan X untuk menutup.
+class LihatFoto extends StatefulWidget {
+  const LihatFoto({super.key, required this.url, required this.tag});
+  final String url;
+  final String tag;
+
+  static Future<void> buka(BuildContext c, String url, String tag) => Navigator.of(c).push(PageRouteBuilder(
+        opaque: false,
+        barrierColor: Colors.black,
+        pageBuilder: (_, __, ___) => LihatFoto(url: url, tag: tag),
+        transitionsBuilder: (_, a, __, child) => FadeTransition(opacity: a, child: child),
+      ));
+
+  @override
+  State<LihatFoto> createState() => _LihatFotoState();
+}
+
+class _LihatFotoState extends State<LihatFoto> with SingleTickerProviderStateMixin {
+  final _ubah = TransformationController();
+  late final AnimationController _anim = AnimationController(vsync: this, duration: const Duration(milliseconds: 220));
+  Animation<Matrix4>? _gerak;
+  TapDownDetails? _ketuk;
+  double _turun = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _anim.addListener(() {
+      if (_gerak != null) _ubah.value = _gerak!.value;
+    });
+  }
+
+  @override
+  void dispose() {
+    _anim.dispose();
+    _ubah.dispose();
+    super.dispose();
+  }
+
+  bool get _diperbesar => _ubah.value.getMaxScaleOnAxis() > 1.01;
+
+  void _ketukDua() {
+    final akhir = _diperbesar
+        ? Matrix4.identity()
+        : (Matrix4.identity()
+          ..translateByDouble(-(_ketuk?.localPosition.dx ?? 0) * 1.5, -(_ketuk?.localPosition.dy ?? 0) * 1.5, 0, 1)
+          ..scaleByDouble(2.5, 2.5, 1, 1));
+    _gerak = Matrix4Tween(begin: _ubah.value, end: akhir).animate(CurvedAnimation(parent: _anim, curve: Curves.easeOut));
+    _anim.forward(from: 0);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final redup = (1 - (_turun.abs() / 400)).clamp(0.0, 1.0);
+    return Scaffold(
+      backgroundColor: Colors.black.withValues(alpha: redup),
+      body: Stack(children: [
+        GestureDetector(
+          onDoubleTapDown: (d) => _ketuk = d,
+          onDoubleTap: _ketukDua,
+          onVerticalDragUpdate: (d) {
+            if (!_diperbesar) setState(() => _turun += d.delta.dy);
+          },
+          onVerticalDragEnd: (d) {
+            if (_diperbesar) return;
+            if (_turun.abs() > 120 || (d.primaryVelocity ?? 0).abs() > 900) {
+              Navigator.of(context).maybePop();
+            } else {
+              setState(() => _turun = 0);
+            }
+          },
+          child: Transform.translate(
+            offset: Offset(0, _turun),
+            child: InteractiveViewer(
+              transformationController: _ubah,
+              minScale: 1,
+              maxScale: 5,
+              child: SizedBox.expand(
+                child: Hero(
+                  tag: widget.tag,
+                  child: CachedNetworkImage(imageUrl: widget.url, fit: BoxFit.contain),
+                ),
+              ),
+            ),
+          ),
+        ),
+        Positioned(
+          top: MediaQuery.of(context).padding.top + 8,
+          right: 8,
+          child: IconButton.filledTonal(
+            onPressed: () => Navigator.of(context).maybePop(),
+            icon: const Icon(Icons.close_rounded),
+          ),
+        ),
+      ]),
     );
   }
 }

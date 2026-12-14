@@ -19,11 +19,12 @@ require_once __DIR__ . '/rute-customer.php';
 require_once __DIR__ . '/rute-talent-akun.php';
 require_once __DIR__ . '/rute-aplikasi.php';
 require_once __DIR__ . '/rute-sesi.php';
+require_once __DIR__ . '/rute-dasbor.php';
 
 /* Aplikasi native tidak butuh CORS, tapi mode pengembangan Expo berjalan di
    browser. Izinnya dibatasi ke metode dan header yang memang dipakai. */
 header('Access-Control-Allow-Origin: *');
-header('Access-Control-Allow-Headers: Authorization, Content-Type, X-TC-App');
+header('Access-Control-Allow-Headers: Authorization, Content-Type, X-TC-App, X-TC-Toko');
 header('Access-Control-Allow-Methods: GET, POST, PATCH, OPTIONS');
 header('Vary: Origin');
 
@@ -71,6 +72,7 @@ switch (true) {
     case $a === 'auth' && $b === 'daftar':       wajib('POST');  rute_auth_daftar_customer();
     case $a === 'auth' && $b === 'saya':         wajib('GET');   rute_auth_saya();
     case $a === 'auth' && $b === 'keluar':       wajib('POST');  rute_auth_keluar();
+    case $a === 'auth' && $b === 'push' && $c === 'tes': wajib('POST'); rute_auth_push_tes();
     case $a === 'auth' && $b === 'push':         wajib('POST');  rute_auth_push();
     case $a === 'auth' && $b === 'ganti-sandi':  wajib('POST');  rute_auth_ganti_sandi();
     case $a === 'auth' && $b === 'lupa-sandi':   wajib('POST');  rute_auth_lupa_sandi();
@@ -79,7 +81,9 @@ switch (true) {
     /* ── Talent yang bisa dilihat siapa saja ───────────────────────────── */
     case $a === 'talent' && $b === 'saringan':   wajib('GET');   rute_talent_saringan();
     case $a === 'talent' && $b === '':           wajib('GET');   rute_talent_daftar();
-    case $a === 'talent' && ctype_digit($b):     wajib('GET');   rute_talent_detail((int) $b);
+    case $a === 'talent' && ctype_digit($b) && $c === 'slot': wajib('GET'); rute_talent_slot((int) $b);
+    case $a === 'talent' && ctype_digit($b) && $c === 'contoh-suara': wajib('GET'); rute_talent_contoh_suara((int) $b);
+    case $a === 'talent' && ctype_digit($b) && $c === '':     wajib('GET');   rute_talent_detail((int) $b);
 
     /* ── Customer ─────────────────────────────────────────────────────── */
     case $a === 'customer' && $b === 'order' && $c === '':
@@ -95,8 +99,19 @@ switch (true) {
     case $a === 'customer' && $b === 'profil':   wajib('PATCH'); rute_customer_profil_ubah();
 
     /* ── Talent yang sudah masuk ───────────────────────────────────────── */
+    case $a === 'akun' && $b === 'ringkasan':                              wajib('GET');  rute_dasbor_talent();
+    case $a === 'akun' && $b === 'jadwal':                                 wajib('POST'); rute_dasbor_jadwal();
+    case $a === 'akun' && $b === 'tarif':                                  wajib('POST'); rute_dasbor_tarif();
+    case $a === 'customer' && $b === 'ringkasan':                          wajib('GET');  rute_dasbor_customer();
     case $a === 'akun' && $b === 'dashboard':    wajib('GET');   rute_talent_dashboard();
     case $a === 'akun' && $b === 'order' && $c === 'status': wajib('POST'); rute_talent_order_status();
+    case $a === 'akun' && $b === 'booking':      wajib('POST');  rute_talent_booking_jawab();
+    /* Contoh suara talent (11 Des 2026). */
+    case $a === 'akun' && $b === 'contoh-suara' && $c === '':
+        if ($metode === 'POST') { rute_talent_cs_kirim(); }
+        wajib('GET'); rute_talent_cs_status();
+    case $a === 'akun' && $b === 'contoh-suara' && $c === 'tarik': wajib('POST'); rute_talent_cs_tarik();
+    case $a === 'akun' && $b === 'contoh-suara' && ctype_digit($c): wajib('GET'); rute_talent_cs_putar((int) $c);
     case $a === 'akun' && $b === 'order':        wajib('GET');   rute_talent_order_daftar();
     case $a === 'akun' && $b === 'saldo' && $c === 'tarik':  wajib('POST'); rute_talent_saldo_tarik();
     case $a === 'akun' && $b === 'saldo' && $c === 'batal':  wajib('POST'); rute_talent_saldo_batal();
@@ -122,6 +137,9 @@ switch (true) {
     /* ── Ruang Ceri & akun ───────────────────────────────────────────── */
     case $a === 'ceri' && $b === 'curhat':                                wajib('POST'); rute_apl_ceri_curhat();
     case $a === 'akun' && $b === 'hapus':                                 wajib('POST'); rute_apl_hapus_akun();
+    case $a === 'mood' && $b === '':
+        if ($metode === 'POST') { rute_apl_mood_simpan(); }
+        wajib('GET'); rute_apl_mood();
 
     /* ── Chat & panggilan di aplikasi (Tahap B & C) ───────────────────── */
     case $a === 'sesi' && $b === '':                                       wajib('GET');  rute_sesi_daftar();
@@ -131,6 +149,18 @@ switch (true) {
     case $a === 'sesi' && ctype_digit($b) && $c === 'panggil':             wajib('POST'); rute_sesi_panggil((int) $b);
     case $a === 'sesi' && ctype_digit($b) && $c === 'suara' && $d === '':   wajib('POST'); rute_sesi_kirim_suara((int) $b);
     case $a === 'sesi' && ctype_digit($b) && $c === 'suara' && ctype_digit($d): wajib('GET'); rute_sesi_ambil_suara((int) $b, (int) $d);
+    /* Kirim gambar di chat (14 Des 2026). */
+    case $a === 'sesi' && ctype_digit($b) && $c === 'gambar' && $d === '':   wajib('POST'); rute_sesi_kirim_gambar((int) $b);
+    case $a === 'sesi' && ctype_digit($b) && $c === 'gambar' && ctype_digit($d): wajib('GET'); rute_sesi_ambil_gambar((int) $b, (int) $d);
+    case $a === 'sesi' && ctype_digit($b) && $c === 'mengetik':            wajib('POST'); rute_sesi_mengetik((int) $b);
+    case $a === 'sesi' && ctype_digit($b) && $c === 'akhiri':              wajib('POST'); rute_sesi_akhiri((int) $b);
+    case $a === 'sesi' && ctype_digit($b) && $c === 'perpanjang':          wajib('POST'); rute_sesi_perpanjang((int) $b);
+    case $a === 'sesi' && ctype_digit($b) && $c === 'tip':                 wajib('POST'); rute_sesi_tip((int) $b);
+    case $a === 'lapor' && $b === '':                                      wajib('POST'); rute_lapor();
+    case $a === 'blokir' && $b === '':
+        if ($_SERVER['REQUEST_METHOD'] === 'GET') { rute_blokir_daftar(); }
+        wajib('POST'); rute_blokir();
+    case $a === 'blokir' && $b === 'lepas':                                wajib('POST'); rute_blokir_lepas();
     case $a === 'sesi' && ctype_digit($b) && $c === 'token':               wajib('GET');  rute_sesi_token((int) $b);
     case $a === 'sesi' && ctype_digit($b) && $c === 'panggilan' && ctype_digit($d) && in_array($e, ['terima', 'tolak', 'akhiri'], true):
         wajib('POST'); rute_sesi_panggilan_aksi((int) $b, (int) $d, $e);

@@ -34,8 +34,14 @@ if ((string) ($_POST['aksi'] ?? '') === 'batal') {
 
 $h = dompet_minta_bayar($pdo, $customer, $orderId);
 if ($h['ok']) {
-    order_kabari_telegram($pdo, 'saldo', $orderId);
-    flash_set('success', 'Saldo kamu sudah ditahan untuk pesanan ini. Admin memotongnya sebentar lagi, lalu pesananmu langsung diteruskan ke talent.');
+    /* 11 Des 2026: saldo langsung dipotong, tanpa menunggu admin. */
+    $potong = dompet_potong($pdo, $orderId, 'otomatis');
+    if (!empty($potong['ok'])) {
+        flash_set('success', 'Pesanan sudah dibayar pakai saldo dan langsung diteruskan ke talent.');
+    } else {
+        dompet_batal_bayar($pdo, (int) $customer['id'], $orderId);
+        flash_set('error', (string) $potong['error']);
+    }
 } else {
     flash_set('error', (string) $h['error']);
 }

@@ -195,6 +195,35 @@ function rute_auth_keluar(): void
     api_jawab(['keluar' => true]);
 }
 
+/**
+ * POST /auth/push/tes  -> kirim notifikasi uji ke perangkat ini (14 Des 2026).
+ * Membantu membedakan masalah server (token belum tersimpan, FCM menolak)
+ * dari masalah HP (izin notifikasi, penghemat baterai).
+ */
+function rute_auth_push_tes(): void
+{
+    $sesi = api_wajib_masuk();
+    api_rem('push_tes_' . (int) $sesi['token']['id'], 5, 600);
+    $pdo = api_db();
+    require_once __DIR__ . '/../includes/push.php';
+    $token = (string) ($sesi['token']['push_token'] ?? '');
+    if ($token === '') {
+        $st = $pdo->prepare('SELECT push_token FROM api_token WHERE id = ?');
+        $st->execute([(int) $sesi['token']['id']]);
+        $token = (string) $st->fetchColumn();
+    }
+    $fcm = push_fcm_token($token);
+    if ($fcm === null) {
+        api_jawab(['token' => false, 'terkirim' => false, 'pesan' => 'HP ini belum terdaftar untuk notifikasi. Izinkan notifikasi lalu buka ulang aplikasi.']);
+    }
+    $ok = push_fcm_kirim($pdo, $fcm[0], 'Tes notifikasi TemanCerita', 'Notifikasi sudah sampai di HP ini.', ['jenis' => 'tes'], $fcm[1]);
+    api_jawab([
+        'token'    => true,
+        'terkirim' => $ok,
+        'pesan'    => $ok ? 'Server sudah mengirim. Kalau dalam 10 detik tidak muncul, masalahnya di pengaturan HP.' : 'Server gagal mengirim ke Firebase. Hubungi admin.',
+    ]);
+}
+
 /** POST /auth/push  -> simpan atau hapus token notifikasi perangkat ini */
 function rute_auth_push(): void
 {

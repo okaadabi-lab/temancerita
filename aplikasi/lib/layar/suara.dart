@@ -132,11 +132,18 @@ class _PerekamSuaraState extends State<PerekamSuara> {
 /// Isi gelembung pesan suara: tombol putar, garis kemajuan, dan durasi.
 /// Berkasnya diunduh sekali lewat API (butuh token) lalu disimpan sementara.
 class PemutarSuara extends StatefulWidget {
-  const PemutarSuara({super.key, required this.orderId, required this.pesanId, required this.durasi, required this.saya});
+  const PemutarSuara({super.key, required this.orderId, required this.pesanId, required this.durasi, required this.saya, this.jalur, this.berkasLokal, this.lebar = 220});
   final int orderId;
   final int pesanId;
   final int durasi;
   final bool saya;
+
+  /// Alamat API lain (misalnya contoh suara talent). Kosong = pesan suara sesi.
+  final String? jalur;
+
+  /// Putar berkas di HP langsung (pratinjau rekaman sebelum dikirim).
+  final String? berkasLokal;
+  final double lebar;
 
   /// Hanya satu pesan suara yang berbunyi dalam satu waktu.
   static AudioPlayer? _berbunyi;
@@ -178,10 +185,16 @@ class _PemutarSuaraState extends State<PemutarSuara> {
     }
     setState(() => _memuat = true);
     try {
-      final dir = await getTemporaryDirectory();
-      final f = File('${dir.path}/suara_${widget.orderId}_${widget.pesanId}.m4a');
-      if (!await f.exists() || await f.length() == 0) {
-        await f.writeAsBytes(await Api.i.berkas('sesi/${widget.orderId}/suara/${widget.pesanId}'));
+      final File f;
+      if (widget.berkasLokal != null) {
+        f = File(widget.berkasLokal!);
+      } else {
+        final dir = await getTemporaryDirectory();
+        final kunci = widget.jalur == null ? 'suara_${widget.orderId}_${widget.pesanId}' : 'cs_${widget.jalur!.replaceAll(RegExp(r'[^a-z0-9]'), '_')}_${widget.pesanId}';
+        f = File('${dir.path}/$kunci.m4a');
+        if (!await f.exists() || await f.length() == 0) {
+          await f.writeAsBytes(await Api.i.berkas(widget.jalur ?? 'sesi/${widget.orderId}/suara/${widget.pesanId}'));
+        }
       }
       final baru = AudioPlayer();
       await baru.setFilePath(f.path);
@@ -202,7 +215,7 @@ class _PemutarSuaraState extends State<PemutarSuara> {
       PemutarSuara._berbunyi = baru;
       baru.play();
     } catch (e) {
-      if (mounted) kabar(context, 'Pesan suara belum bisa diputar. Coba lagi.');
+      if (mounted) kabar(context, 'Suara belum bisa diputar. Coba lagi.');
     } finally {
       if (mounted) setState(() => _memuat = false);
     }
@@ -214,7 +227,7 @@ class _PemutarSuaraState extends State<PemutarSuara> {
     final total = widget.durasi <= 0 ? 1 : widget.durasi;
     final maju = (posisi.inMilliseconds / 1000 / total).clamp(0.0, 1.0);
     return SizedBox(
-      width: 220,
+      width: widget.lebar,
       child: Row(children: [
         InkWell(
           customBorder: const CircleBorder(),

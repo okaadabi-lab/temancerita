@@ -80,6 +80,19 @@ if ($navHitung === null) {
         $navHitung['offline'] = offline_admin_jumlah_baru($pdo);
     } catch (Throwable $e) {
     }
+    /* Contoh suara talent yang menunggu ditinjau (11 Des 2026). */
+    try {
+        require_once __DIR__ . '/contoh-suara.php';
+        $navHitung['contohsuara'] = cs_jumlah_menunggu($pdo);
+    } catch (Throwable $e) {
+        $navHitung['contohsuara'] = 0;
+    }
+    /* Laporan pengguna yang belum diambil admin (10 Des 2026). */
+    try {
+        $navHitung['laporan'] = (int) $pdo->query("SELECT COUNT(*) FROM laporan_kasus WHERE status = 'baru'")->fetchColumn();
+    } catch (Throwable $e) {
+        $navHitung['laporan'] = 0;
+    }
     /* Dompet Saldo (30 Nov 2026): isi saldo yang buktinya masuk dan order yang menunggu potong saldo. */
 try {
     require_once __DIR__ . '/dompet.php';
@@ -109,6 +122,8 @@ $navGrup = [
         'aktif'     => ['talent-aktif.php', 'Talent Aktif', $navHitung['aktif'], 'orang'],
         'offline'   => ['offline-date.php', 'Rental Pacar', $navHitung['offline'], 'pin'],
         'identitas' => ['verifikasi-identitas.php', 'Verifikasi KTP', $navHitung['identitas'] ?? 0, 'kartu'],
+        'laporan'   => ['laporan.php', 'Laporan', $navHitung['laporan'] ?? 0, 'cek'],
+        'contohsuara' => ['contoh-suara.php', 'Contoh suara', $navHitung['contohsuara'] ?? 0, 'cek'],
     ],
     'Rekrutmen' => [
         'talent'    => ['index.php', 'Pendaftar Talent', $navHitung['talent'], 'daftar'],
@@ -125,6 +140,12 @@ $navGrup = [
         'keamanan' => ['keamanan.php', 'Keamanan & login', 0, 'perisai'],
     ],
 ];
+/* Situs uji (uji.temanceritaa.com) tidak pernah mengirim email sungguhan,
+   jadi punya kotak surat sendiri. Di website asli konstanta ini tidak ada
+   dan menu ini tidak muncul. */
+if (defined('TC_LINGKUNGAN') && TC_LINGKUNGAN === 'uji') {
+    $navGrup['Pengaturan']['emailuji'] = ['email-uji.php', 'Kotak surat uji', 0, 'surat'];
+}
 if (admin_adalah_pemilik()) {
     /* QRIS menentukan ke mana uang customer masuk, kunci Google menentukan
        siapa bisa masuk ke akun customer, dan token Telegram menentukan ke

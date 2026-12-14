@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -9,6 +11,8 @@ import 'notif.dart';
 class Sesi extends ChangeNotifier {
   final _simpan = const FlutterSecureStorage();
   bool siap = false;
+  /// Sudah melihat layar perkenalan? Pengguna yang sudah masuk dianggap sudah.
+  bool kenalan = true;
   String? peran; // customer | talent
   Map<String, dynamic>? profil;
 
@@ -16,6 +20,37 @@ class Sesi extends ChangeNotifier {
   bool get talent => peran == 'talent';
   bool get customer => peran == 'customer';
   String get nama => (profil?['nama'] ?? '').toString();
+
+  String? get kunciFavorit {
+    final id = profil?['id'];
+    return masuk && customer && id is num && id > 0 ? 'favorit_talent_${id.toInt()}' : null;
+  }
+
+  Future<Map<String, String>> bacaFavorit(String kunci) async {
+    final raw = await _simpan.read(key: kunci);
+    return raw == null ? {} : Map<String, String>.from(jsonDecode(raw) as Map);
+  }
+
+  Future<bool> ubahFavorit(String kunci, int id, String nama) async {
+    if (kunci != kunciFavorit) throw StateError('Akun sudah berubah.');
+    final daftar = await bacaFavorit(kunci);
+    final ditambah = !daftar.containsKey('$id');
+    if (ditambah && daftar.length >= 50) throw StateError('Maksimal 50 talent favorit.');
+    if (ditambah) {
+      daftar['$id'] = nama;
+    } else {
+      daftar.remove('$id');
+    }
+    if (kunci != kunciFavorit) throw StateError('Akun sudah berubah.');
+    await _simpan.write(key: kunci, value: jsonEncode(daftar));
+    return ditambah;
+  }
+
+  /// Token baru setelah ganti password (perangkat lain dikeluarkan server).
+  Future<void> gantiToken(String token) async {
+    Api.i.token = token;
+    await _simpan.write(key: 'token', value: token);
+  }
 
   Future<void> muat() async {
     Api.i.saatTokenMati = () => keluarLokal();
@@ -33,8 +68,19 @@ class Sesi extends ChangeNotifier {
         }
       }
     } catch (_) {}
+    try {
+      kenalan = masuk || await _simpan.read(key: 'kenalan_v1') == '1';
+    } catch (_) {}
     siap = true;
     notifyListeners();
+  }
+
+  Future<void> selesaiKenalan() async {
+    kenalan = true;
+    notifyListeners();
+    try {
+      await _simpan.write(key: 'kenalan_v1', value: '1');
+    } catch (_) {}
   }
 
   Future<void> _terima(Map<String, dynamic> d) async {

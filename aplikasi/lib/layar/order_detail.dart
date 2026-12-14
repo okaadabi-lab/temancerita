@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -9,7 +10,10 @@ import 'package:material_ui/material_ui.dart';
 import '../api.dart';
 import '../komponen.dart';
 import '../tema.dart';
+import 'booking.dart';
+import 'rating.dart';
 import 'ruang_chat.dart';
+import 'tambahan.dart';
 
 /// Ambil foto bukti bayar dari galeri, sudah dikecilkan supaya cepat terkirim.
 Future<File?> pilihBukti() async {
@@ -109,6 +113,7 @@ class _DetailPesananState extends State<DetailPesanan> {
   Map<String, dynamic>? o;
   Object? galat;
   bool sibuk = false;
+  Timer? _pantau;
 
   @override
   void initState() {
@@ -116,15 +121,36 @@ class _DetailPesananState extends State<DetailPesanan> {
     _muat();
   }
 
+  @override
+  void dispose() {
+    _pantau?.cancel();
+    super.dispose();
+  }
+
   Future<void> _muat() async {
     try {
       final d = await Api.i.get('customer/order/${widget.id}');
+      if (!mounted) return;
+      final baru = (d['order'] as Map).cast<String, dynamic>();
+      final tadinyaMenunggu = (o?['bayar'] as Map?)?['otomatis'] == true;
       setState(() {
-        o = (d['order'] as Map).cast<String, dynamic>();
+        o = baru;
         galat = null;
       });
+      /* QRIS otomatis: server mengecek ke Midtrans tiap kali detail dimuat,
+         jadi selama menunggu bayar, muat ulang tiap 5 detik. */
+      final otomatis = (baru['bayar'] as Map?)?['otomatis'] == true;
+      if (otomatis) {
+        _pantau ??= Timer.periodic(const Duration(seconds: 5), (_) => _muat());
+      } else {
+        _pantau?.cancel();
+        _pantau = null;
+        if (tadinyaMenunggu && baru['status'] != 'awaiting_payment' && mounted) {
+          kabar(context, 'Pembayaran diterima. Pesananmu sudah diteruskan ke talent.');
+        }
+      }
     } catch (e) {
-      setState(() => galat = e);
+      if (mounted) setState(() => galat = e);
     }
   }
 
@@ -207,6 +233,10 @@ class _DetailPesananState extends State<DetailPesanan> {
           ]),
         ]),
       ),
+      if (d['booking'] is Map) ...[
+        const SizedBox(height: 12),
+        KartuBooking(booking: d['booking'] as Map, total: total, bukaChat: () => RuangChat.buka(context, widget.id)),
+      ],
       if (menunggu) ...[
         const JudulBagian('Pembayaran'),
         if (bayar['pakai_saldo'] == true)
@@ -214,7 +244,7 @@ class _DetailPesananState extends State<DetailPesanan> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               const Text('Dibayar pakai saldo', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
               const SizedBox(height: 4),
-              const Text('Saldomu sudah ditahan. Admin memotongnya dalam beberapa menit pada jam aktif, lalu pesanan diteruskan ke talent.', style: subjudul),
+              const Text('Saldomu sedang dipotong untuk pesanan ini. Tarik layar ke bawah kalau dalam semenit statusnya belum berubah.', style: subjudul),
               TextButton(onPressed: sibuk ? null : () => _saldo('batal'), child: const Text('Batalkan, bayar dengan cara lain')),
             ]),
           )
@@ -252,17 +282,58 @@ class _DetailPesananState extends State<DetailPesanan> {
           if (bayar['qris_aktif'] == true) ...[
             KotakQris(jalur: 'customer/order/${widget.id}/qris', nominal: total, merchant: '${bayar['qris_merchant'] ?? ''}'),
             const SizedBox(height: 14),
-            const _Langkah(),
-            const SizedBox(height: 14),
-            FilledButton.icon(
-              onPressed: sibuk ? null : _kirimBukti,
-              icon: sibuk ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.4, color: W.navy)) : const Icon(Icons.upload_rounded),
-              label: Text(sibuk ? 'Mengirim…' : 'Kirim bukti bayar'),
-            ),
+            if (bayar['otomatis'] == true) ...[
+              const _Langkah(otomatis: true),
+              const SizedBox(height: 6),
+              const Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2.2)),
+                SizedBox(width: 10),
+                Text('Menunggu pembayaran…', style: TextStyle(color: W.teks2)),
+              ]),
+            ] else ...[
+              const _Langkah(),
+              const SizedBox(height: 14),
+              FilledButton.icon(
+                onPressed: sibuk ? null : _kirimBukti,
+                icon: sibuk ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.4, color: W.navy)) : const Icon(Icons.upload_rounded),
+                label: Text(sibuk ? 'Mengirim…' : 'Kirim bukti bayar'),
+              ),
+            ],
           ] else
             const Kartu(child: Text('Pembayaran QRIS sedang ditutup. Hubungi Customer Service dari menu Akun untuk cara bayar lain.', style: subjudul)),
         ],
-      ] else if (d['status'] == 'pending') ...[
+      ] else if (d['status'] == 'completed') ...[
+        const SizedBox(height: 14),
+        if (d['bisa_dinilai'] == true)
+          Kartu(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              const Text('Sesi sudah selesai. Bagaimana pengalamanmu?', style: TextStyle(fontWeight: FontWeight.w700)),
+              const SizedBox(height: 10),
+              FilledButton.icon(
+                onPressed: () async {
+                  if (await bukaRating(context, orderId: widget.id, nama: '${d['talent_nama']}')) _muat();
+                },
+                icon: const Icon(Icons.star_rounded),
+                label: const Text('Beri rating'),
+              ),
+            ]),
+          )
+        else if (d['rating'] is Map)
+          Kartu(
+            child: RatingTerkirim(
+              bintang: ((d['rating'] as Map)['bintang'] as num).toInt(),
+              komentar: '${(d['rating'] as Map)['komentar'] ?? ''}',
+            ),
+          ),
+        const SizedBox(height: 10),
+        OutlinedButton.icon(
+          onPressed: () async {
+            if (await bukaTambahan(context, widget.id, fokus: 'tip', namaTalent: '${d['talent_nama']}')) _muat();
+          },
+          icon: const Icon(Icons.volunteer_activism_rounded, color: W.pink),
+          label: const Text('Beri tip'),
+        ),
+      ] else if (d['status'] == 'pending' && d['booking'] == null) ...[
         const Padding(
           padding: EdgeInsets.only(top: 16),
           child: Kartu(child: Text('Sudah dibayar. Chat dan telepon talent langsung dari sini. Jam sesi baru berjalan setelah talent membalas.', style: subjudul)),
@@ -288,15 +359,22 @@ String _durasi(int menit) {
 String durasiTeks(int menit) => _durasi(menit);
 
 class _Langkah extends StatelessWidget {
-  const _Langkah();
+  const _Langkah({this.otomatis = false});
+  final bool otomatis;
   @override
   Widget build(BuildContext context) {
-    const langkah = [
-      'Simpan QRIS ke galeri.',
-      'Buka aplikasi bank atau e-wallet, pilih Scan QRIS, ambil gambar dari galeri.',
-      'Ketik nominal persis seperti di atas, jangan dibulatkan.',
-      'Tangkap layar bukti bayarnya, lalu kirim di bawah.',
-    ];
+    final langkah = otomatis
+        ? const [
+            'Simpan QRIS ke galeri.',
+            'Buka aplikasi bank atau e-wallet, pilih Scan QRIS, ambil gambar dari galeri. Nominalnya sudah terisi.',
+            'Selesai. Pembayaran dicek otomatis, tidak perlu kirim bukti. Halaman ini berganti sendiri.',
+          ]
+        : const [
+            'Simpan QRIS ke galeri.',
+            'Buka aplikasi bank atau e-wallet, pilih Scan QRIS, ambil gambar dari galeri.',
+            'Ketik nominal persis seperti di atas, jangan dibulatkan.',
+            'Tangkap layar bukti bayarnya, lalu kirim di bawah.',
+          ];
     return Column(children: [
       for (var n = 0; n < langkah.length; n++)
         Padding(

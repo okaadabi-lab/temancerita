@@ -14,6 +14,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/orders.php';
 require_once __DIR__ . '/../includes/qris.php';
+require_once __DIR__ . '/../includes/midtrans.php';
 require_once __DIR__ . '/../includes/dompet.php';
 require_once __DIR__ . '/../includes/status.php';
 
@@ -32,8 +33,19 @@ function apl_order_milik(array $sesi, int $id): array
 /** Bentuk lengkap satu pesanan, termasuk cara bayarnya. */
 function apl_bentuk_order_lengkap(PDO $pdo, array $o, array $customer): array
 {
-    $dasar = cust_bentuk_order($o, (string) $o['talent_name']);
     $menunggu = $o['status'] === 'awaiting_payment';
+    $otomatis = $menunggu && empty($o['bayar_saldo_pada']) && midtrans_aktif($pdo);
+    if ($otomatis) {
+        /* Aplikasi memuat ulang detail ini selama halaman bayar terbuka, jadi
+           di sinilah pembayaran QRIS dicek tanpa menunggu admin. */
+        midtrans_cek_ref($pdo, 'order', (int) $o['id']);
+        $baru = $pdo->prepare('SELECT status FROM orders WHERE id = ?');
+        $baru->execute([(int) $o['id']]);
+        $o['status'] = (string) ($baru->fetchColumn() ?: $o['status']);
+        $menunggu = $o['status'] === 'awaiting_payment';
+        $otomatis = $menunggu;
+    }
+    $dasar = cust_bentuk_order($o, (string) $o['talent_name']);
     $saldo = null;
     try {
         if ($menunggu && dompet_boleh($customer) && dompet_siap($pdo)) {
@@ -42,11 +54,21 @@ function apl_bentuk_order_lengkap(PDO $pdo, array $o, array $customer): array
     } catch (Throwable $e) {
         $saldo = null;
     }
+    /* Rating (14 Des 2026): aplikasi menampilkan form bintang di detail
+       pesanan yang sudah selesai dan belum dinilai. */
+    $rt = $pdo->prepare('SELECT rating, comment FROM ratings WHERE order_id = ? LIMIT 1');
+    $rt->execute([(int) $o['id']]);
+    $nilai = $rt->fetch(PDO::FETCH_ASSOC) ?: null;
     return $dasar + [
+        'sudah_dinilai' => $nilai !== null,
+        'rating'        => $nilai ? ['bintang' => (int) $nilai['rating'], 'komentar' => (string) ($nilai['comment'] ?? '')] : null,
+        'bisa_dinilai'  => $o['status'] === 'completed' && $nilai === null,
         'talent_foto' => api_url_berkas($o['talent_foto'] ?? null),
         'bayar' => [
             'menunggu'       => $menunggu,
-            'qris_aktif'     => $menunggu && qris_aktif($pdo) && empty($o['bayar_saldo_pada']),
+            'qris_aktif'     => $otomatis || ($menunggu && qris_aktif($pdo) && empty($o['bayar_saldo_pada'])),
+            /* true: QRIS Midtrans, lunas otomatis, tidak perlu unggah bukti. */
+            'otomatis'       => $otomatis,
             'qris_merchant'  => qris_merchant($pdo),
             'bukti_terkirim' => !empty($o['bukti_bayar']),
             'bukti_waktu'    => api_waktu($o['bukti_diunggah'] ?? null),
@@ -87,6 +109,14 @@ function rute_apl_order_qris(int $id): void
     $o = apl_order_milik($sesi, $id);
     if ($o['status'] !== 'awaiting_payment') {
         api_galat('sudah_dibayar', 'Pesanan ini sudah tidak menunggu pembayaran.', 409);
+    }
+    $pdo = api_db();
+    if (midtrans_aktif($pdo)) {
+        $h = midtrans_qris($pdo, 'order', $id, (int) $o['total_price'], $sesi['akun']);
+        if (empty($h['ok']) || !midtrans_kirim_gambar($pdo, $h['tx'])) {
+            api_galat('qris_gagal', (string) ($h['error'] ?? 'QRIS belum bisa ditampilkan. Coba lagi.'), 503);
+        }
+        exit;
     }
     apl_kirim_qris();
 }
@@ -132,11 +162,13 @@ function rute_apl_order_saldo(int $id): void
         if (empty($h['ok'])) {
             api_galat('saldo_gagal', (string) $h['error'], 422);
         }
-        try {
-            order_kabari_telegram($pdo, 'saldo', $id);
-        } catch (Throwable $e) {
-            error_log('[api saldo] ' . $e->getMessage());
+        /* 11 Des 2026: saldo langsung dipotong, tanpa menunggu admin. */
+        $potong = dompet_potong($pdo, $id, 'otomatis');
+        if (empty($potong['ok'])) {
+            dompet_batal_bayar($pdo, (int) $sesi['akun']['id'], $id);
+            api_galat('saldo_gagal', (string) $potong['error'], 422);
         }
+        /* Kabar Telegram "dibayar" sudah dikirim order_tandai_dibayar(). */
     }
     $o = apl_order_milik($sesi, $id);
     api_jawab(['order' => apl_bentuk_order_lengkap($pdo, $o, $sesi['akun'])]);
@@ -196,6 +228,13 @@ function rute_apl_dompet(): void
     if (!dompet_boleh($c) || !dompet_siap($pdo)) {
         api_galat('dompet_mati', 'Dompet saldo belum bisa dipakai di akun ini.', 409);
     }
+    $otomatis = midtrans_aktif($pdo);
+    if ($otomatis) {
+        $buka = dompet_topup_terbuka($pdo, (int) $c['id']);
+        if ($buka) {
+            midtrans_cek_ref($pdo, 'topup', (int) $buka['id']);
+        }
+    }
     $r = dompet_ringkas($pdo, (int) $c['id']);
     $mutasi = array_map(static fn (array $m): array => [
         'jumlah' => (int) $m['jumlah'],
@@ -211,8 +250,9 @@ function rute_apl_dompet(): void
         'maksimal'    => DOMPET_MAX_TOPUP,
         'bonus_min'   => DOMPET_BONUS_MIN,
         'bonus_persen'=> DOMPET_BONUS_PERSEN,
-        'qris_aktif'  => qris_aktif($pdo),
+        'qris_aktif'  => $otomatis || qris_aktif($pdo),
         'qris_merchant' => qris_merchant($pdo),
+        'otomatis'    => $otomatis,
         'topup'       => apl_bentuk_topup(dompet_topup_terbuka($pdo, (int) $c['id'])),
         'riwayat'     => array_map('apl_bentuk_topup', dompet_topup_riwayat($pdo, (int) $c['id'], 8)),
         'mutasi'      => $mutasi,
@@ -249,6 +289,14 @@ function rute_apl_dompet_qris(int $id): void
     $t = apl_topup_milik($sesi, $id);
     if (!in_array($t['status'], ['menunggu_bayar', 'menunggu_cek'], true)) {
         api_galat('topup_selesai', 'Isi saldo ini sudah diproses.', 409);
+    }
+    $pdo = api_db();
+    if (midtrans_aktif($pdo)) {
+        $h = midtrans_qris($pdo, 'topup', $id, (int) $t['nominal'], $sesi['akun']);
+        if (empty($h['ok']) || !midtrans_kirim_gambar($pdo, $h['tx'])) {
+            api_galat('qris_gagal', (string) ($h['error'] ?? 'QRIS belum bisa ditampilkan. Coba lagi.'), 503);
+        }
+        exit;
     }
     apl_kirim_qris();
 }
@@ -490,5 +538,39 @@ function rute_apl_hapus_akun(): void
         error_log('[api hapus akun] ' . $e->getMessage());
     }
     token_cabut_semua($pdo, $sesi['peran'], (int) $a['id']);
+    require_once __DIR__ . '/../includes/mood.php';
+    mood_hapus_akun($pdo, (string) $sesi['peran'], (int) $a['id']);
     api_jawab(['pesan' => 'Permintaan hapus akun sudah kami terima. Akun dan data pribadinya dihapus paling lambat 7 hari.']);
 }
+
+/* ── Mood harian (12 Des 2026) ─────────────────────────────────────────── */
+
+/** GET /mood?hari=30 */
+function rute_apl_mood(): void
+{
+    $sesi = api_wajib_masuk();
+    require_once __DIR__ . '/../includes/mood.php';
+    $pdo = api_db();
+    $riwayat = mood_riwayat($pdo, (string) $sesi['peran'], (int) $sesi['akun']['id'], api_angka('hari', 30));
+    $hariIni = ($riwayat[0]['tanggal'] ?? '') === date('Y-m-d') ? $riwayat[0] : null;
+    api_jawab([
+        'hari_ini' => $hariIni,
+        'riwayat'  => $riwayat,
+        'ringkas'  => mood_ringkas($riwayat),
+        'label'    => MOOD_LABEL,
+    ]);
+}
+
+/** POST /mood {skor, catatan?} */
+function rute_apl_mood_simpan(): void
+{
+    $sesi = api_wajib_masuk();
+    api_rem('mood' . (int) $sesi['akun']['id'], 30, 3600);
+    require_once __DIR__ . '/../includes/mood.php';
+    $h = mood_simpan(api_db(), (string) $sesi['peran'], (int) $sesi['akun']['id'], api_angka('skor'), api_teks('catatan'));
+    if (!$h['ok']) {
+        api_galat('mood_gagal', (string) $h['error'], 422);
+    }
+    rute_apl_mood();
+}
+

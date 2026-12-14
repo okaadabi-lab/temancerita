@@ -21,6 +21,7 @@ require_once __DIR__ . '/includes/orders.php';
 require_once __DIR__ . '/includes/level-customer.php';
 require_once __DIR__ . '/includes/bahasa.php';
 require_once __DIR__ . '/includes/qris.php';
+require_once __DIR__ . '/includes/midtrans.php';
 require_once __DIR__ . '/includes/dompet.php';
 require_once __DIR__ . '/includes/link-bayar.php';
 
@@ -113,7 +114,17 @@ $waUrl = 'https://wa.me/' . ORDER_WHATSAPP . '?text=' . rawurlencode($pesan);
    keterangan "sedang dicek", dan pesan WhatsApp-nya ikut berganti jadi
    kabar sudah bayar, bukan permintaan cara bayar. */
 $menungguBayar = (string) $order['status'] === 'awaiting_payment';
-$pakaiQris = $menungguBayar && qris_aktif($pdo);
+/* QRIS Midtrans (11 Des 2026): nominal sesuai pesanan, lunas otomatis. */
+$otomatis = $menungguBayar && empty($order['bayar_saldo_pada']) && midtrans_aktif($pdo);
+if ($otomatis) {
+    midtrans_cek_ref($pdo, 'order', (int) $order['id']);
+    $cekUlang = $pdo->prepare('SELECT * FROM orders WHERE id = ?');
+    $cekUlang->execute([(int) $order['id']]);
+    $order = $cekUlang->fetch() ?: $order;
+    $menungguBayar = (string) $order['status'] === 'awaiting_payment';
+    $otomatis = $menungguBayar;
+}
+$pakaiQris = $menungguBayar && !$otomatis && qris_aktif($pdo);
 $sudahBukti = !empty($order['bukti_bayar']);
 if ($pakaiQris && $sudahBukti) {
     $pesan = bukti_pesan_wa($order, $namaTalent, (string) $customer['name']);
@@ -251,6 +262,8 @@ cadangan berupa tautan kecil, supaya customer bayar lewat QRIS dulu. */
 <p class="pd-sub">Kamu memilih bayar pakai saldo. Saldonya sudah ditahan untuk pesanan ini, admin tinggal memotongnya lalu pesananmu langsung diteruskan ke <?= e($namaTalent) ?>.</p>
 <?php elseif ($pakaiQris && $sudahBukti): ?>
             <p class="pd-sub">Bukti bayarmu sudah kami terima. Admin mencocokkannya dengan mutasi, lalu pesananmu diteruskan ke <?= e($namaTalent) ?>.</p>
+        <?php elseif ($otomatis): ?>
+            <p class="pd-sub">Tinggal bayar. Scan QRIS di bawah dari aplikasi bank atau e-wallet mana pun. Begitu uangnya masuk, pesananmu langsung diteruskan ke <?= e($namaTalent) ?>, tanpa perlu unggah bukti.</p>
         <?php elseif ($pakaiQris): ?>
             <p class="pd-sub">Tinggal bayar. Scan QRIS di bawah dari aplikasi bank atau e-wallet mana pun, lalu unggah bukti bayarnya di sini.</p>
         <?php elseif (!$menungguBayar): ?>
@@ -298,8 +311,37 @@ cadangan berupa tautan kecil, supaya customer bayar lewat QRIS dulu. */
 <small>Saldomu kurang <?= e(format_rupiah((int) $order['total_price'] - $saldoKu['tersedia'])) ?> untuk pesanan ini. <a href="dompet.php">Isi saldo</a>, isi Rp100.000 ke atas dapat bonus 5%.</small>
 <?php endif; ?>
 </div>
-<div class="pd-atau"><?= $pakaiQris ? 'atau bayar pakai QRIS' : 'atau' ?></div>
+<div class="pd-atau"><?= ($pakaiQris || $otomatis) ? 'atau bayar pakai QRIS' : 'atau' ?></div>
 <?php endif; ?>
+
+        <?php if ($otomatis): ?>
+            <?php if (!$bisaSaldo): ?><div id="bayar"></div><?php endif; ?>
+                <div class="qr-kotak">
+                    <span class="qr-label">QRIS</span>
+                    <img src="midtrans-qr.php?jenis=order&amp;id=<?= (int) $order['id'] ?>" alt="Kode QRIS untuk membayar pesanan #<?= (int) $order['id'] ?>" width="300" height="300" loading="eager">
+                    <small>Kode ini khusus pesanan #<?= (int) $order['id'] ?> dan berlaku 30 menit.</small>
+                </div>
+                <div class="qr-nominal">
+                    <div><span>Total bayar</span><b><?= e(format_rupiah((int) $order['total_price'])) ?></b></div>
+                </div>
+                <ol class="qr-langkah">
+                    <li>Buka aplikasi bank atau e-wallet (BCA, BRI, GoPay, OVO, DANA, ShopeePay, dan lainnya), pilih <b>Scan QRIS</b>.</li>
+                    <li>Arahkan ke kode di atas. Nominalnya sudah terisi otomatis.</li>
+                    <li>Selesai. Pembayaran dicek otomatis dan halaman ini berganti sendiri begitu uangnya masuk, tanpa perlu unggah bukti.</li>
+                </ol>
+                <p class="qr-tunggu" id="qrTunggu" aria-live="polite">Menunggu pembayaran…</p>
+            <script>
+            (function () {
+                var tanya = function () {
+                    fetch('midtrans-qr.php?jenis=order&id=<?= (int) $order['id'] ?>&status=1', {credentials: 'same-origin', cache: 'no-store'})
+                        .then(function (r) { return r.json(); })
+                        .then(function (d) { if (d && d.lunas) { location.reload(); } else { setTimeout(tanya, 5000); } })
+                        .catch(function () { setTimeout(tanya, 8000); });
+                };
+                setTimeout(tanya, 5000);
+            })();
+            </script>
+        <?php endif; ?>
 
         <?php if ($pakaiQris): ?>
             <?php if (!$mintaSaldo && !$bisaSaldo): ?><div id="bayar"></div><?php endif; ?>
@@ -349,12 +391,12 @@ cadangan berupa tautan kecil, supaya customer bayar lewat QRIS dulu. */
             <?php if ($sudahBukti): ?><div class="pd-atau">kabari admin</div><?php endif; ?>
         <?php endif; ?>
 
-        <a class="pd-wa<?= ($pakaiQris && !$sudahBukti) ? ' kecil' : '' ?><?= ($pakaiQris || $mintaSaldo || ($saldoKu !== null && $saldoKu['tersedia'] >= (int) $order['total_price'])) ? ' sekunder' : '' ?>" href="<?= e($waUrl) ?>" target="_blank" rel="noopener">
+        <a class="pd-wa<?= (($pakaiQris || $otomatis) && !$sudahBukti) ? ' kecil' : '' ?><?= (($pakaiQris || $otomatis) || $mintaSaldo || ($saldoKu !== null && $saldoKu['tersedia'] >= (int) $order['total_price'])) ? ' sekunder' : '' ?>" href="<?= e($waUrl) ?>" target="_blank" rel="noopener">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15l-1.3 4.7 4.8-1.3A10 10 0 1 0 12 2zm5.6 14c-.2.6-1.2 1.2-1.7 1.2-.4 0-1 .1-3.2-.9-2.7-1.2-4.4-4-4.5-4.2-.1-.2-1-1.4-1-2.7 0-1.3.6-1.9.9-2.2.2-.2.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .6l-.3.4-.4.4c-.1.1-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.1 1 2.1 1.3 2.4 1.4.2.1.4.1.6-.1l.8-.9c.2-.2.4-.2.6-.1l2 .9c.2.1.4.2.4.4s0 .7-.1 1z"/></svg>
-            <?= $pakaiQris ? ($sudahBukti ? 'Kabari admin di WhatsApp' : 'Ada kendala bayar? Chat admin') : ($mintaSaldo ? 'Kabari admin di WhatsApp' : 'Lanjut ke WhatsApp') ?>
+            <?= ($pakaiQris || $otomatis) ? ($sudahBukti ? 'Kabari admin di WhatsApp' : 'Ada kendala bayar? Chat admin') : ($mintaSaldo ? 'Kabari admin di WhatsApp' : 'Lanjut ke WhatsApp') ?>
         </a>
 
-        <?php if (!($pakaiQris && !$sudahBukti)): ?>
+        <?php if (!(($pakaiQris || $otomatis) && !$sudahBukti)): ?>
 <p class="pd-bantu">Tombolnya membuka WhatsApp di tab baru. Kalau tidak terbuka, salin pesannya di bawah lalu kirim sendiri ke <b><?= e(ORDER_WHATSAPP) ?></b>.</p>
 <?php endif; ?>
 

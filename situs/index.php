@@ -440,8 +440,8 @@ email_outbox_latar(temancerita_db(), 2);
                         <div class="kf-bawah">
                             <h3><span class="talent-nama"><?= e($t['name']) ?></span><span class="kf-umur">, <?= (int) $t['age'] ?></span><?php if ($k['verif']): ?><span class="kf-verif" title="Terverifikasi KTP" aria-label="Terverifikasi KTP"><?= ikon_pakai('centang') ?></span><?php endif; ?></h3>
                             <div class="kf-kota"><?= ikon_pakai('pin', 'tc-ikon tc-ikon-sisip') ?><?= e($t['city']) ?></div>
-                            <?php $nSelesai = (int) (($jumlahSelesai ?? [])[$id] ?? 0); /* 8 Des 2026: jumlah order selesai, bukan jam */ ?>
-                            <div class="kf-selesai"><?= $nSelesai > 0 ? $nSelesai . ' order selesai' : 'Talent baru' ?></div>
+                            <?php /* 11 Des 2026: tampil "N ulasan", bukan "N order selesai" (keputusan oka). Urutan tetap pakai order selesai. */ ?>
+                            <div class="kf-selesai"><?= (int) $stats['count'] > 0 ? (int) $stats['count'] . ' ulasan' : 'Talent baru' ?></div>
                         </div>
                     </div>
                     <div class="kf-kaki">

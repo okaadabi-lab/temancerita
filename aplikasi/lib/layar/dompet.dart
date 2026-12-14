@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../api.dart';
@@ -17,6 +19,7 @@ class _LayarDompetState extends State<LayarDompet> {
   bool sibuk = false;
   int? pilih;
   final lain = TextEditingController();
+  Timer? _pantau;
 
   @override
   void initState() {
@@ -24,15 +27,36 @@ class _LayarDompetState extends State<LayarDompet> {
     _muat();
   }
 
+  @override
+  void dispose() {
+    _pantau?.cancel();
+    super.dispose();
+  }
+
+  /// QRIS otomatis: selama ada isi saldo terbuka, muat ulang tiap 5 detik
+  /// (server mengecek ke Midtrans setiap kali dompet dimuat).
+  void _aturPantau(Map<String, dynamic> x) {
+    if (x['otomatis'] == true && x['topup'] != null) {
+      _pantau ??= Timer.periodic(const Duration(seconds: 5), (_) => _muat());
+    } else {
+      _pantau?.cancel();
+      _pantau = null;
+    }
+  }
+
   Future<void> _muat() async {
     try {
       final x = await Api.i.get('dompet');
+      if (!mounted) return;
+      final tadiAda = d?['topup'] != null && d?['otomatis'] == true;
       setState(() {
         d = x;
         galat = null;
       });
+      _aturPantau(x);
+      if (tadiAda && x['topup'] == null && mounted) kabar(context, 'Pembayaran diterima. Saldo sudah masuk.');
     } catch (e) {
-      setState(() => galat = e);
+      if (mounted) setState(() => galat = e);
     }
   }
 
@@ -42,6 +66,7 @@ class _LayarDompetState extends State<LayarDompet> {
       final x = await kerja();
       if (x.containsKey('saldo')) {
         setState(() => d = x);
+        _aturPantau(x);
       } else {
         await _muat();
       }
@@ -167,6 +192,23 @@ class _LayarDompetState extends State<LayarDompet> {
     final id = (t['id'] as num).toInt();
     final nominal = (t['nominal'] as num).toInt();
     final menungguCek = t['status'] == 'menunggu_cek';
+    if (x['otomatis'] == true) {
+      return [
+        const Text('Bayar isi saldo', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 4),
+        Text('Scan QRIS di bawah, nominal ${rupiah(nominal)} sudah terisi. Saldo masuk otomatis begitu pembayaran diterima, tanpa kirim bukti.', style: subjudul),
+        const SizedBox(height: 14),
+        KotakQris(jalur: 'dompet/isi/$id/qris', nominal: nominal, merchant: '${x['qris_merchant'] ?? ''}'),
+        const SizedBox(height: 12),
+        const Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2.2)),
+          SizedBox(width: 10),
+          Text('Menunggu pembayaran…', style: TextStyle(color: W.teks2)),
+        ]),
+        const SizedBox(height: 8),
+        TextButton(onPressed: sibuk ? null : () => _jalan(() => Api.i.post('dompet/isi/$id/batal')), child: const Text('Batalkan isi saldo')),
+      ];
+    }
     return [
       Text(menungguCek ? 'Bukti sedang dicek' : 'Bayar isi saldo', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
       const SizedBox(height: 4),

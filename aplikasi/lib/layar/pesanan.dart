@@ -7,7 +7,10 @@ import '../main.dart';
 import '../sesi.dart';
 import '../tema.dart';
 import 'masuk.dart';
+import 'booking.dart';
 import 'order_detail.dart';
+import 'rating.dart';
+import 'talent.dart';
 
 class LayarPesanan extends StatefulWidget {
   const LayarPesanan({super.key});
@@ -18,6 +21,7 @@ class LayarPesanan extends StatefulWidget {
 class _LayarPesananState extends State<LayarPesanan> {
   List<Map<String, dynamic>>? daftar;
   Object? galat;
+  int _generasi = 0;
 
   @override
   void initState() {
@@ -26,14 +30,20 @@ class _LayarPesananState extends State<LayarPesanan> {
   }
 
   Future<void> _muat() async {
+    if (!mounted || !context.read<Sesi>().customer) return;
+    final token = Api.i.token;
+    final generasi = ++_generasi;
     try {
       final d = await Api.i.get('customer/order');
+      if (!mounted || generasi != _generasi || Api.i.token != token) return;
       setState(() {
         daftar = (d['order'] as List).cast<Map<String, dynamic>>();
         galat = null;
       });
     } catch (e) {
-      setState(() => galat = e);
+      if (mounted && generasi == _generasi && Api.i.token == token) {
+        setState(() => galat = e);
+      }
     }
   }
 
@@ -67,6 +77,7 @@ class _LayarPesananState extends State<LayarPesanan> {
                           itemBuilder: (_, n) {
                             final o = daftar![n];
                             final status = '${o['status']}';
+                            final talentId = (o['talent_id'] as num?)?.toInt();
                             return Kartu(
                               onTap: () async {
                                 await Navigator.of(context).push(MaterialPageRoute(builder: (_) => DetailPesanan(id: (o['id'] as num).toInt())));
@@ -78,8 +89,27 @@ class _LayarPesananState extends State<LayarPesanan> {
                                     Text('${o['talent_nama']}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
                                     const SizedBox(height: 3),
                                     Text('${o['layanan_label']} · ${durasiTeks((o['durasi_menit'] as num).toInt())} · #${o['id']}', style: const TextStyle(color: W.teks2, fontSize: 13)),
+                                    BarisJadwal(o['booking'] as Map?),
                                     const SizedBox(height: 8),
-                                    Lencana(status == 'awaiting_payment' ? 'Menunggu bayar' : '${o['status_label']}', warna: warnaStatus(status)),
+                                    Lencana(status == 'awaiting_payment' && o['booking'] == null ? 'Menunggu bayar' : '${o['status_label']}', warna: warnaStatus(status)),
+                                    if (status == 'completed')
+                                      Wrap(spacing: 4, children: [
+                                        if (o['sudah_dinilai'] == false)
+                                          TextButton.icon(
+                                            onPressed: () async {
+                                              if (await bukaRating(context, orderId: (o['id'] as num).toInt(), nama: '${o['talent_nama']}')) _muat();
+                                            },
+                                            icon: const Icon(Icons.star_rounded, color: W.emas, size: 18),
+                                            label: const Text('Beri rating'),
+                                          ),
+                                        if (talentId != null && talentId > 0)
+                                          TextButton(
+                                            onPressed: () => Navigator.of(context).push(
+                                              MaterialPageRoute(builder: (_) => DetailTalent(id: talentId)),
+                                            ),
+                                            child: const Text('Pesan lagi'),
+                                          ),
+                                      ]),
                                   ]),
                                 ),
                                 Text(rupiah(o['total'] as num), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),

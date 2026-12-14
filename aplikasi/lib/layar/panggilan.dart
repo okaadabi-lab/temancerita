@@ -8,8 +8,11 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../api.dart';
+import '../jendela.dart';
 import '../komponen.dart';
+import '../notif.dart';
 import '../tema.dart';
+import 'lapor.dart';
 
 /// Layar telepon / video call di dalam aplikasi, memakai Agora.
 ///
@@ -38,6 +41,10 @@ class LayarPanggilan extends StatefulWidget {
 
   /// Panggilan yang layarnya sedang terbuka, supaya tidak dibuka dua kali.
   static int? terbuka;
+
+  /// Diisi saat tombol "Angkat" di layar dering ditekan: layar panggilan
+  /// untuk id ini langsung menerima tanpa perlu menekan Angkat lagi.
+  static final angkatSegera = ValueNotifier<int?>(null);
 
   static Future<void> buka(BuildContext c, {required int orderId, required int panggilanId, required String jenis, required bool masuk, required Map<String, dynamic> lawan, Map<String, dynamic>? agora}) async {
     if (terbuka == panggilanId) return;
@@ -72,6 +79,7 @@ class _LayarPanggilanState extends State<LayarPanggilan> {
   Timer? _detik;
   Timer? _getar;
   bool _sibuk = false;
+  bool _sambungUlang = false;
 
   bool get video => widget.jenis == 'video';
 
@@ -79,6 +87,13 @@ class _LayarPanggilanState extends State<LayarPanggilan> {
   void initState() {
     super.initState();
     speaker = video;
+    Jendela.layarKunci(true);
+    Jendela.kecil.addListener(_segarkan);
+    if (widget.masuk) {
+      Notif.i.hapusDering(widget.panggilanId);
+      LayarPanggilan.angkatSegera.addListener(_cekAngkat);
+      WidgetsBinding.instance.addPostFrameCallback((_) => _cekAngkat());
+    }
     _tanya = Timer.periodic(const Duration(seconds: 2), (_) => _periksa());
     _detik = Timer.periodic(const Duration(seconds: 1), (_) => _tik());
     if (widget.masuk) {
@@ -95,8 +110,29 @@ class _LayarPanggilanState extends State<LayarPanggilan> {
     _tanya?.cancel();
     _detik?.cancel();
     _getar?.cancel();
+    LayarPanggilan.angkatSegera.removeListener(_cekAngkat);
+    Jendela.kecil.removeListener(_segarkan);
+    Jendela.otomatis(false);
+    Jendela.layarKunci(false);
     _lepas();
     super.dispose();
+  }
+
+  void _segarkan() {
+    if (mounted) setState(() {});
+  }
+
+  void _cekAngkat() {
+    if (tahap == _Tahap.berdering && LayarPanggilan.angkatSegera.value == widget.panggilanId) {
+      LayarPanggilan.angkatSegera.value = null;
+      _terima();
+    }
+  }
+
+  /// Kecilkan panggilan jadi jendela kecil di atas aplikasi lain.
+  Future<void> _kecilkan() async {
+    final ok = await Jendela.kecilkan(lebar: video ? 9 : 3, tinggi: video ? 16 : 4);
+    if (!ok && mounted) kabar(context, 'HP ini belum mendukung jendela kecil. Tekan tombol Home, panggilan tetap berjalan.');
   }
 
   void _tik() {
@@ -186,6 +222,9 @@ class _LayarPanggilanState extends State<LayarPanggilan> {
             tahap = _Tahap.aktif;
             tersambung ??= DateTime.now();
           });
+          /* Video call: tombol Home atau pindah aplikasi otomatis mengecilkan
+             panggilan jadi jendela kecil, bukan menyembunyikannya. */
+          if (video) Jendela.otomatis(true);
         },
         onUserOffline: (_, uid, __) {
           if (mounted && uid == lawanUid) setState(() => lawanUid = null);
@@ -200,7 +239,12 @@ class _LayarPanggilanState extends State<LayarPanggilan> {
           if (reason == ConnectionChangedReasonType.connectionChangedTokenExpired ||
               reason == ConnectionChangedReasonType.connectionChangedInvalidToken) {
             _selesai('Waktu sesi habis');
+            return;
           }
+          /* Pindah Wi-Fi ke data seluler atau sinyal hilang sebentar: Agora
+             menyambung ulang sendiri. Jam sesi tetap berjalan di server. */
+          final ulang = state == ConnectionStateType.connectionStateReconnecting;
+          if (mounted && ulang != _sambungUlang) setState(() => _sambungUlang = ulang);
         },
       ));
       if (video) {
@@ -269,6 +313,8 @@ class _LayarPanggilanState extends State<LayarPanggilan> {
     if (tahap == _Tahap.selesai) return;
     _getar?.cancel();
     _tanya?.cancel();
+    Jendela.otomatis(false);
+    if (widget.masuk) Notif.i.hapusDering(widget.panggilanId);
     _lepas();
     if (!mounted) return;
     setState(() {
@@ -278,6 +324,31 @@ class _LayarPanggilanState extends State<LayarPanggilan> {
     Future.delayed(Duration(milliseconds: tutupSegera ? 200 : 1600), () {
       if (mounted) Navigator.of(context).maybePop();
     });
+  }
+
+  /// Tampilan saat jadi jendela kecil: hanya video lawan (atau foto, nama,
+  /// dan durasi untuk telepon suara). Tombol disembunyikan; ketuk jendela
+  /// untuk kembali ke layar penuh.
+  Widget _jendelaKecil(RtcEngine? m, bool tampilVideo) {
+    return Scaffold(
+      backgroundColor: const Color(0xFF070D22),
+      body: tampilVideo && lawanUid != null
+          ? AgoraVideoView(
+              controller: VideoViewController.remote(
+                rtcEngine: m!,
+                canvas: VideoCanvas(uid: lawanUid),
+                connection: RtcConnection(channelId: 'tco${widget.orderId}'),
+              ),
+            )
+          : Center(
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Avatar(url: widget.lawan['foto'] as String?, nama: '${widget.lawan['nama']}', ukuran: 48),
+                const SizedBox(height: 6),
+                Text('${widget.lawan['nama']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                Text(_status, style: const TextStyle(color: W.teks2, fontSize: 12)),
+              ]),
+            ),
+    );
   }
 
   String _jam(int detik) {
@@ -294,6 +365,7 @@ class _LayarPanggilanState extends State<LayarPanggilan> {
         return widget.masuk ? 'Menyambungkan…' : 'Berdering…';
       case _Tahap.aktif:
         final lama = tersambung == null ? 0 : DateTime.now().difference(tersambung!).inSeconds;
+        if (_sambungUlang) return 'Menyambungkan ulang…';
         return lawanUid == null ? 'Menunggu sinyal…' : _jam(lama);
       case _Tahap.selesai:
         return ket ?? 'Selesai';
@@ -304,11 +376,18 @@ class _LayarPanggilanState extends State<LayarPanggilan> {
   Widget build(BuildContext context) {
     final m = _mesin;
     final tampilVideo = video && m != null && tahap == _Tahap.aktif;
+    if (Jendela.kecil.value) return _jendelaKecil(m, tampilVideo);
+    final bolehKecil = tahap == _Tahap.aktif || (tahap == _Tahap.menyambung && !widget.masuk) || (tahap == _Tahap.berdering && !widget.masuk);
     return PopScope(
       canPop: tahap == _Tahap.selesai,
+      /* Tombol kembali saat panggilan berjalan: kecilkan, jangan tutup. */
+      onPopInvokedWithResult: (sudah, _) {
+        if (!sudah && bolehKecil) _kecilkan();
+      },
       child: Scaffold(
         backgroundColor: const Color(0xFF070D22),
         body: Stack(children: [
+          // Tombol lapor ada di lapisan paling atas (lihat akhir Stack).
           if (tampilVideo && lawanUid != null)
             Positioned.fill(
               child: AgoraVideoView(
@@ -358,6 +437,17 @@ class _LayarPanggilanState extends State<LayarPanggilan> {
                 child: Text('${widget.lawan['nama']} · $_status', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
               ),
             ),
+          if (bolehKecil)
+            Positioned(
+              left: 8,
+              top: MediaQuery.of(context).padding.top + (tampilVideo ? 56 : 8),
+              child: IconButton(
+                tooltip: 'Kecilkan',
+                onPressed: _kecilkan,
+                style: IconButton.styleFrom(backgroundColor: Colors.black.withValues(alpha: .35)),
+                icon: const Icon(Icons.picture_in_picture_alt_rounded, color: Colors.white),
+              ),
+            ),
           Positioned(
             left: 0,
             right: 0,
@@ -373,7 +463,7 @@ class _LayarPanggilanState extends State<LayarPanggilan> {
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
                         decoration: BoxDecoration(color: (sisa! <= 300 ? W.emas : W.permukaan2).withValues(alpha: .9), borderRadius: BorderRadius.circular(999)),
-                        child: Text('Sisa sesi ${_jam(sisa!)}',
+                        child: Text(sisa! <= 300 ? 'Segera berakhir · ${_jam(sisa!)}' : 'Sisa sesi ${_jam(sisa!)}',
                             style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: sisa! <= 300 ? W.latar : W.teks)),
                       ),
                     ),
@@ -388,23 +478,31 @@ class _LayarPanggilanState extends State<LayarPanggilan> {
                         ikon: bisu ? Icons.mic_off_rounded : Icons.mic_rounded,
                         label: bisu ? 'Bisu' : 'Mikrofon',
                         aktif: bisu,
+                        kecil: video,
                         onTap: () async {
                           setState(() => bisu = !bisu);
                           await _mesin?.muteLocalAudioStream(bisu);
                         },
                       ),
-                      if (video)
+                      if (video) ...[
                         _Tombol(
-                          ikon: kameraMati ? Icons.videocam_off_rounded : Icons.cameraswitch_rounded,
-                          label: kameraMati ? 'Kamera mati' : 'Putar',
+                          ikon: kameraMati ? Icons.videocam_off_rounded : Icons.videocam_rounded,
+                          label: kameraMati ? 'Kamera mati' : 'Kamera',
                           aktif: kameraMati,
-                          onTap: () => _mesin?.switchCamera(),
-                          onLongPress: () async {
+                          kecil: true,
+                          onTap: () async {
                             setState(() => kameraMati = !kameraMati);
                             await _mesin?.muteLocalVideoStream(kameraMati);
+                            await (kameraMati ? _mesin?.stopPreview() : _mesin?.startPreview());
                           },
-                        )
-                      else
+                        ),
+                        _Tombol(
+                          ikon: Icons.cameraswitch_rounded,
+                          label: 'Putar',
+                          kecil: true,
+                          onTap: () => _mesin?.switchCamera(),
+                        ),
+                      ] else
                         _Tombol(
                           ikon: speaker ? Icons.volume_up_rounded : Icons.phone_in_talk_rounded,
                           label: speaker ? 'Speaker' : 'Telinga',
@@ -414,12 +512,22 @@ class _LayarPanggilanState extends State<LayarPanggilan> {
                             await _mesin?.setEnableSpeakerphone(speaker);
                           },
                         ),
-                      _Tombol(ikon: Icons.call_end_rounded, label: 'Akhiri', warna: const Color(0xFFE5484D), onTap: _akhiri),
+                      _Tombol(ikon: Icons.call_end_rounded, label: 'Akhiri', warna: const Color(0xFFE5484D), kecil: video, onTap: _akhiri),
                     ]),
                 ]),
               ),
             ),
           ),
+          if (tahap != _Tahap.selesai && !(tahap == _Tahap.berdering && widget.masuk))
+            Positioned(
+              left: 8,
+              bottom: MediaQuery.of(context).padding.bottom + 150,
+              child: TextButton.icon(
+                onPressed: () => bukaLapor(context, nama: '${widget.lawan['nama']}', sumber: 'panggilan', orderId: widget.orderId),
+                icon: const Icon(Icons.flag_outlined, size: 18, color: W.teks2),
+                label: const Text('Laporkan', style: TextStyle(color: W.teks2)),
+              ),
+            ),
         ]),
       ),
     );
@@ -427,11 +535,11 @@ class _LayarPanggilanState extends State<LayarPanggilan> {
 }
 
 class _Tombol extends StatelessWidget {
-  const _Tombol({required this.ikon, required this.label, required this.onTap, this.warna, this.aktif = false, this.onLongPress});
+  const _Tombol({required this.ikon, required this.label, required this.onTap, this.warna, this.aktif = false, this.kecil = false});
+  final bool kecil;
   final IconData ikon;
   final String label;
   final VoidCallback onTap;
-  final VoidCallback? onLongPress;
   final Color? warna;
   final bool aktif;
   @override
@@ -443,8 +551,7 @@ class _Tombol extends StatelessWidget {
         child: InkWell(
           customBorder: const CircleBorder(),
           onTap: onTap,
-          onLongPress: onLongPress,
-          child: SizedBox(width: 66, height: 66, child: Icon(ikon, size: 30, color: (warna == null && aktif) ? W.latar : Colors.white)),
+          child: SizedBox(width: kecil ? 58 : 66, height: kecil ? 58 : 66, child: Icon(ikon, size: kecil ? 26 : 30, color: (warna == null && aktif) ? W.latar : Colors.white)),
         ),
       ),
       const SizedBox(height: 8),

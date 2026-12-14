@@ -110,6 +110,10 @@ function status_nama_tampil(string $tipe, string $nama): string
 /** Teks memuat nomor telepon, tautan, atau akun media sosial? */
 function status_teks_bermasalah(string $teks): bool
 {
+    require_once __DIR__ . '/kontak.php';
+    if (kontak_terlarang($teks) !== null) {
+        return true;
+    }
     $polos = mb_strtolower($teks);
     if (preg_match_all('/[0-9][0-9\s.\-()+]{6,}[0-9]/', $polos, $m)) {
         foreach ($m[0] as $potong) {

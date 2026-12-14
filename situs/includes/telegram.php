@@ -148,6 +148,8 @@ function tg_teks_order(string $jenis, array $o, array $tambahan = []): string
         'ganti'     => '🔁 <b>Talent diganti admin</b>',
         'dialihkan' => '🔁 <b>Order dialihkan</b>',
         'refund'    => '↩️ <b>Order direfund</b>',
+        'booking_ditolak'     => '📅 <b>Booking ditolak talent</b>',
+        'booking_kedaluwarsa' => '📅 <b>Booking tidak dijawab talent</b>',
 'saldo' => '👛 <b>Bayar pakai saldo</b>',
     ][$jenis] ?? '<b>Order</b>';
 
@@ -179,6 +181,12 @@ function tg_teks_order(string $jenis, array $o, array $tambahan = []): string
             $baris[] = 'Sisa nyawa talent: ' . (int) $tambahan['nyawa'] . ' dari 3';
         }
         $baris[] = 'Dicatat oleh ' . tg_e((string) ($tambahan['oleh'] ?? '-')) . '. Uang customer dikembalikan.';
+    } elseif ($jenis === 'booking_ditolak' || $jenis === 'booking_kedaluwarsa') {
+        if (!empty($o['jadwal_mulai'])) {
+            $baris[] = 'Jadwal: ' . tg_e(date('j M H:i', strtotime((string) $o['jadwal_mulai'])));
+        }
+        $baris[] = 'Alasan: ' . tg_e((string) ($tambahan['alasan'] ?? '-'));
+        $baris[] = 'Uang customer otomatis masuk ke Dompet Saldo. Tidak perlu transfer.';
     } elseif ($jenis === 'saldo') {
 $baris[] = 'Saldo customer sudah ditahan. Tekan Potong saldo di admin.';
 } elseif ($jenis === 'dialihkan') {

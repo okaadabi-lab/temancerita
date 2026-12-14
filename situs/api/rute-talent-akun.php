@@ -10,6 +10,7 @@
 declare(strict_types=1);
 if (!defined('TC_API')) { http_response_code(404); exit; }
 
+require_once __DIR__ . '/../includes/booking.php';
 require_once __DIR__ . '/../includes/orders.php';
 require_once __DIR__ . '/../includes/services.php';
 require_once __DIR__ . '/../includes/saldo.php';
@@ -30,7 +31,8 @@ function tal_bentuk_order(array $o): array
             : null,
         'talent_persen' => isset($o['talent_persen']) ? (int) $o['talent_persen'] : null,
         'status'        => (string) $o['status'],
-        'status_label'  => order_status_label((string) $o['status']),
+        'status_label'  => booking_status_label($o),
+        'booking'       => booking_api($o),
         'layanan'       => (string) ($o['service_code'] ?? ''),
         'layanan_label' => order_service_label($o, false),
         'jenis'         => (string) ($o['service_type'] ?? 'online'),
@@ -64,10 +66,10 @@ function rute_talent_dashboard(): void
         'profil'      => auth_profil_talent($sesi['akun']),
         'saldo'       => saldo_talent($pdo, $id),
         'level'       => level_talent($pdo, $id),
-        'rating'      => ['nilai' => round((float) ($rating['avg'] ?? 0), 1), 'jumlah' => (int) ($rating['count'] ?? 0)],
+        'rating'      => ['nilai' => round((float) ($rating['average'] ?? 0), 1), 'jumlah' => (int) ($rating['count'] ?? 0)],
         'order_baru'  => $baru,
         'jumlah_order'=> count($order),
-        'layanan'     => talent_services($sesi['akun']),
+        'layanan'     => api_saring_layanan(talent_services($sesi['akun'])),
         /* Tautan profil publik untuk tombol bagikan di aplikasi. Hanya aktif
            kalau talent tampil di beranda; selain itu halaman profilnya 404. */
         'profil_publik' => [
@@ -96,13 +98,111 @@ function rute_talent_order_daftar(): void
     $pdo  = api_db();
     $id   = (int) $sesi['akun']['id'];
 
+    try {
+        booking_periksa_semua($pdo, 10);
+    } catch (Throwable $e) {
+        error_log('[booking] periksa: ' . $e->getMessage());
+    }
     $daftar = get_talent_orders($pdo, $id);
 
     /* Membuka daftar order sama dengan membacanya. Menandai di sini membuat
        lencana angka merah hilang sendiri tanpa tombol tambahan. */
     $pdo->prepare('UPDATE talents SET orders_seen_at = NOW() WHERE id = ?')->execute([$id]);
 
-    api_jawab(['order' => array_map('tal_bentuk_order', $daftar)]);
+    api_jawab(['order' => array_map('tal_bentuk_order', booking_urut_talent($daftar))]);
+}
+
+/** Bentuk satu baris contoh suara untuk talent pemiliknya. */
+function tal_bentuk_cs(?array $r): ?array
+{
+    if (!$r) {
+        return null;
+    }
+    return [
+        'id'      => (int) $r['id'],
+        'durasi'  => (int) $r['durasi'],
+        'status'  => (string) $r['status'],
+        'alasan'  => $r['alasan'] ? (CONTOH_SUARA_ALASAN[$r['alasan']] ?? (string) $r['alasan']) : null,
+        'catatan' => $r['catatan'] !== null ? (string) $r['catatan'] : null,
+        'dikirim' => api_waktu($r['dibuat_pada'] ?? null),
+        'ditinjau'=> api_waktu($r['ditinjau_pada'] ?? null),
+        'bisa_diputar' => !empty($r['berkas']),
+    ];
+}
+
+/** GET /akun/contoh-suara  -> status contoh suara milik talent ini */
+function rute_talent_cs_status(): void
+{
+    $sesi = api_wajib_masuk('talent');
+    require_once __DIR__ . '/../includes/contoh-suara.php';
+    $m = cs_milik(api_db(), (int) $sesi['akun']['id']);
+    api_jawab([
+        'tampil'   => tal_bentuk_cs($m['disetujui']),
+        'menunggu' => tal_bentuk_cs($m['menunggu']),
+        'ditolak'  => tal_bentuk_cs($m['ditolak']),
+        'aturan'   => [
+            'min_detik' => CONTOH_SUARA_MIN_DETIK,
+            'maks_detik'=> CONTOH_SUARA_MAKS_DETIK,
+            'larangan'  => 'Jangan sebut nomor HP/WhatsApp, akun media sosial, atau ajakan bertransaksi dan bertemu di luar TemanCerita. Rekaman ditinjau admin dulu sebelum tampil di profil.',
+        ],
+    ]);
+}
+
+/** POST /akun/contoh-suara (multipart: suara, durasi) -> kirim untuk ditinjau */
+function rute_talent_cs_kirim(): void
+{
+    $sesi = api_wajib_masuk('talent');
+    api_rem('cs_kirim' . (int) $sesi['akun']['id'], 10, 3600);
+    require_once __DIR__ . '/../includes/contoh-suara.php';
+    $h = cs_kirim(api_db(), (int) $sesi['akun']['id'], (array) ($_FILES['suara'] ?? []), (int) ($_POST['durasi'] ?? 0));
+    if (!$h['ok']) {
+        api_galat('cs_ditolak', (string) $h['pesan'], 422);
+    }
+    rute_talent_cs_status();
+}
+
+/** POST /akun/contoh-suara/tarik -> hapus dari profil (dan yang menunggu) */
+function rute_talent_cs_tarik(): void
+{
+    $sesi = api_wajib_masuk('talent');
+    require_once __DIR__ . '/../includes/contoh-suara.php';
+    cs_tarik(api_db(), (int) $sesi['akun']['id']);
+    rute_talent_cs_status();
+}
+
+/** GET /akun/contoh-suara/{id} -> putar rekaman milik sendiri (termasuk yang menunggu) */
+function rute_talent_cs_putar(int $id): void
+{
+    $sesi = api_wajib_masuk('talent');
+    require_once __DIR__ . '/../includes/contoh-suara.php';
+    $pdo = api_db();
+    cs_siap($pdo);
+    $st = $pdo->prepare("SELECT * FROM contoh_suara WHERE id = ? AND talent_id = ? AND status IN ('menunggu', 'disetujui') AND berkas IS NOT NULL");
+    $st->execute([$id, (int) $sesi['akun']['id']]);
+    $r = $st->fetch();
+    if (!$r) {
+        api_galat('tidak_ada', 'Rekaman tidak ditemukan.', 404);
+    }
+    cs_kirim_berkas($r);
+}
+
+/** POST /akun/booking {order_id, aksi: terima|tolak, alasan?} */
+function rute_talent_booking_jawab(): void
+{
+    $sesi = api_wajib_masuk('talent');
+    $orderId = api_angka('order_id');
+    $aksi = api_teks('aksi');
+    if ($orderId <= 0 || !in_array($aksi, ['terima', 'tolak'], true)) {
+        api_galat('isian_kurang', 'Pilih booking dan jawabannya.');
+    }
+    $pdo = api_db();
+    $h = booking_jawab($pdo, $orderId, (int) $sesi['akun']['id'], $aksi, api_teks('alasan', ''));
+    if (!$h['ok']) {
+        api_galat('booking_gagal', (string) $h['error'], 409);
+    }
+    $st = $pdo->prepare('SELECT o.*, c.name AS customer_name FROM orders o JOIN customers c ON c.id = o.customer_id WHERE o.id = ?');
+    $st->execute([$orderId]);
+    api_jawab(['order' => tal_bentuk_order($st->fetch())]);
 }
 
 /** POST /akun/order/status */
@@ -217,12 +317,12 @@ function rute_talent_status_aktif(): void
 function rute_talent_layanan(): void
 {
     $sesi = api_wajib_masuk('talent');
-    $kode = api_masukan()['layanan'] ?? [];
+    $kode = api_gabung_layanan_tersembunyi((array) (api_masukan()['layanan'] ?? []), talent_services($sesi['akun']));
     $hasil = update_talent_services(api_db(), (int) $sesi['akun']['id'], $kode);
     if (empty($hasil['success'])) {
         api_galat('layanan_gagal', $hasil['errors'][0] ?? 'Pilihan layanan gagal disimpan.', 422);
     }
-    api_jawab(['layanan' => services_normalize($kode)]);
+    api_jawab(['layanan' => api_saring_layanan(services_normalize($kode))]);
 }
 
 /** PATCH /akun/profil */

@@ -134,6 +134,11 @@ function smtp_batas_detik(): array
 
 function smtp_send_sekali(PDO $pdo, string $toEmail, string $toName, string $subject, string $htmlBody, string $textBody, ?array $rute = null): array
 {
+    /* Lapisan terakhir untuk situs uji: antrean email dan tombol kirim-tes di
+       admin juga lewat sini, jadi tidak ada jalan untuk mengirim sungguhan. */
+    if (defined('TC_LINGKUNGAN') && TC_LINGKUNGAN === 'uji') {
+        return mail_uji_simpan($pdo, $toEmail, $toName, $subject, $htmlBody, $textBody, 'langsung');
+    }
     if ($rute === null) {
         $rute = mail_rute($pdo, MAIL_AWALAN_MASSAL) ?? mail_rute($pdo, MAIL_AWALAN_UTAMA);
     }
@@ -239,12 +244,30 @@ function smtp_send_sekali(PDO $pdo, string $toEmail, string $toName, string $sub
  * Mencoba ulang kalau gagal, lalu mencatat setiap percobaan ke tabel email_log
  * supaya penyebab kegagalan bisa dilihat kapan saja dari admin panel.
  */
+/** Khusus situs uji: email disimpan, tidak dikirim. */
+function mail_uji_simpan(PDO $pdo, string $toEmail, string $toName, string $subject, string $htmlBody, string $textBody, string $keperluan): array
+{
+    try {
+        $pdo->prepare('INSERT INTO email_uji (tujuan, nama, judul, keperluan, isi_html, isi_teks) VALUES (?, ?, ?, ?, ?, ?)')
+            ->execute([mb_substr($toEmail, 0, 190), mb_substr($toName, 0, 190), mb_substr($subject, 0, 255), mb_substr($keperluan, 0, 40), $htmlBody, $textBody]);
+        return ['ok' => true, 'error' => null, 'log' => 'situs uji: disimpan ke kotak surat uji', 'rute' => 'uji'];
+    } catch (Throwable $e) {
+        return ['ok' => false, 'error' => 'Kotak surat uji belum siap: ' . $e->getMessage(), 'log' => ''];
+    }
+}
+
 /**
  * Kirim satu email. Selama menunggu server SMTP (bisa sampai 20 detik di web),
  * kunci sesi dilepas supaya tab lain milik orang yang sama tidak ikut macet.
  */
 function smtp_send(PDO $pdo, string $toEmail, string $toName, string $subject, string $htmlBody, string $textBody, string $keperluan = ''): array
 {
+    /* Situs uji (uji.temanceritaa.com) tidak pernah mengirim email sungguhan.
+       Semuanya disimpan ke tabel email_uji dan bisa dibaca di admin >
+       Kotak surat uji. Di website asli konstanta ini tidak ada. */
+    if (defined('TC_LINGKUNGAN') && TC_LINGKUNGAN === 'uji') {
+        return mail_uji_simpan($pdo, $toEmail, $toName, $subject, $htmlBody, $textBody, $keperluan);
+    }
     if (function_exists('sesi_tanpa_kunci')) {
         return sesi_tanpa_kunci(static fn () => smtp_send_inti($pdo, $toEmail, $toName, $subject, $htmlBody, $textBody, $keperluan));
     }

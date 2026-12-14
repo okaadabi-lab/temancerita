@@ -37,6 +37,7 @@ RewriteRule ^masuk$ masuk.php [L,QSA]
 RewriteRule ^masuk-talent/?$ /masuk [R=301,L]
 
 # Blokir akses langsung ke folder dan file sensitif
+RewriteRule ^cadangan(?:/|$) - [F,L,NC]
 RewriteRule ^includes/ - [F,L]
 RewriteRule ^sql/ - [F,L]
 RewriteRule ^tests/ - [F,L]

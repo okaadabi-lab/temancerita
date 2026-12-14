@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:temancerita/api.dart';
 import 'package:temancerita/layar/chat.dart';
+import 'package:temancerita/layar/lapor.dart';
 import 'package:temancerita/layar/panggilan.dart';
 import 'package:temancerita/layar/ruang_chat.dart';
 import 'package:temancerita/sesi.dart';
@@ -35,6 +36,8 @@ final _detail = {
     {'id': 8, 'dari': 'saya', 'teks': 'oke, abis ini telepon ya', 'waktu': _iso(2)},
   ],
   'dibaca_lawan_sampai': 6,
+  'lawan_mengetik': true,
+  'terblokir': false,
   'panggilan': null,
 };
 
@@ -89,6 +92,22 @@ void main() {
 
   testWidgets('daftar chat', (t) => jalankan(t, const LayarChat(), 'goldens/chat_daftar.png'));
   testWidgets('ruang chat', (t) => jalankan(t, const RuangChat(orderId: 41), 'goldens/chat_ruang.png'));
+  testWidgets('lembar lapor', (t) async {
+    await http.runWithClient(() async {
+      await ukuran(t);
+      await t.pumpWidget(_bungkus(Builder(builder: (c) => Scaffold(body: Center(child: TextButton(onPressed: () => bukaLapor(c, nama: 'Angelika', sumber: 'chat', orderId: 41), child: const Text('buka')))))));
+      await t.tap(find.text('buka'));
+      for (var n = 0; n < 8; n++) {
+        await t.pump(const Duration(milliseconds: 100));
+      }
+      await t.tap(find.text('Mengajak transaksi atau kontak di luar aplikasi'));
+      for (var n = 0; n < 5; n++) {
+        await t.pump(const Duration(milliseconds: 200));
+      }
+      await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/lapor.png'));
+      await t.pumpWidget(const SizedBox());
+    }, _klien);
+  });
   testWidgets('panggilan masuk', (t) {
     _panggilan = {'id': 9, 'jenis': 'suara', 'status': 'berdering', 'dari_saya': false};
     return jalankan(

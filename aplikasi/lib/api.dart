@@ -4,8 +4,23 @@ import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
-const versiAplikasi = '2.2.0';
-const situs = 'https://temanceritaa.com';
+const versiAplikasi = '2.7.0';
+
+/// Varian Android (flutter build --flavor asli|uji). Flutter mengisi
+/// FLUTTER_APP_FLAVOR sendiri dari --flavor, jadi alamat server tidak bisa
+/// tertukar lewat isian build lain: varian uji SELALU ke situs uji.
+const varian = String.fromEnvironment('FLUTTER_APP_FLAVOR', defaultValue: 'asli');
+
+/// Build uji (com.temanceritaa.app.uji): situsnya dijaga kunci.
+const situsUji = varian == 'uji';
+
+/// Toko tempat aplikasi ini dibagikan (14 Des 2026). Build untuk Google Play
+/// memakai --dart-define=TOKO=play; server lalu menyembunyikan layanan yang
+/// tidak cocok untuk Play Store. APK yang dipasang langsung mengosongkannya.
+const toko = String.fromEnvironment('TOKO');
+
+/// Alamat server.
+const situs = situsUji ? 'https://uji.temanceritaa.com' : 'https://temanceritaa.com';
 
 class ApiGalat implements Exception {
   ApiGalat(this.pesan, {this.status = 0, this.kode = ''});
@@ -26,10 +41,17 @@ class Api {
   String? token;
   void Function()? saatTokenMati;
 
+  /// Kunci situs uji, hanya di build uji. Diketik penguji di HP, tidak
+  /// pernah ditanam di APK. Dikirim lewat header X-TC-Uji-Kunci.
+  String? kunciUji;
+  void Function()? saatKunciUjiSalah;
+
   Map<String, String> get kepala => {
         'Accept': 'application/json',
         'X-TC-App': versiAplikasi,
+        if (toko.isNotEmpty) 'X-TC-Toko': toko,
         if (token != null) 'Authorization': 'Bearer $token',
+        if (kunciUji != null) 'X-TC-Uji-Kunci': kunciUji!,
       };
 
   Uri _uri(String jalur, [Map<String, String>? q]) => Uri.parse('$dasar/$jalur').replace(queryParameters: (q == null || q.isEmpty) ? null : q);
@@ -99,6 +121,11 @@ class Api {
     try {
       j = jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, dynamic>;
     } catch (_) {
+      /* Gerbang situs uji menjawab 403 berupa halaman HTML, bukan JSON. */
+      if (situsUji && r.statusCode == 403) {
+        saatKunciUjiSalah?.call();
+        throw ApiGalat('Kunci situs uji salah atau sudah diganti.', status: 403, kode: 'kunci_uji');
+      }
       throw ApiGalat('Server sedang gangguan (${r.statusCode}). Coba lagi sebentar.', status: r.statusCode);
     }
     if (j['ok'] == true) {

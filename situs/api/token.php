@@ -127,7 +127,7 @@ function token_cabut_semua(PDO $pdo, string $peran, int $userId): int
 function token_simpan_push(PDO $pdo, int $tokenId, string $pushToken): void
 {
     $pushToken = trim($pushToken);
-    if ($pushToken !== '' && !preg_match('/^(ExponentPushToken\[[A-Za-z0-9_-]+\]|ExpoPushToken\[[A-Za-z0-9_-]+\]|fcm:[A-Za-z0-9_:\-]{20,400})$/', $pushToken)) {
+    if ($pushToken !== '' && !preg_match('/^(ExponentPushToken\[[A-Za-z0-9_-]+\]|ExpoPushToken\[[A-Za-z0-9_-]+\]|fcm2?:[A-Za-z0-9_:\-]{20,400})$/', $pushToken)) {
         return;   // bentuknya tidak dikenali, abaikan diam-diam
     }
     $pdo->prepare('UPDATE api_token SET push_token = ? WHERE id = ?')
@@ -174,4 +174,26 @@ function api_wajib_masuk(?string $peranWajib = null): array
     }
 
     return ['token' => $baris, 'peran' => $peran, 'akun' => $data];
+}
+
+/**
+ * Seperti api_wajib_masuk, tetapi tidak menolak tamu. Dipakai endpoint publik
+ * yang isinya sedikit berbeda untuk pengguna yang masuk (misalnya daftar
+ * talent tanpa talent yang diblokir). Token yang rusak dianggap tamu.
+ */
+function api_masuk_opsional(): ?array
+{
+    $mentah = token_dari_header();
+    if ($mentah === '') {
+        return null;
+    }
+    try {
+        $baris = token_baca(api_db(), $mentah);
+    } catch (Throwable $e) {
+        return null;
+    }
+    if ($baris === null) {
+        return null;
+    }
+    return ['peran' => (string) $baris['peran'], 'id' => (int) $baris['user_id']];
 }

@@ -211,8 +211,7 @@ $bio = trim((string) ($t['bio'] ?? ''));
   <div class="of-isi">
     <h3 class="of-nama"><span class="talent-nama"><?= e($t['name']) ?></span><span class="of-umur">, <?= (int) $t['age'] ?></span></h3>
     <div class="of-baris"><?= ktp_lencana($t) ?><span class="of-kota"><?= ikon('pin') ?><?= e(rental_rapikan_kota((string) $t['city'])) ?></span></div>
-    <?php $nSelesaiOf = $jumlahSelesaiOf[(int) $t['id']] ?? 0; ?>
-    <div class="profil-selesai" style="margin:6px 0 0"><?= $nSelesaiOf > 0 ? $nSelesaiOf . ' order selesai' : 'Talent baru' ?></div>
+    <div class="profil-selesai" style="margin:6px 0 0"><?= (int) $stats['count'] > 0 ? (int) $stats['count'] . ' ulasan' : 'Talent baru' ?></div>
     <div class="talent-rating">
       <span class="stars-static"><?= render_stars($stats['average']) ?></span>
       <?php if ($stats['count'] > 0): ?>

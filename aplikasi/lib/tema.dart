@@ -53,6 +53,7 @@ ThemeData temaTemanCerita() {
         backgroundColor: Colors.white,
         foregroundColor: W.navy,
         disabledBackgroundColor: Colors.white24,
+        disabledForegroundColor: Colors.white60,
         minimumSize: const Size(48, 50),
         shape: const StadiumBorder(),
         textStyle: const TextStyle(fontFamily: 'DMSans', fontWeight: FontWeight.w800, fontSize: 15.5),

@@ -29,8 +29,47 @@ const SESI_PANGGILAN = [
     'voice_call' => ['suara'],
     'sleep_call' => ['suara'],
     'mabar'      => ['suara'],
-    'video_call' => ['suara', 'video'],
+    'video_call' => ['video'],
 ];
+
+/**
+ * Isi ruang sesi mengikuti layanan yang dipesan (11 Des 2026, keputusan oka):
+ * Chat hanya teks, Voice Note hanya pesan suara, Voice/Sleep Call hanya
+ * telepon, Video Call hanya video. Layanan yang tidak ada di sini (mabar,
+ * pacar virtual, reminder, test kesetiaan) tetap boleh teks dan pesan suara.
+ */
+const SESI_MODE_PESAN = [
+    'chat'       => ['teks'],
+    'voice_note' => ['vn'],
+    'voice_call' => [],
+    'sleep_call' => [],
+    'video_call' => [],
+];
+
+/** Jenis pesan yang boleh dikirim di order ini: 'teks' dan/atau 'vn'. */
+function sesi_mode_pesan(array $order): array
+{
+    return SESI_MODE_PESAN[(string) ($order['service_code'] ?? '')] ?? ['teks', 'vn'];
+}
+
+function sesi_boleh_teks(array $order): bool
+{
+    return in_array('teks', sesi_mode_pesan($order), true);
+}
+
+function sesi_boleh_vn(array $order): bool
+{
+    return in_array('vn', sesi_mode_pesan($order), true);
+}
+
+/** Kalimat penolakan kalau jenis pesan tidak cocok dengan layanan. */
+function sesi_pesan_salah_mode(array $order, string $jenis): string
+{
+    $label = function_exists('service_label') ? service_label((string) ($order['service_code'] ?? '')) : 'ini';
+    return $jenis === 'vn'
+        ? 'Layanan ' . $label . ' tidak termasuk pesan suara.'
+        : 'Layanan ' . $label . ' tidak termasuk chat teks.';
+}
 
 /**
  * Batas balasan talent, dalam menit: [peringatan ke talent, lapor ke admin].
@@ -103,6 +142,13 @@ function sesi_siap(PDO $pdo): bool
             INDEX idx_order (order_id, id),
             INDEX idx_status (status)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        /* Indikator mengetik (10 Des 2026). */
+        if (!$pdo->query("SHOW COLUMNS FROM sesi_order LIKE 'mengetik_customer'")->fetch()) {
+            $pdo->exec("ALTER TABLE sesi_order
+                ADD COLUMN mengetik_customer DATETIME NULL,
+                ADD COLUMN mengetik_talent DATETIME NULL,
+                ADD COLUMN diakhiri_sisa_detik INT NULL");
+        }
         /* Pesan suara (8 Des 2026): tabel yang dibuat sebelum fitur ini
            belum punya kolomnya. */
         $kolom = $pdo->query("SHOW COLUMNS FROM chat_pesan LIKE 'jenis'")->fetch();
@@ -174,7 +220,29 @@ function sesi_jenis_panggilan(array $order): array
 /** Masih bisa chat/telepon? Order harus sudah dibayar dan sesinya belum ditutup. */
 function sesi_terbuka(array $order, array $sesi): bool
 {
-    return ($order['status'] ?? '') === 'pending' && empty($sesi['ditutup_pada']);
+    if (($order['status'] ?? '') !== 'pending' || !empty($sesi['ditutup_pada'])) {
+        return false;
+    }
+    /* Booking terjadwal (10 Des 2026): ruangnya baru dibuka setelah talent
+       menerima, mulai 10 menit sebelum jam booking. */
+    if (!empty($order['jadwal_mulai'])) {
+        require_once __DIR__ . '/booking.php';
+        return booking_ruang_terbuka($order)['boleh'];
+    }
+    return true;
+}
+
+/** Kalimat untuk pengguna saat ruang ngobrol tidak bisa dipakai. */
+function sesi_pesan_tertutup(array $order): string
+{
+    if (!empty($order['jadwal_mulai']) && ($order['status'] ?? '') === 'pending') {
+        require_once __DIR__ . '/booking.php';
+        $r = booking_ruang_terbuka($order);
+        if (!$r['boleh']) {
+            return (string) $r['pesan'];
+        }
+    }
+    return 'Sesi ini sudah ditutup.';
 }
 
 /** Pesan sistem di dalam chat (jam mulai, sisa waktu, sesi ditutup). */
@@ -227,13 +295,16 @@ function sesi_tutup(PDO $pdo, array $order, string $alasan): void
         ->execute([sesi_kini(), $orderId]);
 
     $teks = [
-        'waktu_habis' => 'Waktu sesi habis. Chat dan panggilan ditutup otomatis. Terima kasih sudah cerita di TemanCerita.',
-        'selesai'     => 'Sesi ditandai selesai. Chat sekarang hanya bisa dibaca.',
-        'batal'       => 'Order ini dibatalkan. Chat ditutup.',
+        'waktu_habis'       => 'Waktu sesi habis. Chat dan panggilan ditutup otomatis. Terima kasih sudah cerita di TemanCerita.',
+        'selesai'           => 'Sesi ditandai selesai. Chat sekarang hanya bisa dibaca.',
+        'batal'             => 'Order ini dibatalkan. Chat ditutup.',
+        'diakhiri_customer' => 'Customer mengakhiri sesi lebih awal. Chat sekarang hanya bisa dibaca.',
+        'diakhiri_talent'   => 'Talent mengakhiri sesi lebih awal. Chat sekarang hanya bisa dibaca.',
+        'diblokir'          => 'Sesi ditutup karena salah satu pihak memblokir. Admin akan meninjau kalau ada laporan.',
     ][$alasan] ?? 'Sesi ditutup.';
     sesi_pesan_sistem($pdo, $orderId, $teks);
 
-    if ($alasan === 'waktu_habis' && ($order['status'] ?? '') === 'pending') {
+    if (in_array($alasan, ['waktu_habis', 'diakhiri_customer', 'diakhiri_talent'], true) && ($order['status'] ?? '') === 'pending') {
         try {
             require_once __DIR__ . '/orders.php';
             update_order_status($pdo, $orderId, (int) $order['talent_id'], 'completed');
@@ -252,6 +323,16 @@ function sesi_push(PDO $pdo, string $peran, int $userId, string $judul, string $
         push_kirim($pdo, $peran, $userId, $judul, $isi, $data);
     } catch (Throwable $e) {
         error_log('[sesi] push: ' . $e->getMessage());
+    }
+}
+
+function sesi_push_senyap(PDO $pdo, string $peran, int $userId, array $data): void
+{
+    try {
+        require_once __DIR__ . '/push.php';
+        push_senyap($pdo, $peran, $userId, $data);
+    } catch (Throwable $e) {
+        error_log('[sesi] push senyap: ' . $e->getMessage());
     }
 }
 
@@ -410,10 +491,36 @@ function sesi_periksa_semua(PDO $pdo, int $maks = 50): int
  * Nomor HP, tautan, dan akun media sosial ditolak: transaksi dan obrolan
  * harus tetap di aplikasi supaya customer dan talent sama-sama terlindungi.
  */
+/**
+ * Catat percobaan berbagi kontak. Pada percobaan ke-3 di order yang sama,
+ * admin dikabari lewat Telegram supaya bisa ditindak. Isi pesannya tidak
+ * ikut dicatat, cukup jenisnya.
+ */
+function sesi_catat_kontak(PDO $pdo, array $order, string $dari, string $jenis): void
+{
+    try {
+        require_once __DIR__ . '/security.php';
+        $identitas = 'order:' . (int) $order['id'] . ':' . $dari;
+        security_log($pdo, 'kontak_chat', $identitas, 'Mencoba berbagi kontak (' . $jenis . ')');
+        $st = $pdo->prepare("SELECT COUNT(*) FROM security_log WHERE jenis = 'kontak_chat' AND identitas = ?");
+        $st->execute([$identitas]);
+        if ((int) $st->fetchColumn() === 3) {
+            $nama = $dari === 'talent' ? (string) ($order['talent_name'] ?? 'Talent') : (string) ($order['customer_name'] ?? 'Customer');
+            sesi_telegram($pdo, '⚠️ <b>Berbagi kontak di chat</b>' . "\n"
+                . htmlspecialchars($nama, ENT_QUOTES) . ' (' . $dari . ') sudah 3 kali mencoba mengirim nomor/email/akun di order #' . (int) $order['id'] . '.');
+        }
+    } catch (Throwable $e) {
+        error_log('[sesi] catat kontak: ' . $e->getMessage());
+    }
+}
+
 function sesi_kirim_pesan(PDO $pdo, array $order, string $dari, string $teks): array
 {
     $teks = trim(preg_replace("/\r\n?/", "\n", $teks));
     $teks = preg_replace("/\n{3,}/", "\n\n", $teks);
+    if (!sesi_boleh_teks($order)) {
+        return ['ok' => false, 'pesan' => sesi_pesan_salah_mode($order, 'teks')];
+    }
     if ($teks === '') {
         return ['ok' => false, 'pesan' => 'Pesannya masih kosong.'];
     }
@@ -421,13 +528,31 @@ function sesi_kirim_pesan(PDO $pdo, array $order, string $dari, string $teks): a
         return ['ok' => false, 'pesan' => 'Pesannya terlalu panjang. Maksimal ' . SESI_PANJANG_PESAN . ' karakter.'];
     }
     require_once __DIR__ . '/status.php';
-    if (status_teks_bermasalah($teks)) {
-        return ['ok' => false, 'pesan' => 'Demi keamanan kalian berdua, nomor HP, tautan, dan akun media sosial tidak boleh dibagikan di chat.'];
+    require_once __DIR__ . '/kontak.php';
+    $jenisKontak = kontak_terlarang($teks);
+    if ($jenisKontak === null && status_teks_bermasalah($teks)) {
+        $jenisKontak = 'lainnya';
+    }
+    if ($jenisKontak === null) {
+        $st = $pdo->prepare("SELECT teks FROM chat_pesan WHERE order_id = ? AND pengirim = ? AND created_at >= ? ORDER BY id DESC LIMIT 4");
+        $st->execute([(int) $order['id'], $dari, date('Y-m-d H:i:s', time() - 900)]);
+        $sebelumnya = array_reverse(array_map('strval', $st->fetchAll(PDO::FETCH_COLUMN)));
+        if (kontak_nomor_terpecah($sebelumnya, $teks)) {
+            $jenisKontak = 'nomor_terpecah';
+        }
+    }
+    if ($jenisKontak !== null) {
+        sesi_catat_kontak($pdo, $order, $dari, $jenisKontak);
+        return ['ok' => false, 'pesan' => KONTAK_PESAN_TOLAK];
     }
     $sesi = sesi_periksa($pdo, $order);
     if (!sesi_terbuka($order, $sesi)) {
-        return ['ok' => false, 'pesan' => 'Sesi ini sudah ditutup.'];
+        return ['ok' => false, 'pesan' => sesi_pesan_tertutup($order)];
     }
+    if (sesi_terblokir($pdo, $order)) {
+        return ['ok' => false, 'pesan' => 'Kamu tidak bisa mengirim pesan ke akun ini.'];
+    }
+    $pdo->prepare("UPDATE sesi_order SET mengetik_{$dari} = NULL WHERE order_id = ?")->execute([(int) $order['id']]);
     $pdo->prepare('INSERT INTO chat_pesan (order_id, pengirim, teks, created_at) VALUES (?, ?, ?, ?)')
         ->execute([(int) $order['id'], $dari, $teks, sesi_kini()]);
     $id = (int) $pdo->lastInsertId();
@@ -476,6 +601,9 @@ function sesi_folder_suara(): string
 /** Simpan pesan suara (AAC dalam wadah MP4/M4A dari aplikasi). */
 function sesi_kirim_suara(PDO $pdo, array $order, string $dari, array $f, int $durasi): array
 {
+    if (!sesi_boleh_vn($order)) {
+        return ['ok' => false, 'pesan' => sesi_pesan_salah_mode($order, 'vn')];
+    }
     if (($f['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK || !is_uploaded_file((string) ($f['tmp_name'] ?? ''))) {
         return ['ok' => false, 'pesan' => 'Pesan suara gagal terkirim. Coba lagi.'];
     }
@@ -489,7 +617,10 @@ function sesi_kirim_suara(PDO $pdo, array $order, string $dari, array $f, int $d
     }
     $sesi = sesi_periksa($pdo, $order);
     if (!sesi_terbuka($order, $sesi)) {
-        return ['ok' => false, 'pesan' => 'Sesi ini sudah ditutup.'];
+        return ['ok' => false, 'pesan' => sesi_pesan_tertutup($order)];
+    }
+    if (sesi_terblokir($pdo, $order)) {
+        return ['ok' => false, 'pesan' => 'Kamu tidak bisa mengirim pesan ke akun ini.'];
     }
     $durasi = max(1, min(SESI_SUARA_MAKS_DETIK, $durasi));
     $nama = (int) $order['id'] . '_' . bin2hex(random_bytes(12)) . '.m4a';
@@ -504,6 +635,124 @@ function sesi_kirim_suara(PDO $pdo, array $order, string $dari, array $f, int $d
     $id = (int) $pdo->lastInsertId();
     sesi_setelah_kirim($pdo, $order, $sesi, $dari, $id, $teks);
     return ['ok' => true, 'id' => $id];
+}
+
+/* ── Kirim gambar (14 Des 2026) ────────────────────────────────────────── */
+
+const SESI_GAMBAR_MAKS_BYTE = 12 * 1024 * 1024;
+const SESI_GAMBAR_SISI = 1600;
+
+/** Gambar boleh dikirim di layanan yang membolehkan chat teks. */
+function sesi_boleh_gambar(array $order): bool
+{
+    return sesi_boleh_teks($order);
+}
+
+/**
+ * Folder gambar chat, di luar public_html seperti pesan suara. Kalau ternyata
+ * berada di bawah folder web (situs uji), akses langsung ditolak lewat .htaccess.
+ */
+function sesi_folder_gambar(): string
+{
+    $dir = dirname(__DIR__, 2) . '/gambar-chat';
+    if (!is_dir($dir)) {
+        @mkdir($dir, 0750, true);
+    }
+    if (is_dir($dir) && !is_file($dir . '/.htaccess')) {
+        @file_put_contents($dir . '/.htaccess', "Require all denied\nDeny from all\n");
+    }
+    return $dir;
+}
+
+/**
+ * Simpan gambar dari chat. Gambar selalu dikodekan ulang jadi JPEG, dikecilkan
+ * ke 1600 px, dan diputar sesuai EXIF, sehingga lokasi GPS, merek HP, dan
+ * metadata lain ikut terbuang. Berkas yang bukan gambar asli ditolak.
+ */
+function sesi_kirim_gambar(PDO $pdo, array $order, string $dari, array $f): array
+{
+    if (!sesi_boleh_gambar($order)) {
+        $label = function_exists('service_label') ? service_label((string) ($order['service_code'] ?? '')) : 'ini';
+        return ['ok' => false, 'pesan' => 'Layanan ' . $label . ' tidak termasuk kirim gambar.'];
+    }
+    $tmp = (string) ($f['tmp_name'] ?? '');
+    if (($f['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK || !is_uploaded_file($tmp)) {
+        return ['ok' => false, 'pesan' => 'Gambar gagal terkirim. Coba lagi.'];
+    }
+    $ukuran = (int) ($f['size'] ?? 0);
+    if ($ukuran < 100 || $ukuran > SESI_GAMBAR_MAKS_BYTE) {
+        return ['ok' => false, 'pesan' => 'Gambar terlalu besar. Maksimal 12 MB.'];
+    }
+    $sesi = sesi_periksa($pdo, $order);
+    if (!sesi_terbuka($order, $sesi)) {
+        return ['ok' => false, 'pesan' => sesi_pesan_tertutup($order)];
+    }
+    if (sesi_terblokir($pdo, $order)) {
+        return ['ok' => false, 'pesan' => 'Kamu tidak bisa mengirim pesan ke akun ini.'];
+    }
+    $jpeg = sesi_olah_gambar($tmp);
+    if ($jpeg === null) {
+        return ['ok' => false, 'pesan' => 'Berkas ini bukan gambar yang didukung. Kirim JPG, PNG, atau WEBP.'];
+    }
+    $nama = (int) $order['id'] . '_' . bin2hex(random_bytes(12)) . '.jpg';
+    $dir = sesi_folder_gambar();
+    if (!is_dir($dir) || @file_put_contents($dir . '/' . $nama, $jpeg) === false) {
+        return ['ok' => false, 'pesan' => 'Gambar gagal disimpan. Coba lagi.'];
+    }
+    @chmod($dir . '/' . $nama, 0640);
+    $teks = '📷 Foto';
+    $pdo->prepare("UPDATE sesi_order SET mengetik_{$dari} = NULL WHERE order_id = ?")->execute([(int) $order['id']]);
+    $pdo->prepare("INSERT INTO chat_pesan (order_id, pengirim, jenis, teks, berkas, created_at) VALUES (?, ?, 'gambar', ?, ?, ?)")
+        ->execute([(int) $order['id'], $dari, $teks, $nama, sesi_kini()]);
+    $id = (int) $pdo->lastInsertId();
+    sesi_setelah_kirim($pdo, $order, $sesi, $dari, $id, $teks);
+    return ['ok' => true, 'id' => $id];
+}
+
+/** Baca gambar unggahan dan hasilkan JPEG bersih, atau null kalau bukan gambar. */
+function sesi_olah_gambar(string $jalur): ?string
+{
+    if (!function_exists('imagecreatetruecolor')) {
+        return null;
+    }
+    $info = @getimagesize($jalur);
+    $tipe = $info[2] ?? 0;
+    if (!in_array($tipe, [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_WEBP], true)) {
+        return null;
+    }
+    // Tolak gambar raksasa sebelum dibuka, supaya memori server tidak habis.
+    if ((int) $info[0] * (int) $info[1] > 40000000) {
+        return null;
+    }
+    $src = match ($tipe) {
+        IMAGETYPE_JPEG => @imagecreatefromjpeg($jalur),
+        IMAGETYPE_PNG  => @imagecreatefrompng($jalur),
+        default        => @imagecreatefromwebp($jalur),
+    };
+    if (!$src) {
+        return null;
+    }
+    if ($tipe === IMAGETYPE_JPEG && function_exists('exif_read_data')) {
+        $exif = @exif_read_data($jalur);
+        $o = (int) ($exif['Orientation'] ?? 1);
+        if ($o === 3) { $src = imagerotate($src, 180, 0); }
+        elseif ($o === 6) { $src = imagerotate($src, -90, 0); }
+        elseif ($o === 8) { $src = imagerotate($src, 90, 0); }
+    }
+    $w = imagesx($src);
+    $h = imagesy($src);
+    $s = min(1, SESI_GAMBAR_SISI / max($w, $h));
+    $nw = max(1, (int) round($w * $s));
+    $nh = max(1, (int) round($h * $s));
+    $dst = imagecreatetruecolor($nw, $nh);
+    imagefill($dst, 0, 0, imagecolorallocate($dst, 255, 255, 255));
+    imagecopyresampled($dst, $src, 0, 0, 0, 0, $nw, $nh, $w, $h);
+    ob_start();
+    imagejpeg($dst, null, 82);
+    $hasil = (string) ob_get_clean();
+    imagedestroy($src);
+    imagedestroy($dst);
+    return $hasil !== '' ? $hasil : null;
 }
 
 /* ── Panggilan ─────────────────────────────────────────────────────────── */
@@ -563,7 +812,10 @@ function sesi_panggil(PDO $pdo, array $order, string $dari, string $jenis): arra
     }
     $sesi = sesi_periksa($pdo, $order);
     if (!sesi_terbuka($order, $sesi)) {
-        return ['ok' => false, 'pesan' => 'Sesi ini sudah ditutup.'];
+        return ['ok' => false, 'pesan' => sesi_pesan_tertutup($order)];
+    }
+    if (sesi_terblokir($pdo, $order)) {
+        return ['ok' => false, 'pesan' => 'Kamu tidak bisa menelepon akun ini.'];
     }
     $ada = sesi_panggilan_aktif($pdo, (int) $order['id']);
     if ($ada) {
@@ -578,7 +830,8 @@ function sesi_panggil(PDO $pdo, array $order, string $dari, string $jenis): arra
     sesi_push($pdo, $ke, (int) $order[$ke . '_id'],
         ($jenis === 'video' ? 'Video call' : 'Telepon') . ' masuk',
         $nama . ' menelepon kamu. Buka untuk mengangkat.',
-        ['jenis' => 'panggilan', 'tujuan' => 'panggilan', 'order_id' => (int) $order['id'], 'panggilan_id' => $id, 'jenis_panggilan' => $jenis]);
+        ['jenis' => 'panggilan', 'tujuan' => 'panggilan', 'order_id' => (int) $order['id'], 'panggilan_id' => $id, 'jenis_panggilan' => $jenis,
+         'nama' => $nama, 'dibuat' => time()]);
 
     $st = $pdo->prepare('SELECT * FROM panggilan WHERE id = ?');
     $st->execute([$id]);
@@ -616,6 +869,11 @@ function sesi_panggilan_aksi(PDO $pdo, array $order, string $oleh, int $panggila
         $status = $p['status'] === 'berdering' ? 'dibatalkan' : 'selesai';
         $up = $pdo->prepare("UPDATE panggilan SET status = ?, selesai_pada = ? WHERE id = ? AND status IN ('berdering','aktif')");
         $up->execute([$status, $kini, $panggilanId]);
+        /* Penelepon membatalkan sebelum diangkat: matikan layar dering di HP lawan. */
+        if ($up->rowCount() === 1 && $status === 'dibatalkan') {
+            $ke = $p['pemanggil'] === 'talent' ? 'customer' : 'talent';
+            sesi_push_senyap($pdo, $ke, (int) $order[$ke . '_id'], ['jenis' => 'panggilan_batal', 'order_id' => (int) $order['id'], 'panggilan_id' => $panggilanId]);
+        }
         if ($up->rowCount() === 1 && $p['status'] === 'aktif') {
             $menit = max(1, (int) round((time() - strtotime((string) $p['diangkat_pada'])) / 60));
             sesi_pesan_sistem($pdo, (int) $order['id'], ($p['jenis'] === 'video' ? 'Video call' : 'Telepon') . ' berakhir · ' . $menit . ' menit.');
@@ -625,4 +883,55 @@ function sesi_panggilan_aksi(PDO $pdo, array $order, string $oleh, int $panggila
     }
     $st->execute([$panggilanId, (int) $order['id']]);
     return ['ok' => true, 'panggilan' => $st->fetch(PDO::FETCH_ASSOC)];
+}
+
+/* ── Blokir, mengetik, akhiri lebih awal (10 Des 2026) ─────────────────── */
+
+function sesi_terblokir(PDO $pdo, array $order): bool
+{
+    require_once __DIR__ . '/laporan.php';
+    return blokir_akun_ada($pdo, (int) $order['customer_id'], (int) $order['talent_id']);
+}
+
+/** Tandai pihak ini sedang mengetik. Dianggap berhenti setelah 6 detik tanpa sinyal baru. */
+function sesi_mengetik(PDO $pdo, array $order, string $peran): void
+{
+    $kolom = $peran === 'talent' ? 'mengetik_talent' : 'mengetik_customer';
+    $pdo->prepare("UPDATE sesi_order SET {$kolom} = ? WHERE order_id = ? AND ditutup_pada IS NULL")
+        ->execute([sesi_kini(), (int) $order['id']]);
+}
+
+function sesi_lawan_mengetik(array $sesi, string $peran): bool
+{
+    $kolom = $peran === 'talent' ? 'mengetik_customer' : 'mengetik_talent';
+    return !empty($sesi[$kolom]) && strtotime((string) $sesi[$kolom]) >= time() - 6;
+}
+
+/**
+ * Akhiri sesi lebih awal oleh customer atau talent. Order ditandai selesai
+ * seperti biasa. Sisa waktunya dicatat; kalau talent yang mengakhiri
+ * dengan sisa lebih dari 10 menit, admin dikabari supaya bisa dicek.
+ */
+function sesi_akhiri_awal(PDO $pdo, array $order, string $oleh): array
+{
+    $sesi = sesi_periksa($pdo, $order);
+    if (!sesi_terbuka($order, $sesi)) {
+        return ['ok' => false, 'pesan' => sesi_pesan_tertutup($order)];
+    }
+    $sisa = !empty($sesi['berakhir_pada']) ? max(0, strtotime((string) $sesi['berakhir_pada']) - time()) : ((int) $order['duration_minutes']) * 60;
+    $pdo->prepare('UPDATE sesi_order SET diakhiri_sisa_detik = ? WHERE order_id = ?')->execute([$sisa, (int) $order['id']]);
+    sesi_tutup($pdo, $order, $oleh === 'talent' ? 'diakhiri_talent' : 'diakhiri_customer');
+
+    if ($oleh === 'talent' && $sisa > 600) {
+        sesi_telegram($pdo, '⚠️ <b>Talent mengakhiri sesi lebih awal</b>  #' . (int) $order['id']
+            . "
+Talent: <b>" . htmlspecialchars((string) $order['talent_name'], ENT_QUOTES) . '</b>'
+            . "
+Sisa waktu: " . intdiv($sisa, 60) . ' menit');
+    }
+    $lawan = $oleh === 'talent' ? 'customer' : 'talent';
+    sesi_push($pdo, $lawan, (int) $order[$lawan . '_id'], 'Sesi diakhiri',
+        ($oleh === 'talent' ? (string) $order['talent_name'] : (string) $order['customer_name']) . ' mengakhiri sesi lebih awal.',
+        ['jenis' => 'chat', 'tujuan' => 'chat', 'order_id' => (int) $order['id']]);
+    return ['ok' => true];
 }
