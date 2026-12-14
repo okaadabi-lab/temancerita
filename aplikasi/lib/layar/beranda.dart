@@ -38,15 +38,28 @@ class _BerandaState extends State<Beranda> {
   bool get _umurDipakai => _umur.start > _umurMin || _umur.end < _umurMaks;
 
   /// Dipakai sampai daftar dari server (GET talent/saringan) datang.
+  /// Label tanpa emoji; ikonnya dari [_ikonLayanan] supaya seragam.
   List<(String, String)> _daftarLayanan = const [
-    ('chat', '💬 Chat'),
-    ('voice_call', '📞 Voice Call'),
-    ('video_call', '📹 Video Call'),
-    ('sleep_call', '🌙 Sleep Call'),
-    ('voice_note', '🎤 Voice Note'),
-    ('mabar', '🎮 Teman Mabar'),
-    ('reminder', '⏰ Reminder'),
+    ('chat', 'Chat'),
+    ('voice_call', 'Voice Call'),
+    ('video_call', 'Video Call'),
+    ('sleep_call', 'Sleep Call'),
+    ('voice_note', 'Voice Note'),
+    ('mabar', 'Teman Mabar'),
+    ('reminder', 'Reminder'),
   ];
+
+  static const _ikonLayanan = <String, IconData>{
+    'chat': Icons.chat_bubble_rounded,
+    'voice_call': Icons.call_rounded,
+    'video_call': Icons.videocam_rounded,
+    'sleep_call': Icons.bedtime_rounded,
+    'voice_note': Icons.mic_rounded,
+    'mabar': Icons.sports_esports_rounded,
+    'reminder': Icons.alarm_rounded,
+    'pacar_virtual': Icons.favorite_rounded,
+    'test_kesetiaan': Icons.shield_moon_rounded,
+  };
 
   static const _kelompokUmur = [
     (18.0, 22.0, '18–22'),
@@ -67,7 +80,7 @@ class _BerandaState extends State<Beranda> {
       final l = (d['layanan'] as List?)?.cast<Map<String, dynamic>>() ?? const [];
       // Server lama (sebelum 14 Des) hanya mengirim 3 layanan tanpa 'ikon': abaikan.
       if (!mounted || l.isEmpty || !l.first.containsKey('ikon')) return;
-      setState(() => _daftarLayanan = [for (final x in l) ('${x['kode']}', '${x['ikon'] ?? ''} ${x['label']}'.trim())]);
+      setState(() => _daftarLayanan = [for (final x in l) ('${x['kode']}', '${x['label']}')]);
     } catch (_) {
       // daftar bawaan tetap dipakai
     }
@@ -254,11 +267,11 @@ class _BerandaState extends State<Beranda> {
             ),
           ]),
           _bagian(Icons.grid_view_rounded, 'LAYANAN', [
-            for (final (k, l) in _daftarLayanan) PilihanSaring(label: l, pilih: _layanan == k, ketuk: () => _ubah(() => _layanan = _layanan == k ? '' : k)),
+            for (final (k, l) in _daftarLayanan) PilihanSaring(label: l, ikon: _ikonLayanan[k] ?? Icons.auto_awesome_rounded, pilih: _layanan == k, ketuk: () => _ubah(() => _layanan = _layanan == k ? '' : k)),
           ]),
           _bagian(Icons.person_rounded, 'TALENT', [
-            PilihanSaring(label: '👩 Perempuan', pilih: _gender == 'P', ketuk: () => _ubah(() => _gender = _gender == 'P' ? '' : 'P')),
-            PilihanSaring(label: '👨 Laki-laki', pilih: _gender == 'L', ketuk: () => _ubah(() => _gender = _gender == 'L' ? '' : 'L')),
+            PilihanSaring(label: 'Perempuan', ikon: Icons.female_rounded, pilih: _gender == 'P', ketuk: () => _ubah(() => _gender = _gender == 'P' ? '' : 'P')),
+            PilihanSaring(label: 'Laki-laki', ikon: Icons.male_rounded, pilih: _gender == 'L', ketuk: () => _ubah(() => _gender = _gender == 'L' ? '' : 'L')),
             PilihanSaring(label: 'Terverifikasi', ikon: Icons.verified_rounded, pilih: _verif, ketuk: () => _ubah(() => _verif = !_verif)),
           ]),
           _bagian(Icons.cake_rounded, 'UMUR', [
@@ -606,19 +619,26 @@ class _PilihanSaringState extends State<PilihanSaring> {
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
-                AnimatedSize(
-                  duration: const Duration(milliseconds: 220),
-                  curve: Curves.easeOutCubic,
-                  child: p
-                      ? const Padding(padding: EdgeInsets.only(right: 5), child: Icon(Icons.check_circle_rounded, size: 16, color: W.navy))
-                      : widget.ikon != null
-                          ? Padding(padding: const EdgeInsets.only(right: 5), child: Icon(widget.ikon, size: 15, color: W.aksen))
-                          : const SizedBox.shrink(),
-                ),
+                if (widget.ikon != null)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: TweenAnimationBuilder<Color?>(
+                      tween: ColorTween(end: p ? W.navy : W.aksen),
+                      duration: const Duration(milliseconds: 220),
+                      builder: (_, c, _) => Icon(widget.ikon, size: 16, color: c),
+                    ),
+                  ),
                 AnimatedDefaultTextStyle(
                   duration: const Duration(milliseconds: 200),
                   style: TextStyle(fontFamily: 'DMSans', color: warnaTeks, fontWeight: p ? FontWeight.w800 : FontWeight.w700, fontSize: 13),
                   child: Text(widget.label),
+                ),
+                AnimatedSize(
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOutBack,
+                  child: p
+                      ? const Padding(padding: EdgeInsets.only(left: 6), child: Icon(Icons.check_rounded, size: 15, color: W.navy))
+                      : const SizedBox.shrink(),
                 ),
               ]),
             ),
