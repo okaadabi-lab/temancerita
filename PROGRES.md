@@ -7,7 +7,7 @@ File ini catatan kerja bersama. Siapa pun yang melanjutkan pekerjaan (Claude dar
 3. Tidak menulis rahasia di sini (password, token, kunci API, App Certificate, isi `config.php`). Repo ini publik.
 
 Link baca langsung (bisa dibuka Claude mana pun):
-`https://raw.githubusercontent.com/okaadabi-lab/temancerita/uji-fitur-bayar/PROGRES.md`
+`https://raw.githubusercontent.com/okaadabi-lab/temancerita/main/PROGRES.md`
 
 Terakhir diperbarui: 14 Des 2026, 09.30 WIB.
 
@@ -65,7 +65,7 @@ Terakhir diperbarui: 14 Des 2026, 09.30 WIB.
 ## Log kerja (terbaru di atas)
 
 ### 14 Des 2026
-- Membuat file `PROGRES.md` ini sebagai catatan bersama lintas akun Claude.
+- Membuat file `PROGRES.md` ini sebagai catatan bersama lintas akun Claude. Salinan utama di `main` (hanya file catatan ini, kode `main` tidak berubah); salinan yang sama di `uji-fitur-bayar`.
 - Membaca ulang riwayat dari dua link share chat dan mencocokkan dengan GitHub. Hasilnya: posisi terbaru di `uji-fitur-bayar` `3007c5c`.
 
 ### 12 Des 2026
