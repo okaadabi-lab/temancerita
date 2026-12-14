@@ -1,6 +1,6 @@
 # Progres Claude 2: TemanCerita
 
-Catatan dari akun Claude kedua (tim Kautsar), sebagai pelengkap `PROGRES.md`. Baca `PROGRES.md` dulu: itu catatan utama dan aturan kerjanya tetap berlaku. File ini berisi hasil pengecekan yang saya lakukan langsung di GitHub dan Firebase.
+Catatan dari chat Claude kedua milik Kautsar ("Merapihkan link dengan permintaan memasukan (TC)"). Isinya hanya pekerjaan yang dilakukan di chat ini. Ringkasan proyek, aturan kerja, dan log utama ada di `PROGRES.md` (dari chat Claude pertama). Baca itu dulu.
 
 Link baca langsung:
 `https://raw.githubusercontent.com/okaadabi-lab/temancerita/main/PROGRES-CLAUDE-2.md`
@@ -9,37 +9,34 @@ Terakhir diperbarui: 14 Des 2026. Tidak ada password, token, atau kunci di file 
 
 ---
 
-## Status yang sudah saya cek langsung (14 Des 2026)
+## Yang dikerjakan di chat ini
 
-| Hal | Status | Cara cek |
-|---|---|---|
-| Branch kerja aktif | `uji-fitur-bayar`. Commit kode terakhir `3007c5c` (12 Des 22.55), lalu dua commit catatan (`fd888f0`, `0bcbbb3`) | `git log` |
-| `main` | Kode masih sama dengan `6ca146e` (9 Des). Hanya ditambah `PROGRES.md` (`51a3539`) | `git log` |
-| Versi aplikasi di `uji-fitur-bayar` | `2.6.0+9` (varian uji) | `aplikasi/pubspec.yaml` |
-| Build terakhir | Actions #13, `uji-fitur-bayar` @ `3007c5c`, sukses (8m 37s). Artifact: `TemanCerita-2.6.0-UJI-uji-fitur-bayar-3007c5c…-apk-tes` (64,9 MB) | Tab Actions |
-| Firebase staging | Proyek `temancerita-f598b`, aplikasi Android `com.temanceritaa.app.uji` ("TemanCerita Uji") sudah terdaftar | Firebase console → Project settings |
-| Secret GitHub | `TC_KEYSTORE_BASE64`, `TC_KEY_ALIAS`, `TC_KEY_PASSWORD`, `TC_STORE_PASSWORD`, `TC_UJI_GOOGLE_SERVICES` sudah ada | Settings → Secrets → Actions |
-| Push di APK uji | Build #13 tidak lagi memunculkan peringatan "TC_UJI_GOOGLE_SERVICES belum diisi", jadi konfigurasi Firebase uji ikut masuk ke APK | Anotasi build #13 |
-| Firebase produksi | Proyek lain (`temancerita-e09c5`). Workflow menolak konfigurasi ini untuk varian uji | `.github/workflows/build-aplikasi.yml` |
+### 11 Des 2026: serah terima dari link share
+- Membaca seluruh chat dari link share Oka (dari perbaikan refund #3337 sampai booking terjadwal dan pertanyaan kunci situs uji).
+- Membuat dokumen konteks `TemanCerita-konteks-tim.md`: gambaran sistem, branch & build, fitur yang sudah live di website, aturan bisnis yang diputuskan Oka, dan pekerjaan terbuka. Disimpan di Project Claude chat ini, tidak di repo.
+- Clone repo (baca saja) dan mencocokkan isi chat dengan branch `main`, `uji-retensi`, `uji-tahap1`, `uji-contoh-suara`. Hasilnya cocok.
+- **Temuan keamanan:** App Certificate Agora tertulis jelas di link share chat yang bisa dibuka publik. Sudah disampaikan ke Kautsar agar Oka mengganti (rotate) certificate di konsol Agora, memasang yang baru di admin, dan berhenti membagikan link itu.
 
-## Belum bisa saya pastikan
+### 12 Des 2026: cek posisi terbaru
+- Menemukan branch baru `uji-fitur-bayar` (Midtrans QRIS, bayar saldo langsung terpotong, tip, perpanjang sesi, mood harian, layar perkenalan, dashboard talent baru). Ditambahkan ke dokumen konteks.
+- Mengecek Firebase staging `temancerita-f598b`: aplikasi `com.temanceritaa.app.uji` sudah terdaftar. Proyek ini terpisah dari Firebase produksi (`temancerita-e09c5`).
+- Saat itu secret `TC_UJI_GOOGLE_SERVICES` belum ada. Memberi Kautsar langkah: isi secret dari `google-services.json` aplikasi uji, buat service account key dan pasang sendiri di admin situs uji (Pengaturan → Aplikasi HP → Notifikasi HP), lalu hapus file key-nya.
 
-Saya tidak punya akses ke hPanel atau kunci situs uji, jadi hal-hal ini belum terverifikasi:
+### 14 Des 2026: cek ulang dan catatan ini
+- Secret `TC_UJI_GOOGLE_SERVICES` sekarang sudah ada di repo.
+- Build Actions #13 (`uji-fitur-bayar` @ `3007c5c`, versi 2.6.0 UJI) sukses, tanpa peringatan Firebase. Artinya konfigurasi notifikasi uji sudah ikut masuk ke APK.
+- Membuat file ini.
 
-1. Apakah kunci service account FCM staging (`temancerita-f598b`) sudah dipasang di admin situs uji (Pengaturan → Aplikasi HP → Notifikasi HP). Tanpa ini, server uji tidak bisa mengirim notifikasi walaupun APK-nya sudah siap.
-2. Apakah kunci Agora sudah diisi di admin situs uji (untuk tes telepon).
-3. Apakah kode `uji-fitur-bayar` terbaru (Midtrans, tip, perpanjang sesi, mood) sudah disalin ke folder `public_html/uji`.
-4. Apakah App Certificate Agora sudah di-rotate. Certificate lama sempat terlihat di link share chat publik.
+## Yang belum bisa dipastikan dari chat ini
 
-## Langkah berikutnya yang saya sarankan
+Chat ini tidak punya akses hPanel, admin situs uji, maupun izin push dari sesi kerja. Jadi hal-hal ini belum terverifikasi:
 
-1. Oka atau tim mengecek 4 poin di atas di hPanel atau admin situs uji.
-2. Pasang APK dari build #13 di 2 HP (customer + talent), lalu tes: booking, QRIS Midtrans sandbox, bayar saldo, tip, perpanjang sesi, notifikasi, chat, telepon.
-3. Catat hasil tes di `PROGRES.md` bagian Log kerja.
-4. Setelah lulus dan Oka setuju, baru rencanakan merge ke `main` dan deploy ke website asli.
+1. Kunci service account FCM staging sudah dipasang di admin situs uji atau belum.
+2. Kunci Agora sudah diisi di admin situs uji atau belum.
+3. Kode `uji-fitur-bayar` terbaru sudah disalin ke `public_html/uji` atau belum.
+4. App Certificate Agora sudah di-rotate atau belum.
 
 ## Catatan untuk Claude berikutnya
 
-- Akun Claude kedua ini hanya bisa membaca repo. Tidak punya izin push dari sesi kerja dan tidak punya akses hPanel. File ini dibuat lewat GitHub web di browser akun `okaadabi-lab`.
-- Konteks lengkap proyek (aturan bisnis, keputusan Oka, riwayat fitur web) tersimpan di Project Claude tim Kautsar, file `TemanCerita-konteks-tim.md`.
-- Kalau ada yang bertentangan antara file ini dan `PROGRES.md`, ikuti yang tanggalnya lebih baru, lalu cek ulang di GitHub.
+- Chat ini hanya bisa membaca repo. File ini dibuat lewat GitHub web di browser akun `okaadabi-lab`.
+- Kalau ada yang bertentangan dengan `PROGRES.md`, ikuti yang tanggalnya lebih baru, lalu cek ulang di GitHub.
