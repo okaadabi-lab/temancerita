@@ -16,8 +16,9 @@ Terakhir diperbarui: 14 Des 2026, 15.00 WIB.
 ## Posisi sekarang
 
 - Pemilik: Oka. Website `temanceritaa.com` (PHP/MySQL, Hostinger) + aplikasi Android Flutter.
+- **14 Des 15.17: 2.7.0 sudah di `main` dan terpasang di website asli** (persetujuan Oka). Backup Hostinger 14 Des 15.10 (file + database); paket rollback `public_html/cadangan/rollback-produksi-sebelum-2.7.0.zip` (isi persis server sebelum deploy; file baru di 2.7.0 tidak ada di paket itu).
 - **Branch kerja aktif: `uji-call-gambar`** (dibuat 14 Des dari `uji-fitur-bayar` `0bcbbb3`). Berisi semua fitur `uji-fitur-bayar` + perbaikan 14 Des (lihat log). Aplikasi 2.7.0.
-- `main` belum berubah sejak `6ca146e` (9 Des). Website asli dan database produksi belum disentuh fitur baru.
+- Tabel baru di database produksi dibuat otomatis oleh kode saat fitur pertama dipakai (fungsi `*_siap`). Cron produksi `cron/kirim-antrean.php` tiap 5 menit sudah ikut menjalankan booking dan cek Midtrans.
 - Branch lama (sudah tergabung ke `uji-fitur-bayar`): `uji-retensi`, `uji-tahap1`, `uji-contoh-suara`.
 - Situs uji: `uji.temanceritaa.com` → folder `public_html/uji`, database terpisah `u803244396_tcuji`. Dilindungi kunci situs uji (`TC_UJI_KUNCI` di `public_html/uji/includes/uji-kunci.php`, jangan ditulis di sini).
 - Aplikasi uji: `com.temanceritaa.app.uji` ("TemanCerita UJI"), bisa dipasang berdampingan dengan aplikasi asli. Build lewat GitHub Actions `build-aplikasi.yml` (branch selain main otomatis varian uji). Firebase uji: proyek staging `temancerita-f598b` lewat secret `TC_UJI_GOOGLE_SERVICES`.
@@ -53,7 +54,7 @@ Terakhir diperbarui: 14 Des 2026, 15.00 WIB.
 3. Hapus berkas kunci service account Firebase yang masih ada di folder Downloads Oka.
 4. Tes di HP sungguhan dengan APK uji terbaru: booking, QRIS Midtrans (mode sandbox), tip, perpanjang sesi, notifikasi, call.
 5. Persiapan Google Play: perbarui kebijakan privasi (contoh suara, mood harian).
-6. Setelah semua lulus dan Oka setuju: rencana merge ke `main` dan deploy ke website asli.
+6. ~~Merge ke `main` dan deploy website asli~~ selesai 14 Des. Berikutnya: akun Google Play (pribadi, dibuat Oka), closed test 12 tester × 14 hari, lalu produksi. Panduan: dokumen "Rilis TemanCerita ke Google Play".
 
 ## Menunggu keputusan Oka
 
@@ -75,6 +76,10 @@ Terakhir diperbarui: 14 Des 2026, 15.00 WIB.
 ---
 
 ## Log kerja (terbaru di atas)
+
+### 14 Des 2026 (sore)
+- Deploy 2.7.0 ke website asli: sebelum deploy, isi server dibandingkan dengan git (root, includes, admin, cron sama dengan `main`; `api` sama dengan commit `48c31b9`, jadi tidak ada perubahan langsung di server yang hilang). `cron/nav-hitung.json` dan berkas konfigurasi tidak disentuh. Setelah deploy dicek: beranda, API, 9 halaman admin, cron tanpa galat, filter versi Play bekerja.
+- Test Kesetiaan ikut disembunyikan di versi Play (keputusan Oka). Akun Play: pribadi.
 
 ### 14 Des 2026 (siang)
 - Cek situs uji: kunci FCM staging & Agora terpasang, kode `uji-fitur-bayar` sudah di `public_html/uji`. Folder `tests` di situs uji diperbarui (40 → 59 berkas).
