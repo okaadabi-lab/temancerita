@@ -2,11 +2,12 @@
 /**
  * Versi Google Play (14 Des 2026). Aplikasi yang diunggah ke Play Store
  * mengirim header X-TC-Toko: play. Layanan yang berisiko dianggap layanan
- * pendamping oleh Google (Pacar Virtual dan Rental Pacar / ketemu langsung)
+ * pendamping atau menipu pihak ketiga oleh Google (Pacar Virtual, Test
+ * Kesetiaan, dan Rental Pacar / ketemu langsung)
  * tidak ditampilkan dan tidak bisa dipesan dari versi itu. Website dan APK
  * yang dipasang langsung tidak berubah.
  */
-const API_LAYANAN_TANPA_PLAY = ['pacar_virtual'];
+const API_LAYANAN_TANPA_PLAY = ['pacar_virtual', 'test_kesetiaan'];
 
 function api_toko_play(): bool
 {

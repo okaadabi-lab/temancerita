@@ -16,6 +16,7 @@ cek('APK biasa: simpan layanan apa adanya', api_gabung_layanan_tersembunyi(['cha
 $_SERVER['HTTP_X_TC_TOKO'] = 'Play';
 cek('versi Play dikenali', api_toko_play());
 cek('versi Play: Pacar Virtual disembunyikan', api_saring_layanan(['chat', 'pacar_virtual', 'video_call']) === ['chat', 'video_call']);
+cek('versi Play: Test Kesetiaan disembunyikan', api_saring_layanan(['test_kesetiaan', 'mabar']) === ['mabar']);
 cek('versi Play: layanan tersembunyi talent tidak terhapus saat menyimpan',
     api_gabung_layanan_tersembunyi(['chat', 'voice_call'], ['chat', 'pacar_virtual']) === ['chat', 'voice_call', 'pacar_virtual']);
 cek('versi Play: tidak bisa menambah layanan tersembunyi', api_gabung_layanan_tersembunyi(['chat', 'pacar_virtual'], ['chat']) === ['chat']);
