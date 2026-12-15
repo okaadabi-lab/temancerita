@@ -24,6 +24,9 @@
 const CONTOH_SUARA_MIN_DETIK = 15;
 const CONTOH_SUARA_MAKS_DETIK = 30;
 const CONTOH_SUARA_MAKS_BYTE = 1572864; // 1,5 MB; 30 detik AAC 64 kbps sekitar 250 KB
+/* 15 Des 2026 (keputusan oka): talent boleh punya sampai 3 contoh suara.
+   Yang dihitung: yang tampil + yang menunggu ditinjau. */
+const CONTOH_SUARA_MAKS_JUMLAH = 3;
 const CONTOH_SUARA_ALASAN = [
     'kontak'     => 'Menyebut nomor HP, WhatsApp, atau kontak pribadi',
     'sosmed'     => 'Menyebut akun media sosial',
@@ -104,23 +107,25 @@ function cs_hapus_berkas(?string $nama): void
 /** Baris terbaru per status untuk satu talent. */
 function cs_milik(PDO $pdo, int $talentId): array
 {
-    $hasil = ['disetujui' => null, 'menunggu' => null, 'ditolak' => null];
+    $hasil = ['disetujui' => null, 'menunggu' => null, 'ditolak' => null, 'daftar' => []];
     if (!cs_siap($pdo)) {
         return $hasil;
     }
     $st = $pdo->prepare("SELECT * FROM contoh_suara WHERE talent_id = ? AND status IN ('disetujui', 'menunggu', 'ditolak') ORDER BY id DESC");
     $st->execute([$talentId]);
-    foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
+    $st2 = $st->fetchAll(PDO::FETCH_ASSOC);
+    foreach ($st2 as $r) {
         if ($hasil[$r['status']] === null) {
             $hasil[$r['status']] = $r;
         }
     }
+    /* Semua yang tampil dan menunggu (maks 3), terbaru dulu. */
+    $hasil['daftar'] = array_values(array_filter($st2 ?? [], static fn ($r) => in_array($r['status'], ['disetujui', 'menunggu'], true)));
     /* Penolakan lama yang sudah disusul kiriman baru tidak perlu ditampilkan. */
-    if ($hasil['ditolak'] && $hasil['menunggu'] && (int) $hasil['menunggu']['id'] > (int) $hasil['ditolak']['id']) {
-        $hasil['ditolak'] = null;
-    }
-    if ($hasil['ditolak'] && $hasil['disetujui'] && (int) $hasil['disetujui']['id'] > (int) $hasil['ditolak']['id']) {
-        $hasil['ditolak'] = null;
+    foreach ($hasil['daftar'] as $r) {
+        if ($hasil['ditolak'] && (int) $r['id'] > (int) $hasil['ditolak']['id']) {
+            $hasil['ditolak'] = null;
+        }
     }
     return $hasil;
 }
@@ -149,6 +154,11 @@ function cs_kirim(PDO $pdo, int $talentId, array $f, int $durasi): array
     if (substr($kepala, 4, 4) !== 'ftyp') {
         return ['ok' => false, 'pesan' => 'Format rekaman tidak dikenali.'];
     }
+    $ada = $pdo->prepare("SELECT COUNT(*) FROM contoh_suara WHERE talent_id = ? AND status IN ('disetujui', 'menunggu')");
+    $ada->execute([$talentId]);
+    if ((int) $ada->fetchColumn() >= CONTOH_SUARA_MAKS_JUMLAH) {
+        return ['ok' => false, 'pesan' => 'Kamu sudah punya ' . CONTOH_SUARA_MAKS_JUMLAH . ' contoh suara. Hapus salah satu dulu sebelum merekam yang baru.'];
+    }
     $nama = 't' . $talentId . '_' . bin2hex(random_bytes(12)) . '.m4a';
     $dir = cs_folder();
     if (!is_dir($dir) || !move_uploaded_file((string) $f['tmp_name'], $dir . '/' . $nama)) {
@@ -156,13 +166,6 @@ function cs_kirim(PDO $pdo, int $talentId, array $f, int $durasi): array
     }
     @chmod($dir . '/' . $nama, 0640);
 
-    /* Satu rekaman menunggu saja: kiriman baru menggantikan yang menunggu. */
-    $lama = $pdo->prepare("SELECT id, berkas FROM contoh_suara WHERE talent_id = ? AND status = 'menunggu'");
-    $lama->execute([$talentId]);
-    foreach ($lama->fetchAll(PDO::FETCH_ASSOC) as $l) {
-        $pdo->prepare("UPDATE contoh_suara SET status = 'diganti', berkas = NULL WHERE id = ?")->execute([(int) $l['id']]);
-        cs_hapus_berkas($l['berkas']);
-    }
     $pdo->prepare("INSERT INTO contoh_suara (talent_id, berkas, durasi, ukuran, status, dibuat_pada) VALUES (?, ?, ?, ?, 'menunggu', ?)")
         ->execute([$talentId, $nama, $durasi, $ukuran, cs_kini()]);
     $id = (int) $pdo->lastInsertId();
@@ -170,14 +173,17 @@ function cs_kirim(PDO $pdo, int $talentId, array $f, int $durasi): array
     return ['ok' => true, 'pesan' => null, 'id' => $id];
 }
 
-/** Talent menarik contoh suaranya: yang tampil dan yang menunggu berhenti disajikan. */
-function cs_tarik(PDO $pdo, int $talentId): int
+/**
+ * Talent menarik contoh suaranya. Dengan $id: hanya rekaman itu. Tanpa $id
+ * (aplikasi lama): semua yang tampil dan menunggu berhenti disajikan.
+ */
+function cs_tarik(PDO $pdo, int $talentId, int $id = 0): int
 {
     if (!cs_siap($pdo)) {
         return 0;
     }
-    $st = $pdo->prepare("SELECT id, berkas FROM contoh_suara WHERE talent_id = ? AND status IN ('disetujui', 'menunggu')");
-    $st->execute([$talentId]);
+    $st = $pdo->prepare("SELECT id, berkas FROM contoh_suara WHERE talent_id = ? AND status IN ('disetujui', 'menunggu')" . ($id > 0 ? ' AND id = ?' : ''));
+    $st->execute($id > 0 ? [$talentId, $id] : [$talentId]);
     $n = 0;
     foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
         $pdo->prepare("UPDATE contoh_suara SET status = 'ditarik', berkas = NULL WHERE id = ?")->execute([(int) $r['id']]);
@@ -213,13 +219,8 @@ function cs_tinjau(PDO $pdo, int $id, string $aksi, string $admin, string $alasa
         if ($up->rowCount() !== 1) {
             return ['ok' => false, 'pesan' => 'Rekaman ini baru saja berubah.'];
         }
-        /* Versi lama yang disetujui digantikan sekarang, bukan saat dikirim. */
-        $lama = $pdo->prepare("SELECT id, berkas FROM contoh_suara WHERE talent_id = ? AND status = 'disetujui' AND id <> ?");
-        $lama->execute([$talentId, $id]);
-        foreach ($lama->fetchAll(PDO::FETCH_ASSOC) as $l) {
-            $pdo->prepare("UPDATE contoh_suara SET status = 'diganti', berkas = NULL WHERE id = ?")->execute([(int) $l['id']]);
-            cs_hapus_berkas($l['berkas']);
-        }
+        /* Sejak 15 Des 2026 talent boleh punya sampai 3 rekaman, jadi yang
+           lama tidak lagi digantikan. Batasnya dijaga saat mengirim. */
         cs_push($pdo, $talentId, 'Contoh suara disetujui', 'Contoh suaramu sudah tampil di profil. Customer bisa mendengarkannya sebelum memesan.');
         return ['ok' => true, 'pesan' => null];
     }
@@ -247,21 +248,34 @@ function cs_tinjau(PDO $pdo, int $id, string $aksi, string $admin, string $alasa
  * Syaratnya sama dengan profil yang tampil: disetujui admin, aktif, tidak
  * diarsip. Profil yang dinonaktifkan otomatis berhenti menyajikannya.
  */
-function cs_publik(PDO $pdo, int $talentId): ?array
+function cs_publik(PDO $pdo, int $talentId, int $id = 0): ?array
+{
+    foreach (cs_publik_daftar($pdo, $talentId) as $r) {
+        if ($id <= 0 || (int) $r['id'] === $id) {
+            return $r;
+        }
+    }
+    return null;
+}
+
+/** Semua contoh suara yang boleh diputar customer (maks 3), terbaru dulu. */
+function cs_publik_daftar(PDO $pdo, int $talentId): array
 {
     if (!cs_siap($pdo)) {
-        return null;
+        return [];
     }
     $st = $pdo->prepare("SELECT c.* FROM contoh_suara c JOIN talents t ON t.id = c.talent_id
         WHERE c.talent_id = ? AND c.status = 'disetujui' AND c.berkas IS NOT NULL
           AND t.is_approved = 1 AND t.is_active = 1 AND t.arsip_pada IS NULL
-        ORDER BY c.id DESC LIMIT 1");
+        ORDER BY c.id DESC LIMIT " . CONTOH_SUARA_MAKS_JUMLAH);
     $st->execute([$talentId]);
-    $r = $st->fetch(PDO::FETCH_ASSOC);
-    if (!$r || !is_file(cs_folder() . '/' . basename((string) $r['berkas']))) {
-        return null;
+    $hasil = [];
+    foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
+        if (is_file(cs_folder() . '/' . basename((string) $r['berkas']))) {
+            $hasil[] = $r;
+        }
     }
-    return $r;
+    return $hasil;
 }
 
 /** Kirim berkas audio lalu selesai. */

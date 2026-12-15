@@ -13,6 +13,7 @@ require_once __DIR__ . '/includes/level.php';
 require_once __DIR__ . '/includes/saldo.php';
 require_once __DIR__ . '/includes/profil.php';
 require_once __DIR__ . '/includes/online.php';
+require_once __DIR__ . '/includes/galeri.php';
 
 $pdo = temancerita_db();
 require_talent_login();
@@ -49,6 +50,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             flash_set('error', $u['error']);
         }
         redirect('dashboard-talent.php#identitas');
+    }
+
+    /* Galeri foto, maks 5 termasuk foto utama (15 Des 2026). */
+    if (in_array($action, ['galeri_tambah', 'galeri_hapus', 'galeri_utama'], true)) {
+        if ($action === 'galeri_tambah') {
+            $g = galeri_tambah($pdo, $talent, 'galeri_foto');
+            flash_set($g['ok'] ? 'success' : 'error', $g['ok'] ? 'Foto ditambahkan ke profilmu.' : (string) $g['error']);
+        } elseif ($action === 'galeri_hapus') {
+            galeri_hapus($pdo, (int) $talent['id'], (int) ($_POST['foto_id'] ?? 0));
+            flash_set('success', 'Foto dihapus.');
+        } else {
+            galeri_jadikan_utama($pdo, $talent, (int) ($_POST['foto_id'] ?? 0));
+            flash_set('success', 'Foto utama diganti.');
+        }
+        redirect('dashboard-talent.php#profil');
     }
 
     if ($action === 'update_profile') {
@@ -1682,6 +1698,31 @@ function dt_ikon(string $nama): string
                         <div class="form-group"><label>Ceritakan dirimu</label><textarea name="bio" required rows="4"><?= e($talent['bio']) ?></textarea></div>
                         <button type="submit" class="btn btn-primary">Simpan profil</button>
                     </form>
+                </div>
+
+                <?php $galeriTambahan = galeri_tambahan($pdo, (int) $talent['id']); $galeriSisa = galeri_sisa($pdo, $talent); ?>
+                <div class="kartu lebar">
+                    <h3>Foto lain di profil</h3>
+                    <p class="ket">Maksimal <?= GALERI_MAKS ?> foto termasuk foto profil. Customer bisa menggeser foto-foto ini di profilmu. Jangan pasang foto yang memperlihatkan nomor HP, akun media sosial, atau foto orang lain.</p>
+                    <div style="display:flex;flex-wrap:wrap;gap:12px;margin:10px 0 14px">
+                        <?php foreach ($galeriTambahan as $gf): ?>
+                            <div style="width:110px;text-align:center">
+                                <img src="<?= e($gf['jalur']) ?>" alt="" style="width:110px;height:138px;object-fit:cover;border-radius:12px;display:block">
+                                <form method="post" style="margin-top:6px"><?= csrf_field() ?><input type="hidden" name="action" value="galeri_utama"><input type="hidden" name="foto_id" value="<?= (int) $gf['id'] ?>"><button class="btn btn-sm" style="width:100%">Jadikan utama</button></form>
+                                <form method="post" style="margin-top:4px" onsubmit="return confirm('Hapus foto ini?')"><?= csrf_field() ?><input type="hidden" name="action" value="galeri_hapus"><input type="hidden" name="foto_id" value="<?= (int) $gf['id'] ?>"><button class="btn btn-sm" style="width:100%">Hapus</button></form>
+                            </div>
+                        <?php endforeach; ?>
+                        <?php if (!$galeriTambahan): ?><p class="ket" style="margin:0">Belum ada foto tambahan.</p><?php endif; ?>
+                    </div>
+                    <?php if ($galeriSisa > 0): ?>
+                        <form method="post" enctype="multipart/form-data" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+                            <?= csrf_field() ?><input type="hidden" name="action" value="galeri_tambah">
+                            <input type="file" name="galeri_foto" accept="image/png,image/jpeg,image/webp" required>
+                            <button type="submit" class="btn btn-primary">Tambah foto (sisa <?= $galeriSisa ?>)</button>
+                        </form>
+                    <?php else: ?>
+                        <p class="ket">Sudah <?= GALERI_MAKS ?> foto. Hapus salah satu kalau mau mengganti.</p>
+                    <?php endif; ?>
                 </div>
 
                 <div class="kartu">

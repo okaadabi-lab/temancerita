@@ -108,6 +108,21 @@ try {
 }
 
 $foto = $t['photo_path'] ? '/' . ltrim(foto_kecil((string) $t['photo_path']), '/') : '';
+
+/* 15 Des 2026: galeri foto (maks 5), contoh suara (maks 3), top contributor. */
+$galeri = $suara = $kontributor = [];
+try {
+    require_once __DIR__ . '/includes/galeri.php';
+    foreach (galeri_semua($pdo, $t) as $g) {
+        $galeri[] = '/' . ltrim(foto_kecil($g), '/');
+    }
+    require_once __DIR__ . '/includes/contoh-suara.php';
+    $suara = cs_publik_daftar($pdo, $id);
+    require_once __DIR__ . '/includes/kontributor.php';
+    $kontributor = kontributor_top($pdo, $id);
+} catch (Throwable $e) {
+    error_log('[profil] tambahan: ' . $e->getMessage());
+}
 $tarifTeks = ($mulai['beda'] ? 'mulai ' : '') . $mulai['teks'];
 $daftarLayanan = array_map(static fn ($k) => service_label($k, false), $svc);
 if ($offline && !tc_aplikasi()) { $daftarLayanan[] = 'Rental Pacar'; }
@@ -143,6 +158,13 @@ require_once __DIR__ . '/includes/header.php';
                 <?php endif; ?>
                 <span class="profil-status<?= $online ? ' on' : '' ?>"><?= $online ? 'Online sekarang' : e($ringkasJadwal !== '' ? $ringkasJadwal : 'Jadwal menyesuaikan') ?></span>
             </div>
+            <?php if (count($galeri) > 1): ?>
+                <div class="profil-galeri" aria-label="Foto lain">
+                    <?php foreach ($galeri as $i => $g): ?>
+                        <button type="button" class="<?= $i === 0 ? 'aktif' : '' ?>" data-foto="<?= e($g) ?>" aria-label="Foto <?= $i + 1 ?>"><img src="<?= e($g) ?>" alt="" width="64" height="80" loading="lazy"></button>
+                    <?php endforeach; ?>
+                </div>
+            <?php endif; ?>
 
             <div class="profil-isi">
                 <div class="profil-merek">TemanCerita</div>
@@ -183,6 +205,29 @@ require_once __DIR__ . '/includes/header.php';
             </div>
         </div>
 
+        <?php if ($suara || $kontributor): ?>
+            <div class="profil-tambahan">
+                <?php if ($suara): ?>
+                    <div class="profil-kotak">
+                        <h2>Dengar suaranya</h2>
+                        <?php foreach ($suara as $i => $r): ?>
+                            <div class="profil-suara"><span>Suara <?= $i + 1 ?> · <?= (int) $r['durasi'] ?> detik</span><audio controls preload="none" src="/api/talent/<?= $id ?>/contoh-suara?id=<?= (int) $r['id'] ?>"></audio></div>
+                        <?php endforeach; ?>
+                    </div>
+                <?php endif; ?>
+                <?php if ($kontributor): ?>
+                    <div class="profil-kotak">
+                        <h2>Top contributor bulan ini</h2>
+                        <ol class="profil-kontributor">
+                            <?php foreach ($kontributor as $k): ?>
+                                <li><b>#<?= (int) $k['peringkat'] ?></b> <?= e($k['nama']) ?></li>
+                            <?php endforeach; ?>
+                        </ol>
+                    </div>
+                <?php endif; ?>
+            </div>
+        <?php endif; ?>
+
         <?php if ($ulasan): ?>
             <div class="profil-ulasan">
                 <h2>Kata customer</h2>
@@ -200,7 +245,31 @@ require_once __DIR__ . '/includes/header.php';
     </div>
 </section>
 
+<style>
+.profil-galeri{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;}
+.profil-galeri button{padding:0;border:2px solid transparent;border-radius:12px;overflow:hidden;background:none;cursor:pointer;width:64px;height:80px;}
+.profil-galeri button.aktif{border-color:#FFD166;}
+.profil-galeri img{width:100%;height:100%;object-fit:cover;display:block;}
+.profil-tambahan{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));margin-top:40px;}
+.profil-kotak{background:rgba(255,255,255,.05);border:1px solid #2A4FA8;border-radius:18px;padding:18px;}
+.profil-kotak h2{font-family:'DM Serif Display',Georgia,serif;font-weight:400;font-size:22px;color:#FFFFFF;margin:0 0 12px;}
+.profil-suara{display:flex;flex-direction:column;gap:6px;margin-bottom:10px;color:#C9D6F5;font-size:13px;}
+.profil-suara audio{width:100%;height:36px;}
+.profil-kontributor{list-style:none;margin:0;padding:0;display:grid;gap:8px;color:#E6ECFA;}
+.profil-kontributor b{color:#FFD166;margin-right:6px;}
+</style>
 <script>
+(function () {
+    var utama = document.querySelector('.profil-foto img');
+    document.querySelectorAll('.profil-galeri button').forEach(function (b) {
+        b.addEventListener('click', function () {
+            if (!utama) return;
+            utama.src = b.getAttribute('data-foto');
+            document.querySelectorAll('.profil-galeri button').forEach(function (x) { x.classList.remove('aktif'); });
+            b.classList.add('aktif');
+        });
+    });
+})();
 (function () {
     var b = document.getElementById('profilBagikan');
     if (!b) return;

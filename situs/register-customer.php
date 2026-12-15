@@ -37,9 +37,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($password !== $passwordConfirm) {
         $errors[] = 'Konfirmasi password tidak sama.';
     }
+    /* 15 Des 2026: persetujuan 18+ dan S&K wajib dicentang, bukan hanya
+       kalimat di bawah tombol. */
+    if (empty($_POST['setuju'])) {
+        $errors[] = 'Centang dulu pernyataan 18 tahun ke atas dan persetujuan Syarat & Ketentuan serta Kebijakan Privasi.';
+    }
 
-    $result = register_customer($pdo, $old['name'], $old['email'], $old['phone'], $password);
+    /* Akun hanya dibuat kalau tidak ada galat lain (dulu tetap dibuat walau
+       konfirmasi sandi salah atau pendaftaran sedang dibatasi). */
+    $result = empty($errors)
+        ? register_customer($pdo, $old['name'], $old['email'], $old['phone'], $password)
+        : ['success' => false, 'errors' => []];
     $errors = array_merge($errors, $result['errors']);
+    if (empty($errors) && $result['success']) {
+        security_log($pdo, 'setuju_daftar', 'customer:' . strtolower(trim((string) $old['email'])), 'daftar web, 18+, S&K, privasi');
+    }
 
     if (empty($errors) && $result['success']) {
         $newId = (int) $pdo->lastInsertId();
@@ -116,7 +128,10 @@ require_once __DIR__ . '/includes/header.php';
                         <input type="password" name="password_confirm" placeholder="Ulangi password" required minlength="8">
                     </div>
                 </div>
-                <p style="font-size:13px;line-height:1.6;margin:4px 0 14px;opacity:.85;">Dengan mendaftar, kamu menyatakan sudah berusia <strong>18 tahun ke atas</strong> dan setuju dengan <a href="kebijakan-privasi.php">kebijakan privasi</a> TemanCerita.</p>
+                <label style="display:flex;gap:10px;align-items:flex-start;font-size:13.5px;line-height:1.6;margin:4px 0 14px;cursor:pointer;">
+                    <input type="checkbox" name="setuju" value="1" required style="width:18px;height:18px;margin-top:3px;flex:none;" <?= !empty($_POST['setuju']) ? 'checked' : '' ?>>
+                    <span>Saya berusia <strong>18 tahun ke atas</strong> dan setuju dengan <a href="syarat-ketentuan.php" target="_blank" rel="noopener">Syarat &amp; Ketentuan</a> serta <a href="kebijakan-privasi.php" target="_blank" rel="noopener">Kebijakan Privasi</a> TemanCerita.</span>
+                </label>
                 <button type="submit" class="btn btn-primary btn-block btn-lg">Daftar Sekarang</button>
             </form>
             <p class="form-footer-link">Sudah punya akun? <a href="masuk.php">Masuk di sini</a></p>

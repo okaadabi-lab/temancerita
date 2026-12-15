@@ -574,3 +574,42 @@ function rute_apl_mood_simpan(): void
     rute_apl_mood();
 }
 
+/**
+ * POST /aplikasi/galat  {pesan, tumpukan, versi, perangkat}  (15 Des 2026)
+ *
+ * Laporan crash dari aplikasi. Tidak wajib masuk (crash bisa terjadi
+ * sebelum masuk), tapi dibatasi per IP. Jenis galat baru dikabarkan ke
+ * Telegram admin, paling banyak satu kabar per jenis.
+ */
+function rute_aplikasi_galat(): void
+{
+    api_rem('galat_apl', 30, 3600);
+    $pdo = api_db();
+    $sesi = null;
+    try { $sesi = api_masuk_opsional(); } catch (Throwable $e) {}
+
+    $pesan = api_teks('pesan');
+    if ($pesan === '') { api_jawab(['tersimpan' => false]); }
+    $baru = apl_galat_simpan(
+        $pdo,
+        $pesan,
+        api_teks('tumpukan'),
+        api_teks('versi', (string) ($_SERVER['HTTP_X_TC_APP'] ?? '')),
+        api_teks('perangkat'),
+        (string) ($sesi['peran'] ?? ''),
+        isset($sesi['id']) ? (int) $sesi['id'] : null
+    );
+    if ($baru) {
+        if (random_int(1, 20) === 1) { apl_galat_rapikan($pdo); }
+        try {
+            require_once __DIR__ . '/../includes/telegram.php';
+            tg_kirim($pdo, '🐞 <b>Galat baru di aplikasi</b> ' . htmlspecialchars(api_teks('versi'), ENT_QUOTES, 'UTF-8') . "\n"
+                . htmlspecialchars(mb_substr(apl_galat_bersihkan($pesan), 0, 300), ENT_QUOTES, 'UTF-8')
+                . "\nLihat: Admin → Galat aplikasi");
+        } catch (Throwable $e) {
+            error_log('[galat apl] telegram: ' . $e->getMessage());
+        }
+    }
+    api_jawab(['tersimpan' => true]);
+}
+

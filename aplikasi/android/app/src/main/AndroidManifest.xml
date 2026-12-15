@@ -1,4 +1,5 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
@@ -15,6 +16,21 @@
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
+    <!-- Izin yang ikut terbawa pustaka tapi tidak dipakai aplikasi (15 Des 2026).
+         Dibuang supaya tidak perlu dijelaskan di Google Play:
+         - READ_PHONE_STATE dan berbagi layar: dari Agora. Aplikasi tidak
+           membaca status telepon dan tidak punya fitur berbagi layar.
+         - AD_ID: dari Facebook SDK. Login Facebook tidak butuh ID iklan. -->
+    <uses-permission android:name="android.permission.READ_PHONE_STATE" tools:node="remove" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" tools:node="remove" />
+    <uses-permission android:name="com.google.android.gms.permission.AD_ID" tools:node="remove" />
+    <!-- Juga dari Facebook SDK: atribusi iklan (Privacy Sandbox) dan install
+         referrer. Tidak dipakai; kami tidak memasang iklan di aplikasi. -->
+    <uses-permission android:name="android.permission.ACCESS_ADSERVICES_ATTRIBUTION" tools:node="remove" />
+    <uses-permission android:name="android.permission.ACCESS_ADSERVICES_AD_ID" tools:node="remove" />
+    <uses-permission android:name="android.permission.ACCESS_ADSERVICES_CUSTOM_AUDIENCE" tools:node="remove" />
+    <uses-permission android:name="android.permission.ACCESS_ADSERVICES_TOPICS" tools:node="remove" />
+    <uses-permission android:name="com.google.android.finsky.permission.BIND_GET_INSTALL_REFERRER_SERVICE" tools:node="remove" />
     <application
         android:label="@string/app_name"
         android:name="${applicationName}"
@@ -51,6 +67,35 @@
             android:foregroundServiceType="microphone|camera"
             android:stopWithTask="true"
             android:exported="false" />
+        <!-- Berbagi layar Agora: tidak dipakai, dibuang bersama izinnya. -->
+        <activity android:name="io.agora.rtc2.extensions.MediaProjectionMgr$LocalScreenCaptureAssistantActivity" tools:node="remove" />
+        <service android:name="io.agora.rtc2.extensions.MediaProjectionMgr$LocalScreenSharingService" tools:node="remove" />
+
+        <!-- Masuk dengan Facebook (15 Des 2026). App ID dan Client Token diisi
+             saat build dari GitHub (TC_FB_APP_ID, TC_FB_CLIENT_TOKEN). Kalau
+             kosong, tombol Facebook disembunyikan di aplikasi.
+             Pencatatan event otomatis dan ID iklan Facebook dimatikan:
+             SDK ini hanya dipakai untuk login. -->
+        <meta-data android:name="com.facebook.sdk.ApplicationId" android:value="@string/facebook_app_id" />
+        <meta-data android:name="com.facebook.sdk.ClientToken" android:value="@string/facebook_client_token" />
+        <meta-data android:name="com.facebook.sdk.AutoLogAppEventsEnabled" android:value="false" />
+        <meta-data android:name="com.facebook.sdk.AdvertiserIDCollectionEnabled" android:value="false" />
+        <meta-data android:name="com.facebook.sdk.AutoInitEnabled" android:value="true" />
+        <activity
+            android:name="com.facebook.FacebookActivity"
+            android:configChanges="keyboard|keyboardHidden|screenLayout|screenSize|orientation"
+            android:label="@string/app_name" />
+        <activity
+            android:name="com.facebook.CustomTabActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="@string/fb_login_protocol_scheme" />
+            </intent-filter>
+        </activity>
+
         <meta-data android:name="com.google.firebase.messaging.default_notification_channel_id" android:value="umum" />
         <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/ic_notif" />
         <meta-data android:name="com.google.firebase.messaging.default_notification_color" android:resource="@color/notif" />
@@ -66,6 +111,7 @@
 
          In particular, this is used by the Flutter engine in io.flutter.plugin.text.ProcessTextPlugin. -->
     <queries>
+        <provider android:authorities="com.facebook.katana.provider.PlatformProvider" />
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>

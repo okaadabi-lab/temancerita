@@ -97,9 +97,25 @@ class Sesi extends ChangeNotifier {
     await _terima(d);
   }
 
-  Future<void> daftar(String nama, String email, String hp, String sandi) async {
-    final d = await Api.i.post('auth/daftar', {'nama': nama.trim(), 'email': email.trim(), 'hp': hp.trim(), 'password': sandi});
+  Future<void> daftar(String nama, String email, String hp, String sandi, {bool setuju = false}) async {
+    final d = await Api.i.post('auth/daftar', {'nama': nama.trim(), 'email': email.trim(), 'hp': hp.trim(), 'password': sandi, 'setuju': setuju ? '1' : '0'});
     await _terima(d);
+  }
+
+  /// Masuk/daftar dengan Google atau Facebook (15 Des 2026).
+  /// Mengembalikan jawaban server (berisi 'baru' dan 'perlu_hp').
+  /// Melempar ApiGalat kode 'perlu_setuju' kalau akun baru akan dibuat
+  /// tapi persetujuan belum dicentang: tidak ada yang tersimpan di server.
+  Future<Map<String, dynamic>> masukSosial(String penyedia, String token, String sebagai, {bool setuju = false}) async {
+    final d = await Api.i.post('auth/sosial', {'penyedia': penyedia, 'token': token, 'peran': sebagai, 'setuju': setuju ? '1' : '0'});
+    await _terima(d);
+    return d;
+  }
+
+  /// Profil baru dari server (setelah mengubah nama/nomor).
+  void gantiProfil(Map<String, dynamic> p) {
+    profil = p;
+    notifyListeners();
   }
 
   Future<void> keluar() async {

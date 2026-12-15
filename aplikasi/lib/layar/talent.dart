@@ -9,6 +9,7 @@ import '../tema.dart';
 import 'lapor.dart';
 import 'contoh_suara.dart';
 import 'masuk.dart';
+import 'nomor_wa.dart';
 import 'order_detail.dart';
 
 class DetailTalent extends StatefulWidget {
@@ -74,6 +75,7 @@ class _DetailTalentState extends State<DetailTalent> {
     final sesi = context.watch<Sesi>();
     final kunci = sesi.kunciFavorit;
     final online = data['online'] == true;
+    final galeri = data['galeri'] is List ? (data['galeri'] as List).whereType<String>().toList() : const <String>[];
     final rating = (data['rating'] as num?) ?? 0;
     final jumlahUlasan = (data['jumlah_rating'] as num?)?.toInt() ?? 0;
     final paket = ((data['paket'] as List?) ?? []).cast<Map<String, dynamic>>();
@@ -120,15 +122,19 @@ class _DetailTalentState extends State<DetailTalent> {
           ],
           flexibleSpace: FlexibleSpaceBar(
             background: Stack(fit: StackFit.expand, children: [
-              Hero(
-                tag: 'foto-${data['id']}',
-                child: data['foto'] == null
-                    ? Container(color: W.permukaan2, alignment: Alignment.center, child: Avatar(nama: '${data['nama']}', ukuran: 120))
-                    : GestureDetector(
-                        onTap: () => LihatFoto.buka(context, '${data['foto']}', 'foto-${data['id']}'),
-                        child: CachedNetworkImage(imageUrl: '${data['foto']}', fit: BoxFit.cover),
-                      ),
-              ),
+              /* Galeri sampai 5 foto (15 Des 2026): geser ke samping. */
+              if (galeri.length > 1)
+                _GaleriFoto(foto: galeri, heroTag: 'foto-${data['id']}')
+              else
+                Hero(
+                  tag: 'foto-${data['id']}',
+                  child: data['foto'] == null
+                      ? Container(color: W.permukaan2, alignment: Alignment.center, child: Avatar(nama: '${data['nama']}', ukuran: 120))
+                      : GestureDetector(
+                          onTap: () => LihatFoto.buka(context, '${data['foto']}', 'foto-${data['id']}'),
+                          child: CachedNetworkImage(imageUrl: '${data['foto']}', fit: BoxFit.cover),
+                        ),
+                ),
               const IgnorePointer(
                 child: DecoratedBox(
                   decoration: BoxDecoration(
@@ -173,9 +179,29 @@ class _DetailTalentState extends State<DetailTalent> {
                   warna: W.emas,
                 ),
               ]),
-              if (data['contoh_suara'] is Map) ...[
-                const SizedBox(height: 14),
-                TombolContohSuara(talentId: (data['id'] as num).toInt(), data: data['contoh_suara'] as Map),
+              /* Sampai 3 contoh suara (15 Des 2026); server lama hanya 'contoh_suara'. */
+              for (final (i, cs) in (data['contoh_suara_daftar'] is List
+                      ? (data['contoh_suara_daftar'] as List).whereType<Map>().toList()
+                      : [if (data['contoh_suara'] is Map) data['contoh_suara'] as Map])
+                  .indexed) ...[
+                SizedBox(height: i == 0 ? 14 : 8),
+                TombolContohSuara(talentId: (data['id'] as num).toInt(), data: cs, judul: i == 0 ? 'Dengarkan contoh suara' : 'Contoh suara ${i + 1}'),
+              ],
+              if (data['top_kontributor'] is List && (data['top_kontributor'] as List).isNotEmpty) ...[
+                const JudulBagian('Top contributor bulan ini'),
+                Kartu(
+                  child: Column(children: [
+                    for (final k in (data['top_kontributor'] as List).whereType<Map>())
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        child: Row(children: [
+                          Text('#${k['peringkat']}', style: const TextStyle(color: W.emas, fontWeight: FontWeight.w900)),
+                          const SizedBox(width: 10),
+                          Expanded(child: Text('${k['nama']}', style: const TextStyle(fontWeight: FontWeight.w700))),
+                        ]),
+                      ),
+                  ]),
+                ),
               ],
               if ((data['bio'] ?? '').toString().trim().isNotEmpty) ...[
                 const JudulBagian('Tentang'),
@@ -379,6 +405,15 @@ class _LembarPesanState extends State<LembarPesan> {
       if (!mounted) return;
       Navigator.of(context).pop();
       Navigator.of(context).push(MaterialPageRoute(builder: (_) => DetailPesanan(id: id, baru: true)));
+    } on ApiGalat catch (e) {
+      /* Akun dari Google/Facebook belum punya nomor WA: minta, lalu coba lagi. */
+      if (e.kode == 'perlu_hp' && mounted) {
+        setState(() => kirim = false);
+        if (await mintaNomorWa(context, alasan: e.pesan) && mounted) return _buat();
+        return;
+      }
+      if (mounted) kabar(context, e);
+      if (mounted && jadwalkan && tanggal != null) _pilihTanggal(tanggal!);
     } catch (e) {
       if (mounted) kabar(context, e);
       /* Slot bisa saja baru diambil orang lain: muat ulang pilihannya. */
@@ -737,3 +772,53 @@ class _LihatFotoState extends State<LihatFoto> with SingleTickerProviderStateMix
     );
   }
 }
+
+/// Foto-foto talent yang bisa digeser, dengan titik penanda di bawah.
+class _GaleriFoto extends StatefulWidget {
+  const _GaleriFoto({required this.foto, required this.heroTag});
+  final List<String> foto;
+  final String heroTag;
+  @override
+  State<_GaleriFoto> createState() => _GaleriFotoState();
+}
+
+class _GaleriFotoState extends State<_GaleriFoto> {
+  int aktif = 0;
+  @override
+  Widget build(BuildContext context) {
+    return Stack(fit: StackFit.expand, children: [
+      PageView.builder(
+        itemCount: widget.foto.length,
+        onPageChanged: (i) => setState(() => aktif = i),
+        itemBuilder: (c, i) {
+          final tag = i == 0 ? widget.heroTag : '${widget.heroTag}-$i';
+          return Hero(
+            tag: tag,
+            child: GestureDetector(
+              onTap: () => LihatFoto.buka(context, widget.foto[i], tag),
+              child: CachedNetworkImage(imageUrl: widget.foto[i], fit: BoxFit.cover),
+            ),
+          );
+        },
+      ),
+      Positioned(
+        left: 0,
+        right: 0,
+        bottom: 56,
+        child: IgnorePointer(
+          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            for (var i = 0; i < widget.foto.length; i++)
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                margin: const EdgeInsets.symmetric(horizontal: 3),
+                width: i == aktif ? 18 : 7,
+                height: 7,
+                decoration: BoxDecoration(color: i == aktif ? Colors.white : Colors.white54, borderRadius: BorderRadius.circular(9)),
+              ),
+          ]),
+        ),
+      ),
+    ]);
+  }
+}
+

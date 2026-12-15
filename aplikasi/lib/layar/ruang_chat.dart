@@ -244,6 +244,30 @@ class _RuangChatState extends State<RuangChat> with WidgetsBindingObserver {
       if (await konfirmasiBlokir(context, nama: nama, orderId: widget.orderId)) _muat();
     } else if (aksi == 'perpanjang' || aksi == 'tip') {
       if (await bukaTambahan(context, widget.orderId, fokus: aksi, namaTalent: nama)) _muat();
+    } else if (aksi == 'tidak_cocok') {
+      final yakin = await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: const Text('Belum cocok?'),
+          content: const Text(
+            'Sesi langsung selesai dan seluruh pembayaran kembali ke Dompet Saldo. Fasilitas ini bisa dipakai 1 kali per 24 jam. Talent tidak kena sanksi.',
+            style: TextStyle(color: W.teks2, height: 1.5),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Lanjut ngobrol')),
+            FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Akhiri & refund')),
+          ],
+        ),
+      );
+      if (yakin != true) return;
+      try {
+        final h = await Api.i.post('sesi/${widget.orderId}/tidak-cocok');
+        if (mounted) kabar(context, '${h['pesan'] ?? 'Uang sudah kembali ke Dompet Saldo.'}');
+        _muat();
+      } catch (e) {
+        if (mounted) kabar(context, e);
+        _muat();
+      }
     } else if (aksi == 'akhiri') {
       final talent = d?['peran'] == 'talent';
       final yakin = await showDialog<bool>(
@@ -426,6 +450,28 @@ class _RuangChatState extends State<RuangChat> with WidgetsBindingObserver {
                         : ((d!['lambat']['level'] as num) >= 2
                               ? 'Talent belum membalas ${d!['lambat']['menit']} menit. Admin sudah dikabari dan akan membantu.'
                               : 'Talent belum membalas. Kami sudah mengingatkannya.'),
+                  ),
+                /* Refund "tidak cocok" di 5 menit pertama (15 Des 2026). */
+                if (!talent && terbuka && d!['tidak_cocok'] is Map && (d!['tidak_cocok'] as Map)['boleh'] == true)
+                  Material(
+                    color: W.permukaan2,
+                    child: InkWell(
+                      onTap: () => _menu('tidak_cocok', lawan),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                        child: Row(children: [
+                          const Icon(Icons.sentiment_dissatisfied_outlined, size: 18, color: W.teks2),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'Belum cocok? Akhiri dalam ${(((((d!['tidak_cocok'] as Map)['sisa_detik'] as num?) ?? 0).toInt() + 59) ~/ 60)} menit, uang kembali ke saldo.',
+                              style: const TextStyle(color: W.teks, fontWeight: FontWeight.w700, fontSize: 13),
+                            ),
+                          ),
+                          const Icon(Icons.chevron_right_rounded, color: W.teks2),
+                        ]),
+                      ),
+                    ),
                   ),
                 if (bisaPerpanjang && sisa != null && sisa! <= 300)
                   Material(

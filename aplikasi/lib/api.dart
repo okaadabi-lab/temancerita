@@ -4,7 +4,7 @@ import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
-const versiAplikasi = '2.7.1';
+const versiAplikasi = '2.8.0';
 
 /// Varian Android (flutter build --flavor asli|uji). Flutter mengisi
 /// FLUTTER_APP_FLAVOR sendiri dari --flavor, jadi alamat server tidak bisa
@@ -40,6 +40,9 @@ class Api {
 
   String? token;
   void Function()? saatTokenMati;
+
+  /// Server menjawab 426: versi aplikasi ini sudah tidak dilayani.
+  void Function()? saatUsang;
 
   /// Kunci situs uji, hanya di build uji. Diketik penguji di HP, tidak
   /// pernah ditanam di APK. Dikirim lewat header X-TC-Uji-Kunci.
@@ -134,6 +137,9 @@ class Api {
     }
     final g = (j['galat'] as Map?) ?? {};
     final kode = (g['kode'] ?? '').toString();
+    if (r.statusCode == 426 || kode == 'aplikasi_usang') {
+      saatUsang?.call();
+    }
     if (r.statusCode == 401 && (kode == 'token_tidak_sah' || kode == 'akun_hilang')) {
       saatTokenMati?.call();
     }

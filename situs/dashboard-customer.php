@@ -27,6 +27,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_require();
     $action = $_POST['action'] ?? '';
 
+    if ($action === 'kontributor') {
+        /* Tampil/sembunyi di Top Contributor profil talent (15 Des 2026). */
+        require_once __DIR__ . '/includes/kontributor.php';
+        kontributor_atur($pdo, (int) $customer['id'], !empty($_POST['tampil']));
+        flash_set('success', !empty($_POST['tampil']) ? 'Namamu bisa tampil (tersamar) di Top Contributor.' : 'Namamu tidak akan tampil di Top Contributor.');
+        redirect('dashboard-customer.php#profil');
+    }
+
     if ($action === 'update_profile') {
         $result = update_customer_profile($pdo, (int) $customer['id'], $_POST['name'] ?? '', $_POST['phone'] ?? '');
         if ($result['success']) {
@@ -601,6 +609,18 @@ details.tips ul{margin:0 0 16px;padding-left:18px;font-size:13.5px;color:var(--t
                         <div class="form-group"><label>Nomor WhatsApp</label><input type="tel" name="phone" value="<?= e($customer['phone']) ?>" required></div>
                         <div class="info-baris" style="border-bottom:none;padding:4px 0 14px"><span>Email</span><span><?= e($customer['email']) ?></span></div>
                         <button type="submit" class="btn btn-primary">Simpan profil</button>
+                    </form>
+                </div>
+
+                <?php require_once __DIR__ . '/includes/kontributor.php'; kontributor_siap($pdo); $tampilKontrib = (int) ($customer['sembunyi_kontributor'] ?? 0) === 0; ?>
+                <div class="kartu">
+                    <h3>Top Contributor</h3>
+                    <p class="ket">Profil talent menampilkan 3 customer dengan belanja terbesar bulan ini. Namamu tampil tersamar (misalnya Bu**i), tanpa nominal.</p>
+                    <form method="post">
+                        <?= csrf_field() ?>
+                        <input type="hidden" name="action" value="kontributor">
+                        <label style="display:flex;gap:10px;align-items:center;margin:6px 0 14px;cursor:pointer"><input type="checkbox" name="tampil" value="1" <?= $tampilKontrib ? 'checked' : '' ?> style="width:18px;height:18px"> Tampilkan aku di Top Contributor</label>
+                        <button type="submit" class="btn btn-primary">Simpan</button>
                     </form>
                 </div>
 

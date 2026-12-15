@@ -14,6 +14,25 @@ if (!defined('TC_API')) { http_response_code(404); exit; }
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/otp.php';
 require_once __DIR__ . '/token.php';
+require_once __DIR__ . '/../includes/masuk-sosial.php';
+
+/**
+ * Aplikasi 2.8.0 ke atas wajib mengirim setuju=1 saat membuat akun
+ * (centang 18+ dan setuju Syarat & Ketentuan serta Kebijakan Privasi).
+ * Versi lama belum punya centangnya; mereka tetap dilayani supaya orang
+ * yang belum memperbarui tidak terkunci di luar.
+ */
+function auth_wajib_setuju(): bool
+{
+    $versi = trim((string) ($_SERVER['HTTP_X_TC_APP'] ?? ''));
+    return $versi !== '' && version_compare($versi, '2.8.0', '>=');
+}
+
+/** Persetujuan dicatat di security_log: siapa, kapan, dari mana. */
+function auth_catat_setuju(PDO $pdo, string $email, string $cara): void
+{
+    security_log($pdo, 'setuju_daftar', 'customer:' . $email, $cara . ', 18+, S&K, privasi, aplikasi ' . (string) ($_SERVER['HTTP_X_TC_APP'] ?? '-'));
+}
 
 /**
  * Fungsi auth bawaan menulis ke $_SESSION karena dipakai website.
@@ -46,6 +65,8 @@ function auth_profil_customer(array $c): array
         'hp'           => (string) $c['phone'],
         'terverifikasi'=> (int) ($c['is_verified'] ?? 0) === 1,
         'bergabung'    => api_waktu($c['created_at'] ?? null),
+        /* Tampil di Top Contributor profil talent (15 Des 2026). */
+        'tampil_kontributor' => (int) ($c['sembunyi_kontributor'] ?? 0) === 0,
     ];
 }
 
@@ -151,6 +172,10 @@ function rute_auth_daftar_customer(): void
     if ($nama === '' || $email === '' || $hp === '' || $sandi === '') {
         api_galat('isian_kurang', 'Nama, email, nomor HP, dan kata sandi wajib diisi.');
     }
+    $setuju = api_teks('setuju') === '1';
+    if (auth_wajib_setuju() && !$setuju) {
+        api_galat('perlu_setuju', 'Centang dulu pernyataan 18 tahun ke atas dan persetujuan Syarat & Ketentuan serta Kebijakan Privasi.', 422);
+    }
 
     $pdo = api_db();
     $hasil = auth_sesi_sementara(fn () => register_customer($pdo, $nama, $email, $hp, $sandi));
@@ -167,12 +192,118 @@ function rute_auth_daftar_customer(): void
     if (!$akun) { api_galat('daftar_gagal', 'Pendaftaran gagal. Coba lagi ya.', 500); }
 
     $token = token_terbitkan($pdo, 'customer', (int) $akun['id'], perangkat_ringkas($_SERVER['HTTP_USER_AGENT'] ?? ''), (string) ($_SERVER['HTTP_X_TC_APP'] ?? ''));
+    if ($setuju) {
+        auth_catat_setuju($pdo, $email, 'daftar email');
+    }
 
     api_jawab([
         'token'  => $token,
         'peran'  => 'customer',
         'profil' => auth_profil_customer($akun),
     ], 201);
+}
+
+/**
+ * POST /auth/sosial  {penyedia: google|facebook, token, peran, setuju, push_token}
+ *
+ * Masuk atau daftar dari tombol Google/Facebook di aplikasi.
+ * - Akun baru belum boleh dibuat tanpa setuju=1: jawabannya galat
+ *   "perlu_setuju" (422) dan tidak ada yang tersimpan. Aplikasi lalu
+ *   menampilkan centang persetujuan dan mengirim ulang token yang sama.
+ * - peran=talent hanya membuka akun talent yang emailnya sama dan sudah
+ *   disetujui admin. Login sosial tidak pernah membuat akun talent.
+ */
+function rute_auth_sosial(): void
+{
+    api_rem('masuk_sosial', 20, 300);
+
+    $penyedia = api_teks('penyedia');
+    $tokenSosial = api_teks('token');
+    $peran = api_teks('peran', 'customer');
+    $setuju = api_teks('setuju') === '1';
+
+    if (!in_array($penyedia, ['google', 'facebook'], true)) {
+        api_galat('penyedia_salah', 'Pilih masuk dengan Google atau Facebook.');
+    }
+    if (!in_array($peran, ['customer', 'talent'], true)) {
+        api_galat('peran_salah', 'Pilih dulu kamu masuk sebagai customer atau talent.');
+    }
+
+    $pdo = api_db();
+    $nama = $penyedia === 'google' ? 'Google' : 'Facebook';
+    $cek = $penyedia === 'google' ? google_periksa_id_token($pdo, $tokenSosial) : facebook_periksa_token($pdo, $tokenSosial);
+    if (!$cek['ok']) {
+        security_log($pdo, 'api_sosial_ditolak', $penyedia, (string) $cek['error']);
+        api_galat('sosial_gagal', (string) $cek['error'], 401);
+    }
+    $p = $cek['profil'];
+    $email = (string) $p['email'];
+
+    /* Talent: hanya akun talent yang sudah ada dan disetujui. */
+    if ($peran === 'talent') {
+        $st = $pdo->prepare('SELECT * FROM talents WHERE email = ? LIMIT 1');
+        $st->execute([$email]);
+        $t = $st->fetch(PDO::FETCH_ASSOC);
+        if (!$t) {
+            api_galat('bukan_talent', 'Email ' . $nama . ' ini belum terdaftar sebagai talent. Pilih Customer, atau masuk pakai email talent kamu.', 404);
+        }
+        if ((int) ($t['is_approved'] ?? 0) !== 1) {
+            api_galat('belum_disetujui', 'Akun talent kamu belum disetujui admin. Tunggu kabar dari kami ya.', 403);
+        }
+        $token = token_terbitkan($pdo, 'talent', (int) $t['id'], perangkat_ringkas($_SERVER['HTTP_USER_AGENT'] ?? ''), (string) ($_SERVER['HTTP_X_TC_APP'] ?? ''));
+        auth_sosial_push($pdo, $token);
+        security_log($pdo, 'api_masuk_' . $penyedia, 'talent:' . $email, 'aplikasi');
+        api_jawab(['token' => $token, 'peran' => 'talent', 'profil' => auth_profil_talent($t), 'baru' => false, 'perlu_hp' => false]);
+    }
+
+    /* Customer */
+    if ($penyedia === 'facebook') {
+        facebook_siap($pdo);
+    }
+    $kolom = $penyedia === 'google' ? 'google_sub' : 'facebook_id';
+    $idPenyedia = $penyedia === 'google' ? (string) $p['sub'] : (string) $p['fbid'];
+    if (sosial_akan_buat_baru($pdo, $kolom, $idPenyedia, $email) && !$setuju) {
+        api_galat('perlu_setuju', 'Sebelum akunmu dibuat, centang dulu pernyataan 18 tahun ke atas dan persetujuan Syarat & Ketentuan serta Kebijakan Privasi.', 422);
+    }
+
+    $hasil = $penyedia === 'google' ? google_cocokkan_akun($pdo, $p) : facebook_cocokkan_akun($pdo, $p);
+    if (!$hasil['ok']) {
+        security_log($pdo, 'api_sosial_ditolak', $penyedia . ':' . $email, (string) $hasil['error']);
+        api_galat('sosial_gagal', (string) $hasil['error'], 403);
+    }
+    if (empty($hasil['customer_id'])) {
+        api_galat('akun_talent', 'Email ini terdaftar sebagai talent. Pilih Talent di atas lalu masuk lagi.', 409);
+    }
+
+    $st = $pdo->prepare('SELECT * FROM customers WHERE id = ? LIMIT 1');
+    $st->execute([(int) $hasil['customer_id']]);
+    $akun = $st->fetch(PDO::FETCH_ASSOC);
+
+    $token = token_terbitkan($pdo, 'customer', (int) $akun['id'], perangkat_ringkas($_SERVER['HTTP_USER_AGENT'] ?? ''), (string) ($_SERVER['HTTP_X_TC_APP'] ?? ''));
+    auth_sosial_push($pdo, $token);
+    if ($hasil['baru']) {
+        auth_catat_setuju($pdo, $email, 'daftar ' . $penyedia);
+    }
+    security_log($pdo, 'api_masuk_' . $penyedia, 'customer:' . $email, (string) $hasil['cara']);
+
+    api_jawab([
+        'token'    => $token,
+        'peran'    => 'customer',
+        'profil'   => auth_profil_customer($akun),
+        'baru'     => (bool) $hasil['baru'],
+        'perlu_hp' => (bool) $hasil['perlu_hp'],
+    ], $hasil['baru'] ? 201 : 200);
+}
+
+/** Simpan token notifikasi perangkat yang baru masuk, kalau dikirim. */
+function auth_sosial_push(PDO $pdo, string $token): void
+{
+    $push = api_teks('push_token');
+    if ($push === '') { return; }
+    $cari = $pdo->prepare('SELECT id FROM api_token WHERE token_hash = ? LIMIT 1');
+    $cari->execute([token_sidik($token)]);
+    $idToken = (int) $cari->fetchColumn();
+    if ($idToken > 0) { token_simpan_push($pdo, $idToken, $push); }
 }
 
 /** GET /auth/saya */

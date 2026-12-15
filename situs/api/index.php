@@ -31,14 +31,18 @@ header('Vary: Origin');
 $metode = strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
 if ($metode === 'OPTIONS') { http_response_code(204); exit; }
 
-api_periksa_versi();
-
 /* Jalur diambil dari parameter yang diisi .htaccess, bukan dari REQUEST_URI
    mentah, supaya tidak ada selisih tafsir antara server dan kode ini. */
 $jalur = (string) ($_GET['__rute'] ?? '');
 $jalur = trim(parse_url($jalur, PHP_URL_PATH) ?? '', '/');
 $bagian = $jalur === '' ? [] : explode('/', $jalur);
 $a = $bagian[0] ?? '';
+
+/* /info dan laporan galat tetap dilayani untuk versi usang: aplikasi lama
+   butuh /info untuk tahu ke mana harus mengunduh versi baru. */
+if (!in_array($a, ['', 'info'], true) && !($a === 'aplikasi' && ($bagian[1] ?? '') === 'galat')) {
+    api_periksa_versi();
+}
 $b = $bagian[1] ?? '';
 $c = $bagian[2] ?? '';
 $d = $bagian[3] ?? '';
@@ -60,7 +64,13 @@ switch (true) {
         api_jawab([
             'nama'         => APP_NAME,
             'api_versi'    => API_VERSI,
-            'app_minimal'  => API_APP_MINIMAL,
+            'app_minimal'  => apl_versi_minimal(api_db(), API_APP_MINIMAL),
+            'app_terbaru'  => apl_versi_terbaru(api_db()),
+            'link_unduh'   => apl_link_unduh(api_db(), api_toko_play()),
+            /* Client ID web dan App ID Facebook memang publik (terlihat di
+               halaman masuk mana pun). Kosong berarti tombolnya disembunyikan. */
+            'google_client' => google_aktif(api_db()) ? google_client_id(api_db()) : '',
+            'facebook'      => facebook_aktif(api_db()),
             'situs'        => APP_URL,
             'cs_whatsapp'  => CS_WHATSAPP,
             'instagram'    => IG_URL,
@@ -70,6 +80,8 @@ switch (true) {
     /* ── Autentikasi ──────────────────────────────────────────────────── */
     case $a === 'auth' && $b === 'masuk':        wajib('POST');  rute_auth_masuk();
     case $a === 'auth' && $b === 'daftar':       wajib('POST');  rute_auth_daftar_customer();
+    case $a === 'auth' && $b === 'sosial':       wajib('POST');  rute_auth_sosial();
+    case $a === 'aplikasi' && $b === 'galat':    wajib('POST');  rute_aplikasi_galat();
     case $a === 'auth' && $b === 'saya':         wajib('GET');   rute_auth_saya();
     case $a === 'auth' && $b === 'keluar':       wajib('POST');  rute_auth_keluar();
     case $a === 'auth' && $b === 'push' && $c === 'tes': wajib('POST'); rute_auth_push_tes();
@@ -97,6 +109,7 @@ switch (true) {
     case $a === 'customer' && $b === 'rating':   wajib('POST');  rute_customer_rating();
     case $a === 'customer' && $b === 'level':    wajib('GET');   rute_customer_level();
     case $a === 'customer' && $b === 'profil':   wajib('PATCH'); rute_customer_profil_ubah();
+    case $a === 'customer' && $b === 'kontributor': wajib('POST'); rute_customer_kontributor();
 
     /* ── Talent yang sudah masuk ───────────────────────────────────────── */
     case $a === 'akun' && $b === 'ringkasan':                              wajib('GET');  rute_dasbor_talent();
@@ -112,6 +125,11 @@ switch (true) {
         wajib('GET'); rute_talent_cs_status();
     case $a === 'akun' && $b === 'contoh-suara' && $c === 'tarik': wajib('POST'); rute_talent_cs_tarik();
     case $a === 'akun' && $b === 'contoh-suara' && ctype_digit($c): wajib('GET'); rute_talent_cs_putar((int) $c);
+    /* Galeri foto talent, maks 5 (15 Des 2026). */
+    case $a === 'akun' && $b === 'foto' && $c === '':
+        if ($metode === 'POST') { rute_talent_foto_tambah(); }
+        wajib('GET'); rute_talent_foto_daftar();
+    case $a === 'akun' && $b === 'foto' && ctype_digit($c) && in_array($d, ['hapus', 'utama'], true): wajib('POST'); rute_talent_foto_aksi((int) $c, $d);
     case $a === 'akun' && $b === 'order':        wajib('GET');   rute_talent_order_daftar();
     case $a === 'akun' && $b === 'saldo' && $c === 'tarik':  wajib('POST'); rute_talent_saldo_tarik();
     case $a === 'akun' && $b === 'saldo' && $c === 'batal':  wajib('POST'); rute_talent_saldo_batal();
@@ -154,6 +172,7 @@ switch (true) {
     case $a === 'sesi' && ctype_digit($b) && $c === 'gambar' && ctype_digit($d): wajib('GET'); rute_sesi_ambil_gambar((int) $b, (int) $d);
     case $a === 'sesi' && ctype_digit($b) && $c === 'mengetik':            wajib('POST'); rute_sesi_mengetik((int) $b);
     case $a === 'sesi' && ctype_digit($b) && $c === 'akhiri':              wajib('POST'); rute_sesi_akhiri((int) $b);
+    case $a === 'sesi' && ctype_digit($b) && $c === 'tidak-cocok':         wajib('POST'); rute_sesi_tidak_cocok((int) $b);
     case $a === 'sesi' && ctype_digit($b) && $c === 'perpanjang':          wajib('POST'); rute_sesi_perpanjang((int) $b);
     case $a === 'sesi' && ctype_digit($b) && $c === 'tip':                 wajib('POST'); rute_sesi_tip((int) $b);
     case $a === 'lapor' && $b === '':                                      wajib('POST'); rute_lapor();

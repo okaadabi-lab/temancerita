@@ -30,8 +30,10 @@ require_once __DIR__ . '/includes/header.php';
 
     <h1>Kebijakan Privasi TemanCerita</h1>
 
-    <p><strong>Berlaku sejak 21 September 2026, diperbarui 14 Desember 2026</strong> (chat, pesan suara, foto, dan panggilan di dalam aplikasi). Berlaku untuk situs
+    <p><strong>Berlaku sejak 21 September 2026, diperbarui 15 Desember 2026</strong> (masuk dengan Facebook dan laporan galat aplikasi). Berlaku untuk situs
     temanceritaa.com dan aplikasi TemanCerita di Android dan iOS.</p>
+
+    <p>Aturan memakai layanan ada di <a href="/syarat-ketentuan.php">Syarat &amp; Ketentuan</a>.</p>
 
     <p>Halaman ini ditulis supaya bisa dimengerti tanpa bantuan pengacara.
     Kalau ada bagian yang tetap membingungkan, kirim pertanyaan ke
@@ -73,6 +75,26 @@ require_once __DIR__ . '/includes/header.php';
     kunjungan berikutnya. Kami tidak menerima kata sandi Google-mu, kontak,
     foto, atau isi Gmail dan Drive. Nomor WhatsApp tetap kamu isi sendiri
     setelah masuk pertama kali.</p>
+
+    <h3>Kalau kamu masuk dengan Facebook</h3>
+    <p>Kami hanya menerima nama, alamat email, dan nomor penanda akun
+    Facebook-mu untuk aplikasi TemanCerita. Kami tidak menerima kata sandi,
+    daftar teman, foto, atau postinganmu, dan tidak memposting apa pun atas
+    namamu. Sambungannya bisa kamu putus di Facebook &rarr; Pengaturan &rarr;
+    Aplikasi dan Situs Web.</p>
+
+    <h3>Top contributor di profil talent</h3>
+    <p>Kalau kamu termasuk 3 customer dengan belanja terbesar ke seorang talent
+    bulan ini, namamu tampil tersamar (misalnya <i>Bu**i</i>) di profil talent
+    itu, tanpa nominal belanja. Kamu bisa mematikannya kapan saja di menu Akun
+    &rarr; Tampilkan aku di Top Contributor.</p>
+
+    <h3>Kalau aplikasi mengalami galat</h3>
+    <p>Aplikasi mengirim laporan galat (crash) ke server kami: pesan galat,
+    bagian kode tempat galat terjadi, versi aplikasi, model HP dan versi
+    Android, serta nomor akunmu kalau sedang masuk. Email, nomor HP, dan isi
+    chat tidak ikut terkirim. Laporan dipakai untuk memperbaiki aplikasi dan
+    dihapus setelah 90 hari.</p>
 
     <h3>Kalau kamu mendaftar sebagai talent</h3>
     <p>Semua yang di atas, ditambah umur, jenis kelamin, kota, hobi, bio, foto
@@ -222,6 +244,9 @@ require_once __DIR__ . '/includes/header.php';
         Google. Google memberi tahu kami nama dan emailmu, dan mencatat bahwa
         kamu masuk ke TemanCerita. Sambungannya bisa kamu putus kapan saja di
         myaccount.google.com &rarr; Keamanan &rarr; Aplikasi pihak ketiga</li>
+        <li><strong>Facebook Login (Meta)</strong>, kalau kamu memilih masuk
+        dengan Facebook. Facebook memberi tahu kami nama dan emailmu, dan
+        mencatat bahwa kamu masuk ke TemanCerita</li>
         <li><strong>Hostinger</strong>, tempat server dan database berada</li>
     </ul>
 

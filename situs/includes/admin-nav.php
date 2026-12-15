@@ -124,6 +124,7 @@ $navGrup = [
         'identitas' => ['verifikasi-identitas.php', 'Verifikasi KTP', $navHitung['identitas'] ?? 0, 'kartu'],
         'laporan'   => ['laporan.php', 'Laporan', $navHitung['laporan'] ?? 0, 'cek'],
         'contohsuara' => ['contoh-suara.php', 'Contoh suara', $navHitung['contohsuara'] ?? 0, 'cek'],
+        'galeri'      => ['galeri-talent.php', 'Foto talent', 0, 'cek'],
     ],
     'Rekrutmen' => [
         'talent'    => ['index.php', 'Pendaftar Talent', $navHitung['talent'], 'daftar'],
@@ -153,6 +154,8 @@ if (admin_adalah_pemilik()) {
     $navGrup['Pengaturan']['qris'] = ['pengaturan-qris.php', 'Pembayaran QRIS', 0, 'qr'];
     $navGrup['Pengaturan']['telegram'] = ['pengaturan-telegram.php', 'Notifikasi Telegram', 0, 'lonceng'];
     $navGrup['Pengaturan']['google'] = ['pengaturan-google.php', 'Masuk dengan Google', 0, 'kunci'];
+    $navGrup['Pengaturan']['facebook'] = ['pengaturan-facebook.php', 'Masuk dengan Facebook', 0, 'kunci'];
+    $navGrup['Pengaturan']['galatapl'] = ['galat-aplikasi.php', 'Galat aplikasi', 0, 'perisai'];
     $navGrup['Pengaturan']['aplikasi'] = ['pengaturan-aplikasi.php', 'Aplikasi HP (telepon & notif)', 0, 'kunci'];
     $navGrup['Pengaturan']['tim'] = ['tim.php', 'Tim admin', 0, 'tim'];
 }
