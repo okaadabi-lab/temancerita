@@ -9,7 +9,7 @@ File ini catatan kerja bersama. Siapa pun yang melanjutkan pekerjaan (Claude dar
 Link baca langsung (bisa dibuka Claude mana pun):
 `https://raw.githubusercontent.com/okaadabi-lab/temancerita/main/PROGRES.md`
 
-Terakhir diperbarui: 15 Des 2026, 12.00 WIB.
+Terakhir diperbarui: 15 Des 2026, 15.45 WIB.
 
 ---
 
@@ -62,6 +62,18 @@ Terakhir diperbarui: 15 Des 2026, 12.00 WIB.
 - Tes: `tests/uji-masuk-sosial.php` (48 cek lulus). Tes PHP lain: hasil sama dengan sebelum perubahan. `flutter analyze` tanpa error/warning; tes Flutter sama dengan sebelum (13 lulus, 11 golden beda piksel di Linux, sudah begitu sebelumnya). Uji ujung ke ujung di server lokal: daftar tanpa centang ditolak, dengan centang tercatat, aplikasi 2.7.1 tetap bisa daftar, pesanan tanpa nomor WA ditahan, versi di bawah minimal dapat 426, laporan galat tersimpan. Build APK uji lokal lulus.
 - Yang harus Oka lakukan sebelum login sosial jalan: (1) Google Cloud: buat OAuth client **Android** (package `com.temanceritaa.app` dan `com.temanceritaa.app.uji`, SHA-1 kunci rilis, lihat Admin → Masuk dengan Google); pastikan Google aktif di admin situs uji. (2) Facebook: buat app di developers.facebook.com (langkah lengkap di Admin → Masuk dengan Facebook), isi App ID/Secret di admin, isi `TC_FB_APP_ID`/`TC_FB_CLIENT_TOKEN` di GitHub, ubah app ke Live.
 
+## Tambahan 15 Des sore (branch `uji-masuk-sosial`, SUDAH di situs uji, BELUM di website asli)
+
+- Keputusan Oka untuk S&K (15 Des): refund "tidak cocok" maks 5 menit pertama sesi, uang ke Dompet Saldo, 1x per 24 jam per customer; dilarang bertemu/berhubungan di luar aplikasi; pesanan tak dibayar batal otomatis; top contributor = total belanja (pesanan + tip + perpanjang) ke talent bulan berjalan, top 3, nama disamarkan, customer bisa sembunyi.
+- Refund "tidak cocok": `includes/tidak-cocok.php`, `POST /sesi/{id}/tidak-cocok`, field `tidak_cocok` di detail sesi (customer). Order jadi cancelled, `dibatalkan_oleh='refund'`, `refund_oleh='customer (tidak cocok)'`, nyawa talent utuh, tip/perpanjang ikut kembali. Aplikasi: pita "Belum cocok?" di ruang chat selama 5 menit pertama.
+- Galeri foto talent maks 5 (`includes/galeri.php`, tabel `talent_foto` dibuat otomatis): web dashboard talent, API `akun/foto`, aplikasi menu Profil → Foto profil, profil talent bisa digeser. Admin → Foto talent untuk menghapus yang melanggar.
+- Contoh suara maks 3 (tampil + menunggu); yang disetujui tidak lagi menggantikan yang lama; tarik per rekaman. Profil web juga bisa memutar contoh suara.
+- Top contributor: `includes/kontributor.php`, kolom `customers.sembunyi_kontributor` dibuat otomatis, `POST /customer/kontributor`, tampil di profil web & aplikasi, pengaturan di dashboard customer web dan menu Akun aplikasi.
+- Google: OAuth client Android dibuat di proyek Google Cloud *TemanCerita Web* untuk `com.temanceritaa.app` dan `.uji` (SHA-1 kunci rilis). Status Audience: In production.
+- Facebook: app "TemanCerita" ID `1164071186527048` (mode Development, batas umur 18+, izin email + public_profile, Android package + key hash). GitHub: variable `TC_FB_APP_ID`, secret `TC_FB_CLIENT_TOKEN` (diisi Oka). Sebelum Live: tayangkan S&K di website asli, pasang ikon app.
+- Pemasangan ke situs uji: SSH diaktifkan (izin Oka 15 Des) dan dipakai lewat Terminal File Manager; skrip `alat/pasang-uji-15des.sh` (cek isi = main, cadangan `~/cadangan-uji-15des-*.tgz`, php -l). File Manager hPanel versi baru tidak bisa diunggahi lewat otomatisasi.
+- Tes: `tests/uji-masuk-sosial.php` 48 lulus; `tests/uji-fitur-15des.php` 28 lulus di MariaDB LOKAL (`TC_UJI_LOKAL=1`, jangan dijalankan di database situs uji). Tes PHP lain sama dengan sebelumnya. Flutter analyze bersih; golden contoh suara diperbarui.
+
 ## Belum selesai
 
 1. ~~Kunci FCM staging & Agora di admin situs uji~~ sudah terpasang (dicek 14 Des).
@@ -73,7 +85,8 @@ Terakhir diperbarui: 15 Des 2026, 12.00 WIB.
 
 ## Menunggu keputusan Oka
 
-- Isi Syarat & Ketentuan (draf di `syarat-ketentuan.php`, branch `uji-masuk-sosial`): terutama refund untuk "ngobrolnya tidak cocok", aturan pertemuan langsung (karena ada Rental Pacar Offline di website), dan apakah pesanan yang tidak dibayar memang batal otomatis.
+- ~~Isi S&K~~ diputuskan 15 Des (lihat bagian tambahan sore).
+- Matikan lagi SSH di hPanel kalau tidak dipakai (diaktifkan 15 Des untuk pemasangan situs uji).
 - Izin merge `uji-masuk-sosial` ke `main` dan deploy, setelah S&K disetujui dan diuji di HP.
 
 - Aturan bukti bayar yang telat diverifikasi admin (opsi A/B/C, belum diputuskan):
@@ -94,6 +107,9 @@ Terakhir diperbarui: 15 Des 2026, 12.00 WIB.
 ---
 
 ## Log kerja (terbaru di atas)
+
+### 15 Des 2026 (sore)
+- Google & Facebook login disiapkan di konsol masing-masing; fitur refund tidak cocok, galeri 5 foto, contoh suara 3, top contributor; S&K final sesuai keputusan Oka. Dipasang di situs uji, build APK uji 2.8.0 dijalankan. Menunggu Oka menempel Client Secret Google & App Secret Facebook di admin situs uji.
 
 ### 15 Des 2026 (siang, lanjutan)
 - Branch `uji-masuk-sosial` dari `main`: 4 kekurangan hasil cek APK 2.7.1 + masuk Google/Facebook di aplikasi (rincian di bagian "Tambahan di `uji-masuk-sosial`"). Aplikasi 2.8.0+12.
