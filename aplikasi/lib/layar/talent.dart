@@ -9,6 +9,7 @@ import '../tema.dart';
 import 'lapor.dart';
 import 'contoh_suara.dart';
 import 'masuk.dart';
+import 'nomor_wa.dart';
 import 'order_detail.dart';
 
 class DetailTalent extends StatefulWidget {
@@ -379,6 +380,15 @@ class _LembarPesanState extends State<LembarPesan> {
       if (!mounted) return;
       Navigator.of(context).pop();
       Navigator.of(context).push(MaterialPageRoute(builder: (_) => DetailPesanan(id: id, baru: true)));
+    } on ApiGalat catch (e) {
+      /* Akun dari Google/Facebook belum punya nomor WA: minta, lalu coba lagi. */
+      if (e.kode == 'perlu_hp' && mounted) {
+        setState(() => kirim = false);
+        if (await mintaNomorWa(context, alasan: e.pesan) && mounted) return _buat();
+        return;
+      }
+      if (mounted) kabar(context, e);
+      if (mounted && jadwalkan && tanggal != null) _pilihTanggal(tanggal!);
     } catch (e) {
       if (mounted) kabar(context, e);
       /* Slot bisa saja baru diambil orang lain: muat ulang pilihannya. */

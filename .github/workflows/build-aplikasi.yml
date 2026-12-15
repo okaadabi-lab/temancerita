@@ -135,12 +135,26 @@ jobs:
           print('Firebase uji: proyek', proyek)
           CEK
 
+      # Masuk dengan Facebook (15 Des 2026). App ID di Variables, Client Token
+      # di Secrets. Kosong: build tetap jalan, tombol Facebook tidak tampil.
       - name: Build APK tes (arm64 + armv7)
-        run: flutter build apk --release --flavor "$VARIAN" --split-per-abi --target-platform android-arm64,android-arm
+        env:
+          TC_FB_APP_ID: ${{ vars.TC_FB_APP_ID }}
+          TC_FB_CLIENT_TOKEN: ${{ secrets.TC_FB_CLIENT_TOKEN }}
+        run: |
+          if [ -z "$TC_FB_APP_ID" ] || [ -z "$TC_FB_CLIENT_TOKEN" ]; then echo "::warning::TC_FB_APP_ID / TC_FB_CLIENT_TOKEN belum diisi. Tombol Facebook tidak tampil di build ini."; TC_FB_APP_ID=; TC_FB_CLIENT_TOKEN=; fi
+          export TC_FB_APP_ID TC_FB_CLIENT_TOKEN
+          flutter build apk --release --flavor "$VARIAN" --split-per-abi --target-platform android-arm64,android-arm --dart-define=FB_APP_ID="$TC_FB_APP_ID"
 
       - name: Build AAB Play Store
         if: env.VARIAN == 'asli'
-        run: flutter build appbundle --release --flavor asli --dart-define=TOKO=play
+        env:
+          TC_FB_APP_ID: ${{ vars.TC_FB_APP_ID }}
+          TC_FB_CLIENT_TOKEN: ${{ secrets.TC_FB_CLIENT_TOKEN }}
+        run: |
+          if [ -z "$TC_FB_APP_ID" ] || [ -z "$TC_FB_CLIENT_TOKEN" ]; then TC_FB_APP_ID=; TC_FB_CLIENT_TOKEN=; fi
+          export TC_FB_APP_ID TC_FB_CLIENT_TOKEN
+          flutter build appbundle --release --flavor asli --dart-define=TOKO=play --dart-define=FB_APP_ID="$TC_FB_APP_ID"
 
       - name: Periksa APK (ID aplikasi, nama, server)
         run: |
@@ -156,6 +170,9 @@ jobs:
           if [ "$VARIAN" = "uji" ] && grep -q -a "https://temanceritaa.com/api" /tmp/libapp.so; then
             echo "::error::APK uji masih menyimpan alamat API website asli."; exit 1
           fi
+          for IZIN in READ_PHONE_STATE FOREGROUND_SERVICE_MEDIA_PROJECTION permission.AD_ID ACCESS_ADSERVICES BIND_GET_INSTALL_REFERRER_SERVICE; do
+            if echo "$INFO" | grep -q "uses-permission: name='[^']*$IZIN'"; then echo "::error::Izin $IZIN masih ada di APK (seharusnya dibuang di AndroidManifest.xml)."; exit 1; fi
+          done
           echo "APK cocok: $PAKET, '$NAMA', $SITUS"
 
       - name: Beri nama hasil build

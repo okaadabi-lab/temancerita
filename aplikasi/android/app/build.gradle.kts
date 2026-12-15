@@ -43,6 +43,16 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+
+        /* Facebook Login (15 Des 2026). Nilainya publik (App ID dan Client
+           Token memang tertanam di setiap aplikasi yang memakai Facebook
+           Login), tapi tetap diisi dari GitHub, bukan ditulis di repo.
+           Kosong: SDK Facebook tidak aktif dan tombolnya disembunyikan. */
+        val fbId = (System.getenv("TC_FB_APP_ID") ?: "").trim()
+        val fbToken = (System.getenv("TC_FB_CLIENT_TOKEN") ?: "").trim()
+        resValue("string", "facebook_app_id", fbId)
+        resValue("string", "facebook_client_token", fbToken)
+        resValue("string", "fb_login_protocol_scheme", if (fbId.isEmpty()) "fbtidakaktif" else "fb$fbId")
     }
 
     signingConfigs {

@@ -16,6 +16,7 @@ import 'layar/status.dart';
 import 'layar/talent_dasbor.dart';
 import 'api.dart';
 import 'notif.dart';
+import 'penjaga.dart';
 import 'sesi.dart';
 import 'tema.dart';
 
@@ -23,6 +24,9 @@ final navigator = GlobalKey<NavigatorState>();
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  /* Galat yang tidak tertangani dilaporkan ke server (Admin -> Galat aplikasi). */
+  Penjaga.i.pasang();
+  Api.i.saatUsang = () => Penjaga.i.usang(navigator.currentState);
   await Notif.i.mulai();
   SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
     statusBarColor: Colors.transparent,
@@ -35,6 +39,10 @@ Future<void> main() async {
   if (situsUji) Api.i.kunciUji = await GerbangUji.muatKunci();
   runApp(ChangeNotifierProvider.value(value: sesi, child: const AplikasiTemanCerita()));
   if (!situsUji || Api.i.kunciUji != null) sesi.muat();
+  /* Wajib update atau anjuran update, setelah layar pertama tampil. */
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    Future.delayed(const Duration(seconds: 2), () => Penjaga.i.cekVersi(navigator.currentState));
+  });
 }
 
 class AplikasiTemanCerita extends StatelessWidget {
