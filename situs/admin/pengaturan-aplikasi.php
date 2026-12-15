@@ -14,6 +14,7 @@ require_once __DIR__ . '/../includes/admin.php';
 require_once __DIR__ . '/../includes/security.php';
 require_once __DIR__ . '/../includes/mailer.php';
 require_once __DIR__ . '/../includes/push.php';
+require_once __DIR__ . '/../includes/aplikasi-versi.php';
 
 $pdo = temancerita_db();
 require_admin_login();
@@ -81,6 +82,34 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         redirect('pengaturan-aplikasi.php');
     }
 
+    if ($aksi === 'versi') {
+        $min = trim((string) ($_POST['apl_versi_minimal'] ?? ''));
+        $baru = trim((string) ($_POST['apl_versi_terbaru'] ?? ''));
+        $link = trim((string) ($_POST['apl_link_unduh'] ?? ''));
+        $galat = [];
+        foreach ([[$min, 'Versi minimal'], [$baru, 'Versi terbaru']] as [$v, $nama]) {
+            if ($v !== '' && !apl_versi_valid($v)) {
+                $galat[] = $nama . ' harus berbentuk angka.angka.angka, misalnya 2.8.0.';
+            }
+        }
+        if ($min !== '' && $baru !== '' && apl_versi_valid($min) && apl_versi_valid($baru) && version_compare($min, $baru, '>')) {
+            $galat[] = 'Versi minimal tidak boleh lebih tinggi dari versi terbaru.';
+        }
+        if ($link !== '' && preg_match('~^https://[^\s<>"]+$~', $link) !== 1) {
+            $galat[] = 'Link unduh harus diawali https://';
+        }
+        if ($galat) {
+            flash_set('error', implode(' ', $galat));
+            redirect('pengaturan-aplikasi.php');
+        }
+        app_setting_save($pdo, 'apl_versi_minimal', $min);
+        app_setting_save($pdo, 'apl_versi_terbaru', $baru);
+        app_setting_save($pdo, 'apl_link_unduh', $link);
+        security_log($pdo, 'admin_ubah_versi_apl', admin_nama_aktif(), 'minimal=' . ($min ?: '-') . ' terbaru=' . ($baru ?: '-'));
+        flash_set('success', 'Pengaturan versi tersimpan.' . ($min !== '' ? ' Aplikasi di bawah ' . $min . ' sekarang wajib update.' : ''));
+        redirect('pengaturan-aplikasi.php');
+    }
+
     if ($aksi === 'uji_agora') {
         require_once __DIR__ . '/../includes/sesi.php';
         if (!sesi_agora_siap($pdo)) {
@@ -101,6 +130,9 @@ $adaAgoraId = preg_match('/^[a-f0-9]{32}$/', (string) app_setting($pdo, 'agora_a
 $adaAgoraCert = preg_match('/^[a-f0-9]{32}$/', (string) app_setting($pdo, 'agora_app_cert', '')) === 1;
 $sa = json_decode((string) app_setting($pdo, 'fcm_service_account', ''), true);
 $adaFcm = is_array($sa) && !empty($sa['client_email']);
+$vMin = trim((string) app_setting($pdo, 'apl_versi_minimal', ''));
+$vBaru = trim((string) app_setting($pdo, 'apl_versi_terbaru', ''));
+$vLink = trim((string) app_setting($pdo, 'apl_link_unduh', ''));
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -131,7 +163,7 @@ ol li{margin-bottom:8px;font-size:14px;line-height:1.65;color:#33415C;}
 <?php $navAktif = 'aplikasi'; require __DIR__ . '/../includes/admin-nav.php'; ?>
 <div class="wrap">
     <h1>Aplikasi HP</h1>
-    <div class="kecil">Kunci untuk telepon di dalam aplikasi (Agora) dan notifikasi HP (Firebase). Kunci tidak pernah ditampilkan lagi setelah disimpan.</div>
+    <div class="kecil">Kunci untuk telepon di dalam aplikasi (Agora), notifikasi HP (Firebase), dan versi aplikasi. Kunci tidak pernah ditampilkan lagi setelah disimpan.</div>
 
     <?php if ($flash): ?><div class="alert alert-<?= e($flash['type']) ?>"><?= e($flash['message']) ?></div><?php endif; ?>
 
@@ -165,6 +197,22 @@ ol li{margin-bottom:8px;font-size:14px;line-height:1.65;color:#33415C;}
             <li>Tab <b>Service accounts</b> → tombol <b>Generate new private key</b> → <b>Generate key</b>. Berkas .json terunduh.</li>
             <li>Pilih berkas itu di kotak atas, tekan Pasang kunci. Setelah terpasang, hapus berkasnya dari komputer.</li>
         </ol>
+    </div>
+
+    <div class="kartu">
+        <h2>Versi aplikasi &amp; anjuran update</h2>
+        <form method="post" autocomplete="off">
+            <?= csrf_field() ?>
+            <input type="hidden" name="aksi" value="versi">
+            <label for="vmin">Versi minimal (wajib update di bawah ini)</label>
+            <input id="vmin" type="text" name="apl_versi_minimal" value="<?= e($vMin) ?>" placeholder="kosong = tidak ada paksaan" spellcheck="false">
+            <label for="vbaru">Versi terbaru (anjuran update, bisa dilewati)</label>
+            <input id="vbaru" type="text" name="apl_versi_terbaru" value="<?= e($vBaru) ?>" placeholder="misalnya 2.8.0" spellcheck="false">
+            <label for="vlink">Link unduh APK (untuk aplikasi di luar Play Store)</label>
+            <input id="vlink" type="text" name="apl_link_unduh" value="<?= e($vLink) ?>" placeholder="kosong = beranda temanceritaa.com" spellcheck="false">
+            <div class="baris-tombol"><button type="submit" class="btn btn-primary">Simpan</button></div>
+        </form>
+        <p class="kecil" style="margin-top:12px">Isi <b>versi terbaru</b> setiap merilis versi baru. Isi <b>versi minimal</b> hanya kalau versi lama rusak atau berbahaya: semua HP dengan versi di bawahnya tidak bisa memakai aplikasi sampai update. Aplikasi dari Google Play selalu diarahkan ke halaman Play Store.</p>
     </div>
 </div>
 <script>var a=document.querySelector('.alert');if(a){a.scrollIntoView({block:'center'});}</script>

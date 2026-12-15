@@ -100,7 +100,7 @@ ol li{margin-bottom:9px;font-size:14px;line-height:1.65;color:#33415C;}
 <?php $navAktif = 'google'; require __DIR__ . '/../includes/admin-nav.php'; ?>
 <div class="wrap">
     <h1>Masuk dengan Google</h1>
-    <div class="kecil">Customer bisa masuk dan daftar memakai akun Google, di samping email dan sandi yang sudah ada. Status: <span class="status <?= $aktif ? 'nyala' : 'mati' ?>"><?= $aktif ? 'MENYALA' : 'MATI' ?></span><?php if ($jumlahGoogle > 0): ?> · <?= $jumlahGoogle ?> akun customer sudah tersambung ke Google<?php endif; ?></div>
+    <div class="kecil">Customer bisa masuk dan daftar memakai akun Google di website dan aplikasi HP, di samping email dan sandi yang sudah ada. Status: <span class="status <?= $aktif ? 'nyala' : 'mati' ?>"><?= $aktif ? 'MENYALA' : 'MATI' ?></span><?php if ($jumlahGoogle > 0): ?> · <?= $jumlahGoogle ?> akun customer sudah tersambung ke Google<?php endif; ?></div>
 
     <?php if ($flash): ?><div class="alert alert-<?= e($flash['type']) ?>"><?= e($flash['message']) ?></div><?php endif; ?>
 
@@ -128,6 +128,18 @@ ol li{margin-bottom:9px;font-size:14px;line-height:1.65;color:#33415C;}
             <button type="submit" class="btn btn-primary" style="margin-top:18px">Simpan</button>
             <?php if ($aktif): ?><a class="btn btn-outline" style="margin-top:18px;margin-left:8px" href="../masuk-google.php" target="_blank" rel="noopener">Coba masuk dengan Google</a><?php endif; ?>
         </form>
+    </div>
+
+    <div class="kartu">
+        <h2>Untuk aplikasi HP (tombol Google di aplikasi Android)</h2>
+        <p class="kecil">Aplikasi memakai Client ID web di atas, ditambah satu <b>OAuth client jenis Android</b> di proyek Google Cloud yang sama. Client Android tidak perlu ditempel di sini; cukup dibuat.</p>
+        <ol>
+            <li>Google Cloud Console → <b>Credentials → Create credentials → OAuth client ID</b>. Jenis: <b>Android</b>.</li>
+            <li>Package name: <code>com.temanceritaa.app</code> (untuk aplikasi uji buat satu lagi dengan <code>com.temanceritaa.app.uji</code>).</li>
+            <li>SHA-1 certificate fingerprint (kunci rilis TemanCerita):</li>
+        </ol>
+        <div class="salin"><code>A2:94:87:F0:7B:B9:9D:B9:7F:D8:F3:76:3A:17:08:92:07:59:8F:E4</code><button type="button" data-salin="A2:94:87:F0:7B:B9:9D:B9:7F:D8:F3:76:3A:17:08:92:07:59:8F:E4">Salin</button></div>
+        <p class="kecil" style="margin-top:10px">Kalau nanti rilis di Google Play dengan Play App Signing, buat satu client Android lagi dengan SHA-1 dari Play Console → App integrity → App signing. Tanpa client Android yang cocok, tombol Google di aplikasi menampilkan galat dan tidak bisa masuk.</p>
     </div>
 
     <div class="kartu">

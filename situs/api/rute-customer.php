@@ -344,6 +344,11 @@ function rute_customer_order_buat(): void
     if ($talentId <= 0 || $menit <= 0) {
         api_galat('isian_kurang', 'Pilih talent dan durasinya dulu.');
     }
+    /* Akun dari Google/Facebook belum punya nomor WhatsApp. Sama dengan
+       website (create-order.php): pesanan ditahan sampai nomornya diisi. */
+    if (trim((string) ($sesi['akun']['phone'] ?? '')) === '') {
+        api_galat('perlu_hp', 'Isi nomor WhatsApp kamu dulu supaya admin bisa menghubungimu soal pesanan.', 422);
+    }
     if (($jenis !== 'online' && api_toko_play()) || !in_array($layanan, api_saring_layanan([$layanan]), true)) {
         api_galat('layanan_tutup', 'Layanan ini tidak tersedia di aplikasi. Pilih layanan lain.', 422);
     }

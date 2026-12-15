@@ -26,6 +26,8 @@ require_once __DIR__ . '/../includes/toko.php';
 require_once __DIR__ . '/../includes/db.php';
 require_once __DIR__ . '/../includes/functions.php';
 require_once __DIR__ . '/../includes/security.php';
+require_once __DIR__ . '/../includes/mailer.php';
+require_once __DIR__ . '/../includes/aplikasi-versi.php';
 
 const API_VERSI       = '1.0.0';
 const API_APP_MINIMAL = '1.0.0';   // versi aplikasi paling lama yang masih dilayani
@@ -172,8 +174,13 @@ function api_periksa_versi(): void
 {
     $versi = trim((string) ($_SERVER['HTTP_X_TC_APP'] ?? ''));
     if ($versi === '') { return; }                  // permintaan dari luar aplikasi, misal uji
-    if (version_compare($versi, API_APP_MINIMAL, '<')) {
-        api_galat('aplikasi_usang', 'Versi aplikasi kamu sudah terlalu lama. Perbarui dulu lewat Play Store.', 426);
+    /* Batas bisa dinaikkan pemilik di Admin -> Aplikasi HP (15 Des 2026).
+       Kalau database bermasalah, batas dari kode tetap berlaku. */
+    $minimal = API_APP_MINIMAL;
+    try { $minimal = apl_versi_minimal(api_db(), API_APP_MINIMAL); } catch (Throwable $e) {}
+    $versiInti = preg_replace('/[^0-9.].*$/', '', $versi) ?? $versi;
+    if (version_compare($versiInti, $minimal, '<')) {
+        api_galat('aplikasi_usang', 'Versi aplikasi kamu sudah terlalu lama. Perbarui dulu ke versi terbaru.', 426);
     }
 }
 

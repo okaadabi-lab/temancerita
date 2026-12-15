@@ -38,6 +38,7 @@
                     <li><a href="/#lainnya">Jadi Talent</a></li>
                     <li><a href="/masuk">Masuk Talent</a></li>
                     <li><a href="/kebijakan-privasi.php">Kebijakan Privasi</a></li>
+                    <li><a href="/syarat-ketentuan.php">Syarat &amp; Ketentuan</a></li>
                 </ul>
             </div>
             <div class="footer-links">
