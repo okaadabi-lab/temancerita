@@ -9,7 +9,7 @@ File ini catatan kerja bersama. Siapa pun yang melanjutkan pekerjaan (Claude dar
 Link baca langsung (bisa dibuka Claude mana pun):
 `https://raw.githubusercontent.com/okaadabi-lab/temancerita/main/PROGRES.md`
 
-Terakhir diperbarui: 14 Des 2026, 15.00 WIB.
+Terakhir diperbarui: 15 Des 2026, 11.15 WIB.
 
 ---
 
@@ -78,6 +78,13 @@ Terakhir diperbarui: 14 Des 2026, 15.00 WIB.
 ---
 
 ## Log kerja (terbaru di atas)
+
+### 15 Des 2026 (siang)
+- Cek APK `TemanCerita-2_7_1-tes.apk` (2.7.1+11, varian asli, arm64, ditandatangani kunci rilis, Firebase `temancerita-e09c5`, server `temanceritaa.com`). Temuan, belum dikerjakan:
+  - Form daftar di aplikasi belum ada centang 18+ dan persetujuan kebijakan privasi (website sudah ada). Belum ada halaman Syarat & Ketentuan.
+  - Izin yang tidak dipakai dan bisa ditanya Play: `FOREGROUND_SERVICE_MEDIA_PROJECTION` + layanan berbagi layar Agora, `READ_PHONE_STATE`. Bisa dibuang dengan `tools:node="remove"`.
+  - Perlu deklarasi di Play Console: `USE_FULL_SCREEN_INTENT` (layar dering), foreground service mikrofon/kamera.
+  - Belum ada laporan crash (mis. Firebase Crashlytics) dan belum ada paksa/anjuran update versi minimum.
 
 ### 14 Des 2026 (sore)
 - Deploy 2.7.0 ke website asli: sebelum deploy, isi server dibandingkan dengan git (root, includes, admin, cron sama dengan `main`; `api` sama dengan commit `48c31b9`, jadi tidak ada perubahan langsung di server yang hilang). `cron/nav-hitung.json` dan berkas konfigurasi tidak disentuh. Setelah deploy dicek: beranda, API, 9 halaman admin, cron tanpa galat, filter versi Play bekerja.
