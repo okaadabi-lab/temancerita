@@ -9,7 +9,7 @@ File ini catatan kerja bersama. Siapa pun yang melanjutkan pekerjaan (Claude dar
 Link baca langsung (bisa dibuka Claude mana pun):
 `https://raw.githubusercontent.com/okaadabi-lab/temancerita/main/PROGRES.md`
 
-Terakhir diperbarui: 15 Des 2026, 15.45 WIB.
+Terakhir diperbarui: 15 Des 2026, 15.55 WIB.
 
 ---
 
@@ -50,7 +50,7 @@ Terakhir diperbarui: 15 Des 2026, 15.45 WIB.
 - 15 Des 09:25: terpasang di produksi (kebijakan-privasi, register-customer, en-halaman, includes/retensi.php, api/rute-customer.php: saringan layanan lengkap + `urut=umur_muda|umur_tua`) dan di `public_html/uji` (sama + toko.php/inti.php/rute-dasbor/rute-talent-akun yang tertinggal dari 1b69544). Cadangan: `rollback-sebelum-kebijakan.zip` (produksi) dan `rollback-uji-sebelum-saringan.zip` (uji), keduanya di folder masing-masing (403 dari luar). `cron/kirim-antrean.php` dengan pemanggil retensi BELUM dipasang: menunggu izin Oka karena menghapus permanen.
 - Panduan rilis Play Store: dokumen "Rilis TemanCerita ke Google Play" di Claude (akun developer Play belum dibuat per 14 Des).
 
-## Tambahan di `uji-masuk-sosial` (15 Des, aplikasi 2.8.0, BELUM di produksi)
+## Tambahan 15 Des siang (aplikasi 2.8.0; SUDAH di website asli 15 Des)
 
 - Daftar di aplikasi: centang wajib "18+ dan setuju S&K + Kebijakan Privasi" (server menolak aplikasi 2.8.0+ tanpa `setuju=1`; versi lama tetap dilayani). Website daftar juga pakai centang wajib, dan akun tidak lagi dibuat kalau ada galat lain (dulu tetap dibuat walau konfirmasi sandi salah). Persetujuan dicatat di `security_log` jenis `setuju_daftar`.
 - Halaman `syarat-ketentuan.php` (DRAF dari aturan yang sudah jalan di kode, menunggu persetujuan Oka), ditautkan dari footer, form daftar, dan kebijakan privasi. Kebijakan privasi ditambah: masuk dengan Facebook, laporan galat aplikasi.
@@ -62,7 +62,7 @@ Terakhir diperbarui: 15 Des 2026, 15.45 WIB.
 - Tes: `tests/uji-masuk-sosial.php` (48 cek lulus). Tes PHP lain: hasil sama dengan sebelum perubahan. `flutter analyze` tanpa error/warning; tes Flutter sama dengan sebelum (13 lulus, 11 golden beda piksel di Linux, sudah begitu sebelumnya). Uji ujung ke ujung di server lokal: daftar tanpa centang ditolak, dengan centang tercatat, aplikasi 2.7.1 tetap bisa daftar, pesanan tanpa nomor WA ditahan, versi di bawah minimal dapat 426, laporan galat tersimpan. Build APK uji lokal lulus.
 - Yang harus Oka lakukan sebelum login sosial jalan: (1) Google Cloud: buat OAuth client **Android** (package `com.temanceritaa.app` dan `com.temanceritaa.app.uji`, SHA-1 kunci rilis, lihat Admin → Masuk dengan Google); pastikan Google aktif di admin situs uji. (2) Facebook: buat app di developers.facebook.com (langkah lengkap di Admin → Masuk dengan Facebook), isi App ID/Secret di admin, isi `TC_FB_APP_ID`/`TC_FB_CLIENT_TOKEN` di GitHub, ubah app ke Live.
 
-## Tambahan 15 Des sore (branch `uji-masuk-sosial`, SUDAH di situs uji, BELUM di website asli)
+## Tambahan 15 Des sore (SUDAH di website asli 15 Des 15.48 WIB, commit `6bf3c4e` di `main`)
 
 - Keputusan Oka untuk S&K (15 Des): refund "tidak cocok" maks 5 menit pertama sesi, uang ke Dompet Saldo, 1x per 24 jam per customer; dilarang bertemu/berhubungan di luar aplikasi; pesanan tak dibayar batal otomatis; top contributor = total belanja (pesanan + tip + perpanjang) ke talent bulan berjalan, top 3, nama disamarkan, customer bisa sembunyi.
 - Refund "tidak cocok": `includes/tidak-cocok.php`, `POST /sesi/{id}/tidak-cocok`, field `tidak_cocok` di detail sesi (customer). Order jadi cancelled, `dibatalkan_oleh='refund'`, `refund_oleh='customer (tidak cocok)'`, nyawa talent utuh, tip/perpanjang ikut kembali. Aplikasi: pita "Belum cocok?" di ruang chat selama 5 menit pertama.
@@ -97,7 +97,9 @@ Terakhir diperbarui: 15 Des 2026, 15.45 WIB.
 
 ## Aturan kerja (wajib)
 
-- Jangan merge ke `main`, deploy ke website asli, atau ubah database produksi tanpa persetujuan Oka.
+- **Mulai 15 Des 2026 (keputusan Oka): tidak usah lewat situs uji lagi. Perubahan langsung digabung ke `main` dan dipasang ke website asli** (cek isi server = `main` lama, cadangan, `php -l`, lalu salin). Pemasangan lewat Terminal File Manager hPanel (SSH aktif) dengan skrip di folder `alat/`.
+
+- Perubahan aturan bisnis (refund, harga, komisi, pembatalan) tetap tanya Oka dulu.
 - Kerja di branch uji, pakai data sintetis dan akun uji.
 - Jangan minta atau menulis password, token, kunci, atau kunci penandatanganan lewat chat. Oka login sendiri.
 - Backup dulu sebelum mengubah file di server.
@@ -107,6 +109,9 @@ Terakhir diperbarui: 15 Des 2026, 15.45 WIB.
 ---
 
 ## Log kerja (terbaru di atas)
+
+### 15 Des 2026 (15.48 WIB)
+- Oka minta langsung ke website asli. `uji-masuk-sosial` digabung ke `main` (`6bf3c4e`) dan 31 file situs dipasang ke `public_html` lewat `alat/pasang-asli-15des.sh`: isi server dicek sama dengan `main` lama, cadangan `~/cadangan-asli-15des-084802.tgz`. Cek cepat: beranda, S&K, profil talent, `/api/info` (Google aktif), API detail talent jalan. Build APK asli 2.8.0 dari `main` berjalan (run #24). Facebook di website asli belum aktif: Oka perlu menempel App Secret di Admin → Masuk dengan Facebook.
 
 ### 15 Des 2026 (sore)
 - Google & Facebook login disiapkan di konsol masing-masing; fitur refund tidak cocok, galeri 5 foto, contoh suara 3, top contributor; S&K final sesuai keputusan Oka. Dipasang di situs uji, build APK uji 2.8.0 dijalankan. Menunggu Oka menempel Client Secret Google & App Secret Facebook di admin situs uji.
