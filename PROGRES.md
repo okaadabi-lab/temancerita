@@ -111,7 +111,7 @@ Terakhir diperbarui: 15 Des 2026, 15.55 WIB.
 ## Log kerja (terbaru di atas)
 
 ### 15 Des 2026 (15.48 WIB)
-- Oka minta langsung ke website asli. `uji-masuk-sosial` digabung ke `main` (`6bf3c4e`) dan 31 file situs dipasang ke `public_html` lewat `alat/pasang-asli-15des.sh`: isi server dicek sama dengan `main` lama, cadangan `~/cadangan-asli-15des-084802.tgz`. Cek cepat: beranda, S&K, profil talent, `/api/info` (Google aktif), API detail talent jalan. Build APK asli 2.8.0 dari `main` berjalan (run #24). Facebook di website asli belum aktif: Oka perlu menempel App Secret di Admin → Masuk dengan Facebook.
+- Oka minta langsung ke website asli. `uji-masuk-sosial` digabung ke `main` (`6bf3c4e`) dan 31 file situs dipasang ke `public_html` lewat `alat/pasang-asli-15des.sh`: isi server dicek sama dengan `main` lama, cadangan `~/cadangan-asli-15des-084802.tgz`. Cek cepat: beranda, S&K, profil talent, `/api/info` (Google aktif), API detail talent jalan. Build APK asli 2.8.0 dari `main` sukses (run #24, artifact APK + AAB Play Store). Facebook aktif di website asli (App Secret ditempel Oka, `/api/info` facebook=true). App Facebook masih mode Development: login Facebook baru bisa untuk akun Oka sampai di-Live-kan (perlu ikon app).
 
 ### 15 Des 2026 (sore)
 - Google & Facebook login disiapkan di konsol masing-masing; fitur refund tidak cocok, galeri 5 foto, contoh suara 3, top contributor; S&K final sesuai keputusan Oka. Dipasang di situs uji, build APK uji 2.8.0 dijalankan. Menunggu Oka menempel Client Secret Google & App Secret Facebook di admin situs uji.
