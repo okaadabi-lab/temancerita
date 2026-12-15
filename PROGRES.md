@@ -155,3 +155,11 @@ Terakhir diperbarui: 15 Des 2026, 15.55 WIB.
 
 ### 9 Des 2026
 - Fitur retensi, dashboard lengkap, lapor & blokir, situs uji dibuat.
+
+## 15 Des 2026 (lanjutan): versi Play tanpa pembayaran di aplikasi
+- Keputusan oka: ajukan ke Play dulu tanpa isi saldo/QRIS di aplikasi; nyalakan lagi (opsi 1, QRIS di aplikasi) setelah lolos, atas perintah oka.
+- Server (`includes/toko.php` → `api_play_tanpa_bayar()`): untuk header `X-TC-Toko: play`, endpoint `dompet/isi`, `dompet/isi/{id}/qris|bukti`, `customer/order/{id}/qris|bukti` ditolak 403 `tidak_tersedia` (pesan netral, tanpa tautan). `dompet` kirim `isi_tersedia=false`, detail order kirim `bayar.cara_lain=false` dan `qris_aktif=false`. Website & APK langsung tidak berubah.
+- Aplikasi 2.8.1+13: versi Play menyembunyikan form isi saldo, tombol "Isi saldo" di Akun, QRIS/bukti di detail order; teks perkenalan jadi "Bayar pakai saldo". Bayar order dengan saldo yang sudah ada tetap bisa.
+- Cara menyalakan lagi nanti: ubah `api_play_tanpa_bayar()` jadi `return false;` (server), lalu build Play baru (aplikasi membaca flag dari server, kecuali tombol Akun & teks perkenalan yang ikut `toko`).
+- Deploy: `alat/pasang-asli-play.sh` (dibuat oleh `alat/buat-skrip-pasang.sh`, pola sama: cek sha1, cadangan, php -l, salin).
+- Tes: uji-masuk-sosial 50 lulus (G14–G15 baru), uji-toko-play 7/7, E2E lokal: play → 403 `tidak_tersedia`, non-play tetap normal. Flutter: 11 golden gagal sama seperti baseline.
