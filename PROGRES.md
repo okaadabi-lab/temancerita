@@ -163,3 +163,5 @@ Terakhir diperbarui: 15 Des 2026, 15.55 WIB.
 - Cara menyalakan lagi nanti: ubah `api_play_tanpa_bayar()` jadi `return false;` (server), lalu build Play baru (aplikasi membaca flag dari server, kecuali tombol Akun & teks perkenalan yang ikut `toko`).
 - Deploy: `alat/pasang-asli-play.sh` (dibuat oleh `alat/buat-skrip-pasang.sh`, pola sama: cek sha1, cadangan, php -l, salin).
 - Tes: uji-masuk-sosial 50 lulus (G14–G15 baru), uji-toko-play 7/7, E2E lokal: play → 403 `tidak_tersedia`, non-play tetap normal. Flutter: 11 golden gagal sama seperti baseline.
+- Terpasang di website asli 15 Des (cadangan `~/cadangan-asli-20261215-100901.tgz`). Cek: `POST /api/dompet/isi` dengan `X-TC-Toko: play` → 403 `tidak_tersedia`; tanpa header tetap normal. `/api/info` 200.
+- Build Actions #26 (main bbdde4b) sukses: AAB 2.8.1+13 untuk Play. AAB lama 2.8.0 (#24) JANGAN diunggah ke Play.
