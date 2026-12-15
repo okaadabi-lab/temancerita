@@ -65,6 +65,8 @@ function auth_profil_customer(array $c): array
         'hp'           => (string) $c['phone'],
         'terverifikasi'=> (int) ($c['is_verified'] ?? 0) === 1,
         'bergabung'    => api_waktu($c['created_at'] ?? null),
+        /* Tampil di Top Contributor profil talent (15 Des 2026). */
+        'tampil_kontributor' => (int) ($c['sembunyi_kontributor'] ?? 0) === 0,
     ];
 }
 

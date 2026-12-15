@@ -83,6 +83,12 @@ require_once __DIR__ . '/includes/header.php';
     namamu. Sambungannya bisa kamu putus di Facebook &rarr; Pengaturan &rarr;
     Aplikasi dan Situs Web.</p>
 
+    <h3>Top contributor di profil talent</h3>
+    <p>Kalau kamu termasuk 3 customer dengan belanja terbesar ke seorang talent
+    bulan ini, namamu tampil tersamar (misalnya <i>Bu**i</i>) di profil talent
+    itu, tanpa nominal belanja. Kamu bisa mematikannya kapan saja di menu Akun
+    &rarr; Tampilkan aku di Top Contributor.</p>
+
     <h3>Kalau aplikasi mengalami galat</h3>
     <p>Aplikasi mengirim laporan galat (crash) ke server kami: pesan galat,
     bagian kode tempat galat terjadi, versi aplikasi, model HP dan versi

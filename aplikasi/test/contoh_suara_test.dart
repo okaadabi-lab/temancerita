@@ -18,6 +18,11 @@ final _status = {
   'tampil': {'id': 3, 'durasi': 24, 'status': 'disetujui', 'alasan': null, 'catatan': null, 'bisa_diputar': true},
   'menunggu': {'id': 5, 'durasi': 18, 'status': 'menunggu', 'alasan': null, 'catatan': null, 'bisa_diputar': true},
   'ditolak': null,
+  'daftar': [
+    {'id': 3, 'durasi': 24, 'status': 'disetujui', 'alasan': null, 'catatan': null, 'bisa_diputar': true},
+    {'id': 5, 'durasi': 18, 'status': 'menunggu', 'alasan': null, 'catatan': null, 'bisa_diputar': true},
+  ],
+  'maks': 3,
   'aturan': {
     'min_detik': 15,
     'maks_detik': 30,
@@ -38,7 +43,7 @@ void main() {
 
   for (final (nama, data) in [
     ('contoh_suara_talent', _status),
-    ('contoh_suara_ditolak', {..._status, 'tampil': null, 'menunggu': null, 'ditolak': {'id': 6, 'durasi': 20, 'status': 'ditolak', 'alasan': 'Menyebut nomor HP, WhatsApp, atau kontak pribadi', 'catatan': 'ada nomor WA di detik 12', 'bisa_diputar': false}}),
+    ('contoh_suara_ditolak', {..._status, 'tampil': null, 'menunggu': null, 'daftar': [], 'ditolak': {'id': 6, 'durasi': 20, 'status': 'ditolak', 'alasan': 'Menyebut nomor HP, WhatsApp, atau kontak pribadi', 'catatan': 'ada nomor WA di detik 12', 'bisa_diputar': false}}),
   ]) {
     testWidgets(nama, (t) async {
       await http.runWithClient(() async {
@@ -50,13 +55,14 @@ void main() {
           await t.pump(const Duration(milliseconds: 100));
         }
         if (nama == 'contoh_suara_talent') {
-          expect(find.text('Tampil di profil'), findsOneWidget);
-          expect(find.text('Sedang ditinjau admin'), findsOneWidget);
-          expect(find.text('Rekam pengganti'), findsOneWidget);
+          expect(find.text('Suara 1 · tampil di profil'), findsOneWidget);
+          expect(find.text('Suara 2 · ditinjau admin'), findsOneWidget);
+          expect(find.text('2 dari 3 rekaman'), findsOneWidget);
+          expect(find.text('Rekam suara ke-3'), findsOneWidget);
         } else {
           expect(find.textContaining('Catatan admin: ada nomor WA'), findsOneWidget);
           expect(find.text('Mulai merekam'), findsOneWidget);
-          expect(find.text('Hapus contoh suara'), findsNothing);
+          expect(find.byTooltip('Hapus rekaman ini'), findsNothing);
         }
         await expectLater(find.byType(MaterialApp), matchesGoldenFile('golden/$nama.png'));
         await t.pumpWidget(const SizedBox());

@@ -109,6 +109,7 @@ switch (true) {
     case $a === 'customer' && $b === 'rating':   wajib('POST');  rute_customer_rating();
     case $a === 'customer' && $b === 'level':    wajib('GET');   rute_customer_level();
     case $a === 'customer' && $b === 'profil':   wajib('PATCH'); rute_customer_profil_ubah();
+    case $a === 'customer' && $b === 'kontributor': wajib('POST'); rute_customer_kontributor();
 
     /* ── Talent yang sudah masuk ───────────────────────────────────────── */
     case $a === 'akun' && $b === 'ringkasan':                              wajib('GET');  rute_dasbor_talent();
@@ -124,6 +125,11 @@ switch (true) {
         wajib('GET'); rute_talent_cs_status();
     case $a === 'akun' && $b === 'contoh-suara' && $c === 'tarik': wajib('POST'); rute_talent_cs_tarik();
     case $a === 'akun' && $b === 'contoh-suara' && ctype_digit($c): wajib('GET'); rute_talent_cs_putar((int) $c);
+    /* Galeri foto talent, maks 5 (15 Des 2026). */
+    case $a === 'akun' && $b === 'foto' && $c === '':
+        if ($metode === 'POST') { rute_talent_foto_tambah(); }
+        wajib('GET'); rute_talent_foto_daftar();
+    case $a === 'akun' && $b === 'foto' && ctype_digit($c) && in_array($d, ['hapus', 'utama'], true): wajib('POST'); rute_talent_foto_aksi((int) $c, $d);
     case $a === 'akun' && $b === 'order':        wajib('GET');   rute_talent_order_daftar();
     case $a === 'akun' && $b === 'saldo' && $c === 'tarik':  wajib('POST'); rute_talent_saldo_tarik();
     case $a === 'akun' && $b === 'saldo' && $c === 'batal':  wajib('POST'); rute_talent_saldo_batal();
@@ -166,6 +172,7 @@ switch (true) {
     case $a === 'sesi' && ctype_digit($b) && $c === 'gambar' && ctype_digit($d): wajib('GET'); rute_sesi_ambil_gambar((int) $b, (int) $d);
     case $a === 'sesi' && ctype_digit($b) && $c === 'mengetik':            wajib('POST'); rute_sesi_mengetik((int) $b);
     case $a === 'sesi' && ctype_digit($b) && $c === 'akhiri':              wajib('POST'); rute_sesi_akhiri((int) $b);
+    case $a === 'sesi' && ctype_digit($b) && $c === 'tidak-cocok':         wajib('POST'); rute_sesi_tidak_cocok((int) $b);
     case $a === 'sesi' && ctype_digit($b) && $c === 'perpanjang':          wajib('POST'); rute_sesi_perpanjang((int) $b);
     case $a === 'sesi' && ctype_digit($b) && $c === 'tip':                 wajib('POST'); rute_sesi_tip((int) $b);
     case $a === 'lapor' && $b === '':                                      wajib('POST'); rute_lapor();

@@ -301,6 +301,7 @@ function sesi_tutup(PDO $pdo, array $order, string $alasan): void
         'diakhiri_customer' => 'Customer mengakhiri sesi lebih awal. Chat sekarang hanya bisa dibaca.',
         'diakhiri_talent'   => 'Talent mengakhiri sesi lebih awal. Chat sekarang hanya bisa dibaca.',
         'diblokir'          => 'Sesi ditutup karena salah satu pihak memblokir. Admin akan meninjau kalau ada laporan.',
+        'tidak_cocok'       => 'Customer merasa belum cocok dan mengakhiri sesi di 5 menit pertama. Uangnya dikembalikan ke Dompet Saldo customer. Nyawa talent tidak berkurang.',
     ][$alasan] ?? 'Sesi ditutup.';
     sesi_pesan_sistem($pdo, $orderId, $teks);
 

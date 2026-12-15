@@ -14,8 +14,8 @@ import 'suara.dart';
 /// Talent → Profil → Contoh suara.
 ///
 /// Rekam perkenalan 15-30 detik, dengarkan ulang, lalu kirim untuk ditinjau
-/// admin. Rekaman baru tidak tampil ke customer sebelum disetujui; versi yang
-/// sudah tampil tetap tampil sampai versi baru disetujui.
+/// admin. Rekaman baru tidak tampil ke customer sebelum disetujui. Sejak
+/// 15 Des 2026 talent boleh punya sampai 3 rekaman (tampil + menunggu).
 class LayarContohSuara extends StatefulWidget {
   const LayarContohSuara({super.key});
 
@@ -131,12 +131,12 @@ class _LayarContohSuaraState extends State<LayarContohSuara> {
     }
   }
 
-  Future<void> _tarik() async {
+  Future<void> _tarik(int id) async {
     final ya = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: const Text('Hapus contoh suara?'),
-        content: const Text('Contoh suara berhenti tampil di profilmu, termasuk rekaman yang sedang ditinjau.'),
+        title: const Text('Hapus rekaman ini?'),
+        content: const Text('Rekaman ini berhenti tampil di profilmu. Rekaman lain tidak terpengaruh.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Batal')),
           FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Hapus')),
@@ -145,7 +145,7 @@ class _LayarContohSuaraState extends State<LayarContohSuara> {
     );
     if (ya != true) return;
     try {
-      final x = await Api.i.post('akun/contoh-suara/tarik');
+      final x = await Api.i.post('akun/contoh-suara/tarik', {'id': id});
       if (mounted) setState(() => d = x);
     } catch (e) {
       if (mounted) kabar(context, e);
@@ -159,17 +159,28 @@ class _LayarContohSuaraState extends State<LayarContohSuara> {
         Lencana(ket, warna: warna),
       ]),
       const SizedBox(height: 10),
-      if (r['bisa_diputar'] == true)
-        PemutarSuara(orderId: 0, pesanId: (r['id'] as num).toInt(), durasi: (r['durasi'] as num).toInt(), saya: false, jalur: 'akun/contoh-suara/${r['id']}', lebar: 260),
+      Row(children: [
+        if (r['bisa_diputar'] == true)
+          Expanded(child: PemutarSuara(orderId: 0, pesanId: (r['id'] as num).toInt(), durasi: (r['durasi'] as num).toInt(), saya: false, jalur: 'akun/contoh-suara/${r['id']}', lebar: 240)),
+        IconButton(
+          tooltip: 'Hapus rekaman ini',
+          onPressed: () => _tarik((r['id'] as num).toInt()),
+          icon: const Icon(Icons.delete_outline_rounded, color: W.bahaya),
+        ),
+      ]),
     ]),
   );
 
   @override
   Widget build(BuildContext context) {
     final x = d;
-    final tampil = x?['tampil'] as Map?;
-    final menunggu = x?['menunggu'] as Map?;
     final ditolak = x?['ditolak'] as Map?;
+    /* Server 2.8+ mengirim 'daftar' (maks 3). Server lama: tampil + menunggu. */
+    final daftar = x?['daftar'] is List
+        ? (x!['daftar'] as List).whereType<Map>().toList()
+        : [if (x?['tampil'] is Map) x!['tampil'] as Map, if (x?['menunggu'] is Map) x!['menunggu'] as Map];
+    final maks = ((x?['maks'] as num?) ?? 3).toInt();
+    final penuh = daftar.length >= maks;
     return Scaffold(
       appBar: AppBar(title: const Text('Contoh suara')),
       body: x == null
@@ -182,15 +193,13 @@ class _LayarContohSuaraState extends State<LayarContohSuara> {
                 child: Text('${(x['aturan'] as Map?)?['larangan'] ?? ''}', style: const TextStyle(color: W.teks2, fontSize: 13, height: 1.45)),
               ),
               const SizedBox(height: 12),
-              if (tampil != null) _rekaman('Tampil di profil', tampil, 'Disetujui', W.hijau),
-              if (menunggu != null) ...[
-                const SizedBox(height: 10),
-                _rekaman('Sedang ditinjau admin', menunggu, 'Menunggu', W.emas),
-                if (tampil != null)
-                  const Padding(
-                    padding: EdgeInsets.only(top: 6),
-                    child: Text('Rekaman yang tampil sekarang tetap dipakai sampai yang baru disetujui.', style: TextStyle(color: W.redup, fontSize: 12.5)),
-                  ),
+              Text('${daftar.length} dari $maks rekaman', style: const TextStyle(color: W.teks2, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 8),
+              for (final (i, r) in daftar.indexed) ...[
+                if (i > 0) const SizedBox(height: 10),
+                r['status'] == 'disetujui'
+                    ? _rekaman('Suara ${i + 1} · tampil di profil', r, 'Disetujui', W.hijau)
+                    : _rekaman('Suara ${i + 1} · ditinjau admin', r, 'Menunggu', W.emas),
               ],
               if (ditolak != null) ...[
                 const SizedBox(height: 10),
@@ -231,17 +240,15 @@ class _LayarContohSuaraState extends State<LayarContohSuara> {
                         ),
                       ),
                     ]),
+                  ] else if (penuh) ...[
+                    Text('Sudah $maks rekaman. Hapus salah satu dulu kalau mau merekam yang baru.', textAlign: TextAlign.center, style: const TextStyle(color: W.teks2)),
                   ] else ...[
                     Text('Rekam $minDetik-$maksDetik detik. Ceritakan sedikit tentang dirimu dan obrolan yang kamu suka.', textAlign: TextAlign.center, style: const TextStyle(color: W.teks2)),
                     const SizedBox(height: 14),
-                    FilledButton.icon(onPressed: _mulaiRekam, icon: const Icon(Icons.mic_rounded), label: Text(tampil != null || menunggu != null ? 'Rekam pengganti' : 'Mulai merekam')),
+                    FilledButton.icon(onPressed: _mulaiRekam, icon: const Icon(Icons.mic_rounded), label: Text(daftar.isEmpty ? 'Mulai merekam' : 'Rekam suara ke-${daftar.length + 1}')),
                   ],
                 ]),
               ),
-              if (tampil != null || menunggu != null) ...[
-                const SizedBox(height: 16),
-                TextButton.icon(onPressed: _tarik, icon: const Icon(Icons.delete_outline_rounded, color: W.bahaya), label: const Text('Hapus contoh suara', style: TextStyle(color: W.bahaya))),
-              ],
             ]),
     );
   }
@@ -250,9 +257,10 @@ class _LayarContohSuaraState extends State<LayarContohSuara> {
 /// Tombol "Dengarkan contoh suara" di profil talent (customer). Tidak
 /// memutar otomatis dan tidak meminta izin mikrofon.
 class TombolContohSuara extends StatelessWidget {
-  const TombolContohSuara({super.key, required this.talentId, required this.data});
+  const TombolContohSuara({super.key, required this.talentId, required this.data, this.judul = 'Dengarkan contoh suara'});
   final int talentId;
   final Map data;
+  final String judul;
 
   @override
   Widget build(BuildContext context) {
@@ -262,8 +270,8 @@ class TombolContohSuara extends StatelessWidget {
       child: Row(children: [
         const Icon(Icons.graphic_eq_rounded, color: W.teks2),
         const SizedBox(width: 10),
-        const Expanded(child: Text('Dengarkan contoh suara', style: TextStyle(fontWeight: FontWeight.w800))),
-        PemutarSuara(orderId: 0, pesanId: (data['id'] as num).toInt(), durasi: durasi, saya: false, jalur: 'talent/$talentId/contoh-suara', lebar: 150),
+        Expanded(child: Text(judul, style: const TextStyle(fontWeight: FontWeight.w800))),
+        PemutarSuara(orderId: 0, pesanId: (data['id'] as num).toInt(), durasi: durasi, saya: false, jalur: 'talent/$talentId/contoh-suara?id=${data['id']}', lebar: 150),
       ]),
     );
   }

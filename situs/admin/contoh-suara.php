@@ -77,7 +77,7 @@ audio{width:100%;}
 <?php $navAktif = 'contohsuara'; require __DIR__ . '/../includes/admin-nav.php'; ?>
 <div class="wrap">
 <h1>Contoh suara talent</h1>
-<div class="kecil">Rekaman perkenalan 15-30 detik dari aplikasi. Belum tampil ke customer sampai disetujui. Versi lama yang sudah disetujui tetap tampil sampai versi baru disetujui.</div>
+<div class="kecil">Rekaman perkenalan 15-30 detik dari aplikasi, maksimal 3 per talent. Belum tampil ke customer sampai disetujui. Rekaman yang sudah disetujui tetap tampil sampai ditarik talent.</div>
 <?php if ($flash): ?><div class="alert alert-<?= e($flash['type']) ?>"><?= e($flash['message']) ?></div><?php endif; ?>
 <div class="aturan"><b>Tolak kalau ada:</b> nomor HP/WhatsApp atau kontak pribadi, akun media sosial, ajakan bertransaksi atau bertemu di luar TemanCerita, isi tidak pantas/seksual, atau bukan suara talent sendiri. Dengarkan sampai habis sebelum menyetujui.</div>
 <div class="tab">

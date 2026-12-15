@@ -11,6 +11,7 @@ import '../sesi.dart';
 import '../tema.dart';
 import 'booking.dart';
 import 'contoh_suara.dart';
+import 'galeri.dart';
 import 'lapor.dart';
 import 'ruang_chat.dart';
 import 'order_detail.dart';
@@ -1318,7 +1319,7 @@ class _TabProfilState extends State<_TabProfil> {
           Text('${p['email']}', style: const TextStyle(color: W.teks2)),
           TextButton(
             onPressed: () => launchUrl(Uri.parse('$situs/dashboard-talent.php#profil'), mode: LaunchMode.externalApplication),
-            child: const Text('Ganti foto & verifikasi KTP (lewat website)'),
+            child: const Text('Verifikasi KTP (lewat website)'),
           ),
         ]),
       ),
@@ -1330,12 +1331,21 @@ class _TabProfilState extends State<_TabProfil> {
       TextField(controller: kota, decoration: const InputDecoration(labelText: 'Kota')),
       const SizedBox(height: 12),
       FilledButton(onPressed: sibuk ? null : _simpan, child: const Text('Simpan profil')),
-      const JudulBagian('Contoh suara'),
+      const JudulBagian('Foto & suara'),
       GrupMenu(anak: [
+        BarisMenu(
+          ikon: Icons.photo_library_rounded,
+          judul: 'Foto profil',
+          ket: 'Sampai 5 foto yang bisa digeser customer',
+          onTap: () async {
+            await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LayarGaleri()));
+            await widget.muat();
+          },
+        ),
         BarisMenu(
           ikon: Icons.graphic_eq_rounded,
           judul: 'Contoh suara',
-          ket: 'Rekam perkenalan 15-30 detik untuk profilmu',
+          ket: 'Sampai 3 rekaman perkenalan, 15-30 detik',
           onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LayarContohSuara())),
         ),
       ]),

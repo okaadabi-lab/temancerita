@@ -238,6 +238,8 @@ function rute_sesi_detail(int $orderId): void
             'foto' => $peran === 'talent' ? null : api_url_berkas($o['talent_foto'] ?? null),
         ],
         'sesi'   => api_sesi_bentuk_sesi($o, $s),
+        /* Refund "tidak cocok" di 5 menit pertama (15 Des 2026), customer saja. */
+        'tidak_cocok' => $peran === 'customer' ? api_sesi_tidak_cocok($pdo, $o, $s, $masuk) : null,
         'bisa'   => [
             /* 'chat' dipertahankan untuk aplikasi versi lama. */
             'chat'  => $terbuka,
@@ -480,6 +482,35 @@ function rute_sesi_akhiri(int $orderId): void
         api_galat('akhiri_gagal', (string) $h['pesan'], 422);
     }
     api_jawab(['diakhiri' => true]);
+}
+
+/** Status tombol "Tidak cocok" untuk customer. */
+function api_sesi_tidak_cocok(PDO $pdo, array $o, array $s, array $masuk): array
+{
+    require_once __DIR__ . '/../includes/tidak-cocok.php';
+    try {
+        $st = tc_status($pdo, $o, $s, (array) $masuk['akun']);
+    } catch (Throwable $e) {
+        error_log('[api tidak cocok] ' . $e->getMessage());
+        $st = ['boleh' => false, 'sisa_detik' => 0, 'pesan' => ''];
+    }
+    return ['boleh' => $st['boleh'], 'sisa_detik' => $st['sisa_detik'], 'pesan' => $st['pesan'] !== '' ? $st['pesan'] : null];
+}
+
+/** POST /sesi/{id}/tidak-cocok  {catatan}  -> akhiri sesi, uang ke Dompet Saldo */
+function rute_sesi_tidak_cocok(int $orderId): void
+{
+    $masuk = api_wajib_masuk();
+    [$o, $peran] = api_sesi_order($masuk, $orderId);
+    if ($peran !== 'customer') {
+        api_galat('bukan_customer', 'Hanya customer yang bisa memakai ini.', 403);
+    }
+    require_once __DIR__ . '/../includes/tidak-cocok.php';
+    $h = tc_jalankan(api_sesi_db(), $o, (array) $masuk['akun'], api_teks('catatan'));
+    if (!$h['ok']) {
+        api_galat('tidak_cocok_gagal', (string) $h['pesan'], 422);
+    }
+    api_jawab(['diakhiri' => true, 'jumlah' => (int) $h['jumlah'], 'pesan' => (string) $h['pesan']]);
 }
 
 /* ── Lapor & blokir ─────────────────────────────────────────────────────── */

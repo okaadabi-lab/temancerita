@@ -140,6 +140,9 @@ function rute_talent_cs_status(): void
         'tampil'   => tal_bentuk_cs($m['disetujui']),
         'menunggu' => tal_bentuk_cs($m['menunggu']),
         'ditolak'  => tal_bentuk_cs($m['ditolak']),
+        /* 15 Des 2026: sampai 3 rekaman (tampil + menunggu). */
+        'daftar'   => array_map('tal_bentuk_cs', $m['daftar']),
+        'maks'     => CONTOH_SUARA_MAKS_JUMLAH,
         'aturan'   => [
             'min_detik' => CONTOH_SUARA_MIN_DETIK,
             'maks_detik'=> CONTOH_SUARA_MAKS_DETIK,
@@ -161,12 +164,12 @@ function rute_talent_cs_kirim(): void
     rute_talent_cs_status();
 }
 
-/** POST /akun/contoh-suara/tarik -> hapus dari profil (dan yang menunggu) */
+/** POST /akun/contoh-suara/tarik {id?} -> hapus satu rekaman (atau semua, tanpa id) */
 function rute_talent_cs_tarik(): void
 {
     $sesi = api_wajib_masuk('talent');
     require_once __DIR__ . '/../includes/contoh-suara.php';
-    cs_tarik(api_db(), (int) $sesi['akun']['id']);
+    cs_tarik(api_db(), (int) $sesi['akun']['id'], max(0, api_angka('id')));
     rute_talent_cs_status();
 }
 
@@ -397,3 +400,55 @@ function rute_notif_dibaca(): void
     }
     api_jawab(['dibaca' => true]);
 }
+
+/* ── Galeri foto (15 Des 2026, maks 5 termasuk foto utama) ─────────── */
+
+function tal_ambil_talent(int $id): array
+{
+    $st = api_db()->prepare('SELECT * FROM talents WHERE id = ?');
+    $st->execute([$id]);
+    return (array) $st->fetch(PDO::FETCH_ASSOC);
+}
+
+/** GET /akun/foto */
+function rute_talent_foto_daftar(): void
+{
+    $sesi = api_wajib_masuk('talent');
+    require_once __DIR__ . '/../includes/galeri.php';
+    $pdo = api_db();
+    $t = tal_ambil_talent((int) $sesi['akun']['id']);
+    api_jawab([
+        'utama'    => api_url_berkas($t['photo_path'] ?? null),
+        'tambahan' => array_map(static fn ($f) => ['id' => $f['id'], 'url' => api_url_berkas($f['jalur'])], galeri_tambahan($pdo, (int) $t['id'])),
+        'maks'     => GALERI_MAKS,
+        'sisa'     => galeri_sisa($pdo, $t),
+    ]);
+}
+
+/** POST /akun/foto (multipart: foto) */
+function rute_talent_foto_tambah(): void
+{
+    $sesi = api_wajib_masuk('talent');
+    api_rem('foto_tambah' . (int) $sesi['akun']['id'], 20, 3600);
+    require_once __DIR__ . '/../includes/galeri.php';
+    $h = galeri_tambah(api_db(), tal_ambil_talent((int) $sesi['akun']['id']), 'foto');
+    if (!$h['ok']) {
+        api_galat('foto_ditolak', (string) $h['error'], 422);
+    }
+    rute_talent_foto_daftar();
+}
+
+/** POST /akun/foto/{id}/hapus | /akun/foto/{id}/utama */
+function rute_talent_foto_aksi(int $fotoId, string $aksi): void
+{
+    $sesi = api_wajib_masuk('talent');
+    require_once __DIR__ . '/../includes/galeri.php';
+    $pdo = api_db();
+    $t = tal_ambil_talent((int) $sesi['akun']['id']);
+    $ok = $aksi === 'hapus' ? galeri_hapus($pdo, (int) $t['id'], $fotoId) : galeri_jadikan_utama($pdo, $t, $fotoId);
+    if (!$ok) {
+        api_galat('tidak_ada', 'Foto tidak ditemukan.', 404);
+    }
+    rute_talent_foto_daftar();
+}
+

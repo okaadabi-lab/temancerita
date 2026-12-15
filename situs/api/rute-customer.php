@@ -261,6 +261,12 @@ function rute_talent_detail(int $id): void
             'offline_terverifikasi'=> !api_toko_play() && offline_aktif($t),
             /* Contoh suara yang sudah disetujui admin, atau null. */
             'contoh_suara'        => cust_contoh_suara($pdo, $id),
+            /* Sampai 3 contoh suara (15 Des 2026). */
+            'contoh_suara_daftar' => cust_contoh_suara_daftar($pdo, $id),
+            /* Top contributor bulan ini: nama disamarkan, tanpa nominal. */
+            'top_kontributor'     => cust_top_kontributor($pdo, $id),
+            /* Foto tambahan (maks 5 termasuk foto utama). */
+            'galeri'              => cust_galeri($pdo, $t),
         ],
         'ulasan' => array_map(static fn ($u) => [
             /* Disamarkan sama seperti ulasan di situs: nama lengkap customer
@@ -280,8 +286,31 @@ function cust_contoh_suara(PDO $pdo, int $talentId): ?array
     return $r ? ['id' => (int) $r['id'], 'durasi' => (int) $r['durasi']] : null;
 }
 
+function cust_contoh_suara_daftar(PDO $pdo, int $talentId): array
+{
+    require_once __DIR__ . '/../includes/contoh-suara.php';
+    return array_map(static fn ($r) => ['id' => (int) $r['id'], 'durasi' => (int) $r['durasi']], cs_publik_daftar($pdo, $talentId));
+}
+
+function cust_top_kontributor(PDO $pdo, int $talentId): array
+{
+    require_once __DIR__ . '/../includes/kontributor.php';
+    try {
+        return kontributor_top($pdo, $talentId);
+    } catch (Throwable $e) {
+        error_log('[api kontributor] ' . $e->getMessage());
+        return [];
+    }
+}
+
+function cust_galeri(PDO $pdo, array $t): array
+{
+    require_once __DIR__ . '/../includes/galeri.php';
+    return array_map(static fn ($p) => api_url_berkas($p), galeri_semua($pdo, $t));
+}
+
 /**
- * GET /talent/{id}/contoh-suara -> berkas audio contoh suara yang disetujui.
+ * GET /talent/{id}/contoh-suara?id= -> berkas audio contoh suara yang disetujui.
  * Tidak butuh login (sama seperti profil). Rekaman yang belum disetujui,
  * ditolak, ditarik, atau milik profil yang tidak tampil: 404.
  */
@@ -297,7 +326,7 @@ function rute_talent_contoh_suara(int $id): void
             api_galat('tidak_ada', 'Contoh suara tidak tersedia.', 404);
         }
     }
-    $r = cs_publik($pdo, $id);
+    $r = cs_publik($pdo, $id, max(0, api_angka('id')));
     if (!$r) {
         api_galat('tidak_ada', 'Contoh suara tidak tersedia.', 404);
     }
@@ -547,3 +576,16 @@ function rute_customer_profil_ubah(): void
     $stmt->execute([(int) $sesi['akun']['id']]);
     api_jawab(['profil' => auth_profil_customer($stmt->fetch())]);
 }
+
+/** POST /customer/kontributor {tampil: 1|0} -> tampil/sembunyi di Top Contributor */
+function rute_customer_kontributor(): void
+{
+    $sesi = api_wajib_masuk('customer');
+    require_once __DIR__ . '/../includes/kontributor.php';
+    $tampil = api_teks('tampil') === '1';
+    if (!kontributor_atur(api_db(), (int) $sesi['akun']['id'], $tampil)) {
+        api_galat('gagal', 'Pengaturan belum bisa disimpan. Coba lagi sebentar lagi.', 500);
+    }
+    api_jawab(['tampil_kontributor' => $tampil]);
+}
+

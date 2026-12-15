@@ -124,6 +124,7 @@ $navGrup = [
         'identitas' => ['verifikasi-identitas.php', 'Verifikasi KTP', $navHitung['identitas'] ?? 0, 'kartu'],
         'laporan'   => ['laporan.php', 'Laporan', $navHitung['laporan'] ?? 0, 'cek'],
         'contohsuara' => ['contoh-suara.php', 'Contoh suara', $navHitung['contohsuara'] ?? 0, 'cek'],
+        'galeri'      => ['galeri-talent.php', 'Foto talent', 0, 'cek'],
     ],
     'Rekrutmen' => [
         'talent'    => ['index.php', 'Pendaftar Talent', $navHitung['talent'], 'daftar'],

@@ -1,6 +1,8 @@
 <?php
 /**
- * Syarat & Ketentuan (15 Des 2026, DRAF menunggu persetujuan oka).
+ * Syarat & Ketentuan (15 Des 2026). Isi disetujui oka 15 Des 2026:
+ * refund tidak cocok maks 5 menit ke Dompet Saldo (1x per 24 jam),
+ * larangan bertemu/berhubungan di luar aplikasi, pesanan tak dibayar batal otomatis.
  *
  * Ditulis dari aturan yang SUDAH berjalan di kode (booking, refund, saldo,
  * tip, filter kontak, nyawa talent), bukan aturan baru. Kalau aturan di
@@ -70,8 +72,8 @@ require_once __DIR__ . '/includes/header.php';
         <li>Harga tampil di profil talent sebelum kamu memesan. Harga yang
         tercatat di pesananmu adalah harga yang berlaku saat itu.</li>
         <li>Pesanan baru sah setelah dibayar. Pembayaran lewat QRIS atau Dompet
-        Saldo. Pesanan yang tidak dibayar sampai batas waktunya dibatalkan
-        otomatis.</li>
+        Saldo. Pesanan yang tidak dibayar sampai batas waktunya
+        <strong>dibatalkan otomatis</strong>.</li>
         <li><strong>Booking terjadwal:</strong> talent punya waktu
         maksimal 1 jam untuk menerima. Kalau talent menolak atau tidak menjawab,
         uangmu kembali utuh ke Dompet Saldo secara otomatis. Ruang ngobrol
@@ -90,9 +92,13 @@ require_once __DIR__ . '/includes/header.php';
         <li>Pesanan yang dibayar dengan Dompet Saldo dikembalikan ke Dompet
         Saldo. Pesanan yang dibayar dengan QRIS dikembalikan ke Dompet Saldo
         atau ditransfer balik oleh admin ke e-wallet atau rekeningmu.</li>
-        <li>Kalau obrolannya terasa tidak cocok, laporkan ke customer service.
-        Setiap laporan diperiksa satu per satu; refund untuk alasan ini
-        diputuskan admin.</li>
+        <li><strong>Tidak cocok?</strong> Selama sesi baru berjalan paling
+        lama <strong>5 menit</strong>, kamu bisa menekan <b>Tidak cocok</b> di
+        ruang ngobrol. Sesi langsung selesai dan seluruh pembayaran kembali ke
+        <strong>Dompet Saldo</strong>, apa pun cara bayarnya. Fasilitas ini
+        bisa dipakai <strong>1 kali per 24 jam</strong>. Lewat dari 5 menit,
+        sesi dianggap berjalan dan tidak bisa direfund dengan alasan tidak
+        cocok.</li>
         <li>Tidak ada refund untuk sesi yang berakhir karena customer
         melanggar aturan di bagian 6.</li>
     </ul>
@@ -108,6 +114,13 @@ require_once __DIR__ . '/includes/header.php';
         kembali ke saldo.</li>
     </ul>
 
+    <h2>5a. Top contributor</h2>
+    <p>Profil talent menampilkan 3 customer dengan total belanja terbesar ke
+    talent itu pada bulan berjalan (pesanan, tip, dan perpanjang sesi; pesanan
+    yang direfund tidak dihitung). Namamu ditampilkan tersamar, misalnya
+    <i>Bu**i</i>. Kalau tidak mau tampil, matikan <b>Tampilkan aku di Top
+    Contributor</b> di menu Akun.</p>
+
     <h2>6. Aturan selama sesi</h2>
     <p>Berlaku untuk customer dan talent:</p>
     <ul>
@@ -118,8 +131,9 @@ require_once __DIR__ . '/includes/header.php';
         pemerasan, dan penipuan.</li>
         <li>Dilarang merekam atau menyebarkan isi chat, suara, atau video
         lawan bicara tanpa izinnya.</li>
-        <li>Dilarang meminta atau menawarkan pertemuan langsung di luar
-        layanan resmi TemanCerita.</li>
+        <li><strong>Dilarang mengajak atau menerima ajakan bertemu langsung,
+        atau berhubungan di luar aplikasi TemanCerita</strong>, baik saat sesi
+        maupun sesudahnya.</li>
         <li>Dilarang membahas atau merencanakan hal yang melanggar hukum.</li>
         <li>Kalau lawan bicaramu melanggar, pakai tombol <b>Laporkan</b> atau
         <b>Blokir</b> di aplikasi. Admin memeriksa setiap laporan.</li>

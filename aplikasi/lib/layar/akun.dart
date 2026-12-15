@@ -84,6 +84,40 @@ class _LayarAkunState extends State<LayarAkun> {
     }
   }
 
+  /// Tampil/sembunyi di Top Contributor profil talent (15 Des 2026).
+  Future<void> _aturKontributor(Sesi s) async {
+    var tampil = s.profil?['tampil_kontributor'] != false;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => StatefulBuilder(
+        builder: (c, setD) => AlertDialog(
+          title: const Text('Top Contributor'),
+          content: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Text('Profil talent menampilkan 3 customer dengan belanja terbesar bulan ini. Namamu tampil tersamar (misalnya Bu**i), tanpa nominal.'),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              value: tampil,
+              onChanged: (v) => setD(() => tampil = v),
+              title: const Text('Tampilkan aku'),
+            ),
+          ]),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Batal')),
+            FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Simpan')),
+          ],
+        ),
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await Api.i.post('customer/kontributor', {'tampil': tampil ? '1' : '0'});
+      s.gantiProfil({...?s.profil, 'tampil_kontributor': tampil});
+      if (mounted) kabar(context, tampil ? 'Namamu bisa tampil di Top Contributor.' : 'Namamu disembunyikan dari Top Contributor.');
+    } catch (e) {
+      if (mounted) kabar(context, e);
+    }
+  }
+
   Future<void> _gantiSandi() async {
     final lama = TextEditingController(), baru = TextEditingController();
     final ok = await showDialog<bool>(
@@ -355,6 +389,13 @@ class _LayarAkunState extends State<LayarAkun> {
             GrupMenu(anak: [
               if (s.customer) BarisMenu(ikon: Icons.person_outline_rounded, judul: 'Ubah profil', ket: 'Nama dan nomor WhatsApp', onTap: () => _ubahProfil(p)),
               if (s.customer) BarisMenu(ikon: Icons.password_rounded, judul: 'Ganti password', onTap: _gantiSandi),
+              if (s.customer)
+                BarisMenu(
+                  ikon: Icons.emoji_events_outlined,
+                  judul: 'Top Contributor',
+                  ket: s.profil?['tampil_kontributor'] == false ? 'Namamu disembunyikan' : 'Namamu bisa tampil tersamar di profil talent',
+                  onTap: () => _aturKontributor(s),
+                ),
               BarisMenu(
                 ikon: Icons.notifications_active_outlined,
                 judul: 'Tes notifikasi & panggilan',
