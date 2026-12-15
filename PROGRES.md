@@ -165,3 +165,9 @@ Terakhir diperbarui: 15 Des 2026, 15.55 WIB.
 - Tes: uji-masuk-sosial 50 lulus (G14–G15 baru), uji-toko-play 7/7, E2E lokal: play → 403 `tidak_tersedia`, non-play tetap normal. Flutter: 11 golden gagal sama seperti baseline.
 - Terpasang di website asli 15 Des (cadangan `~/cadangan-asli-20261215-100901.tgz`). Cek: `POST /api/dompet/isi` dengan `X-TC-Toko: play` → 403 `tidak_tersedia`; tanpa header tetap normal. `/api/info` 200.
 - Build Actions #26 (main bbdde4b) sukses: AAB 2.8.1+13 untuk Play. AAB lama 2.8.0 (#24) JANGAN diunggah ke Play.
+
+## 15 Des 2026 malam: akun Google Play Console
+- Akun developer dibuat oleh oka: pemilik admin@temanceritaa.com (tidak bisa diganti), jenis Personal, ID 5980703802854208256.
+- Status trader: non-trader → aplikasi HANYA boleh didistribusikan di Indonesia (jangan buka EEA/UK, kecuali status diganti ke trader dulu).
+- Akun personal: wajib closed test 12 tester selama 14 hari sebelum bisa ajukan produksi.
+- Berkas untuk diunggah: AAB 2.8.1+13 dari Actions #26 (bukan 2.8.0).
