@@ -5,9 +5,9 @@
  *   B. top contributor bulanan (samar, sembunyi, batal tidak dihitung)
  *   C. galeri foto maks 5
  *   D. contoh suara maks 3
- * Menulis dan menghapus order id 9000-9199. HANYA untuk database uji/lokal:
- * berhenti kalau TC_LINGKUNGAN bukan 'uji'.
- * Jalankan: php tests/uji-fitur-15des.php
+ * Memakai order id 9000-9199 dan hanya menghapus id itu. Berhenti kalau id
+ * itu sudah dipakai data lain, atau kalau TC_LINGKUNGAN bukan 'uji'.
+ * Jalankan: TC_UJI_LOKAL=1 php tests/uji-fitur-15des.php
  */
 if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
 require __DIR__ . '/../includes/config.php';
@@ -18,13 +18,23 @@ require __DIR__ . '/../includes/tidak-cocok.php';
 require __DIR__ . '/../includes/kontributor.php';
 require __DIR__ . '/../includes/galeri.php';
 require __DIR__ . '/../includes/contoh-suara.php';
+/* Uji ini mengubah nama customer #1-3 dan talent #7, jadi hanya untuk
+   database LOKAL salinan skema, bukan database situs uji yang dipakai orang. */
+if (getenv('TC_UJI_LOKAL') !== '1') { fwrite(STDERR, "Hanya untuk database lokal. Jalankan dengan TC_UJI_LOKAL=1.\n"); exit(2); }
 if (!defined('TC_LINGKUNGAN') || TC_LINGKUNGAN !== 'uji') { fwrite(STDERR, "Hanya untuk database uji.\n"); exit(2); }
 $pdo = temancerita_db();
 $lulus = 0; $gagal = [];
 function cek($n, $b, $p = '') { global $lulus, $gagal; if ($b) $lulus++; else $gagal[] = "$n $p"; }
 sesi_siap($pdo); dompet_siap($pdo); refund_siap($pdo);
 $pdo->exec("UPDATE customers SET tamu = 0 WHERE id IN (1,2,3)");
-$pdo->exec("DELETE FROM orders WHERE id >= 9000"); $pdo->exec("DELETE FROM dompet_mutasi WHERE order_id >= 9000"); $pdo->exec("DELETE FROM sesi_order WHERE order_id >= 9000");
+$bersih = function () use ($pdo) {
+    foreach (['orders' => 'id', 'dompet_mutasi' => 'order_id', 'sesi_order' => 'order_id', 'chat_pesan' => 'order_id'] as $tabel => $kolom) {
+        try { $pdo->exec("DELETE FROM $tabel WHERE $kolom BETWEEN 9000 AND 9199"); } catch (Throwable $e) {}
+    }
+};
+$dipakai = (int) $pdo->query("SELECT COUNT(*) FROM orders WHERE id BETWEEN 9000 AND 9199 AND (service_code <> 'chat' OR rate_per_hour <> total_price)")->fetchColumn();
+if ($dipakai > 0) { fwrite(STDERR, "Order id 9000-9199 sudah dipakai data lain. Uji dihentikan.\n"); exit(3); }
+$bersih();
 function buat_order(PDO $pdo, int $id, int $cust, int $talent, int $harga, string $status = 'pending', string $paid = 'now') {
     $pdo->prepare("INSERT INTO orders (id, customer_id, talent_id, service_code, service_type, duration_minutes, rate_per_hour, total_price, status, paid_at, created_at)
         VALUES (?, ?, ?, 'chat', 'online', 60, ?, ?, ?, ?, NOW())")->execute([$id, $cust, $talent, $harga, $harga, $status, date('Y-m-d H:i:s', strtotime($paid))]);
@@ -33,7 +43,7 @@ function ambil(PDO $pdo, int $id) { $s = $pdo->prepare('SELECT * FROM orders WHE
 function cust(PDO $pdo, int $id) { $s = $pdo->prepare('SELECT * FROM customers WHERE id=?'); $s->execute([$id]); return $s->fetch(PDO::FETCH_ASSOC); }
 function saldo(PDO $pdo, int $c) { return (int) $pdo->query("SELECT COALESCE(SUM(jumlah),0) FROM dompet_mutasi WHERE customer_id=$c")->fetchColumn(); }
 // reset tidak cocok riwayat
-$pdo->exec("UPDATE orders SET refund_oleh = NULL WHERE refund_oleh = 'customer (tidak cocok)'");
+$pdo->exec("UPDATE orders SET refund_oleh = NULL WHERE refund_oleh = 'customer (tidak cocok)' AND customer_id IN (1, 2, 3)");
 
 /* A. tidak cocok */
 buat_order($pdo, 9001, 1, 7, 50000);
@@ -65,7 +75,7 @@ buat_order($pdo, 9004, 3, 7, 30000); $o4 = sesi_order($pdo, 9004); sesi_baris($p
 cek('A12 akun tamu tidak dapat refund cepat', !empty(sesi_baris($pdo, 9004)['mulai_pada']) && !tc_status($pdo, $o4, sesi_baris($pdo, 9004), $tamu)['boleh']);
 
 /* B. kontributor */
-$pdo->exec("DELETE FROM orders WHERE id >= 9100 AND id < 9200");
+$pdo->exec("DELETE FROM orders WHERE id BETWEEN 9100 AND 9199");
 buat_order($pdo, 9101, 1, 7, 100000, 'completed');
 buat_order($pdo, 9102, 2, 7, 150000, 'completed');
 buat_order($pdo, 9103, 3, 7, 90000, 'pending');
@@ -125,5 +135,5 @@ cek('D5 setujui tidak mengganti yang lama', (int) $pdo->query("SELECT COUNT(*) F
 $pdo->exec("DELETE FROM contoh_suara WHERE talent_id = 7");
 
 /* bersih */
-$pdo->exec("DELETE FROM orders WHERE id >= 9000"); $pdo->exec("DELETE FROM dompet_mutasi WHERE order_id >= 9000"); $pdo->exec("DELETE FROM sesi_order WHERE order_id >= 9000"); $pdo->exec("DELETE FROM chat_pesan WHERE order_id >= 9000");
+$bersih();
 echo "Lulus: $lulus\n"; if ($gagal) { echo "GAGAL:\n - " . implode("\n - ", $gagal) . "\n"; exit(1); }
