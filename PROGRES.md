@@ -9,7 +9,7 @@ File ini catatan kerja bersama. Siapa pun yang melanjutkan pekerjaan (Claude dar
 Link baca langsung (bisa dibuka Claude mana pun):
 `https://raw.githubusercontent.com/okaadabi-lab/temancerita/main/PROGRES.md`
 
-Terakhir diperbarui: 15 Des 2026, 11.15 WIB.
+Terakhir diperbarui: 15 Des 2026, 12.00 WIB.
 
 ---
 
@@ -17,7 +17,8 @@ Terakhir diperbarui: 15 Des 2026, 11.15 WIB.
 
 - Pemilik: Oka. Website `temanceritaa.com` (PHP/MySQL, Hostinger) + aplikasi Android Flutter.
 - **14 Des 15.17: 2.7.0 sudah di `main` dan terpasang di website asli** (persetujuan Oka). Backup Hostinger 14 Des 15.10 (file + database); paket rollback `public_html/cadangan/rollback-produksi-sebelum-2.7.0.zip` (isi persis server sebelum deploy; file baru di 2.7.0 tidak ada di paket itu).
-- **Branch kerja aktif: `uji-call-gambar`** (dibuat 14 Des dari `uji-fitur-bayar` `0bcbbb3`). Berisi semua fitur `uji-fitur-bayar` + perbaikan 14 Des (lihat log). Aplikasi 2.7.0.
+- **Branch kerja terbaru: `uji-masuk-sosial`** (15 Des, dari `main`, aplikasi 2.8.0: centang 18+/S&K, halaman S&K, buang izin, laporan galat, pengingat update, masuk Google & Facebook). Belum di-deploy.
+- Branch kerja sebelumnya: `uji-call-gambar` (dibuat 14 Des dari `uji-fitur-bayar` `0bcbbb3`). Berisi semua fitur `uji-fitur-bayar` + perbaikan 14 Des (lihat log). Aplikasi 2.7.0.
 - Tabel baru di database produksi dibuat otomatis oleh kode saat fitur pertama dipakai (fungsi `*_siap`). Cron produksi `cron/kirim-antrean.php` tiap 5 menit sudah ikut menjalankan booking dan cek Midtrans.
 - Branch lama (sudah tergabung ke `uji-fitur-bayar`): `uji-retensi`, `uji-tahap1`, `uji-contoh-suara`.
 - Situs uji: `uji.temanceritaa.com` → folder `public_html/uji`, database terpisah `u803244396_tcuji`. Dilindungi kunci situs uji (`TC_UJI_KUNCI` di `public_html/uji/includes/uji-kunci.php`, jangan ditulis di sini).
@@ -49,6 +50,18 @@ Terakhir diperbarui: 15 Des 2026, 11.15 WIB.
 - 15 Des 09:25: terpasang di produksi (kebijakan-privasi, register-customer, en-halaman, includes/retensi.php, api/rute-customer.php: saringan layanan lengkap + `urut=umur_muda|umur_tua`) dan di `public_html/uji` (sama + toko.php/inti.php/rute-dasbor/rute-talent-akun yang tertinggal dari 1b69544). Cadangan: `rollback-sebelum-kebijakan.zip` (produksi) dan `rollback-uji-sebelum-saringan.zip` (uji), keduanya di folder masing-masing (403 dari luar). `cron/kirim-antrean.php` dengan pemanggil retensi BELUM dipasang: menunggu izin Oka karena menghapus permanen.
 - Panduan rilis Play Store: dokumen "Rilis TemanCerita ke Google Play" di Claude (akun developer Play belum dibuat per 14 Des).
 
+## Tambahan di `uji-masuk-sosial` (15 Des, aplikasi 2.8.0, BELUM di produksi)
+
+- Daftar di aplikasi: centang wajib "18+ dan setuju S&K + Kebijakan Privasi" (server menolak aplikasi 2.8.0+ tanpa `setuju=1`; versi lama tetap dilayani). Website daftar juga pakai centang wajib, dan akun tidak lagi dibuat kalau ada galat lain (dulu tetap dibuat walau konfirmasi sandi salah). Persetujuan dicatat di `security_log` jenis `setuju_daftar`.
+- Halaman `syarat-ketentuan.php` (DRAF dari aturan yang sudah jalan di kode, menunggu persetujuan Oka), ditautkan dari footer, form daftar, dan kebijakan privasi. Kebijakan privasi ditambah: masuk dengan Facebook, laporan galat aplikasi.
+- Izin dibuang dari APK: READ_PHONE_STATE, berbagi layar Agora (izin + activity + service), AD_ID, ACCESS_ADSERVICES_*, install referrer. Workflow gagal kalau izin itu muncul lagi.
+- Laporan galat: aplikasi mengirim galat Dart ke `POST /aplikasi/galat` (tanpa login, dibatasi per IP, email/HP/token dibuang, digabung per jenis). Tabel `galat_aplikasi` dibuat otomatis. Admin → Galat aplikasi. Jenis galat baru dikabarkan ke Telegram.
+- Versi: Admin → Aplikasi HP → Versi minimal (wajib update, API jawab 426 kecuali `/info` dan laporan galat) dan Versi terbaru (anjuran, sekali per versi) + link unduh APK. Versi Play selalu ke Play Store.
+- Masuk dengan Google dan Facebook di aplikasi: `POST /auth/sosial`. Google: ID token diperiksa ke Google (audiens = Client ID web di Admin → Masuk dengan Google). Facebook: token diperiksa `debug_token` (app ID harus milik kita) + `/me` dengan `appsecret_proof`; akun Facebook tanpa email ditolak. Akun baru butuh `setuju=1` (aplikasi menampilkan centang lalu kirim ulang). Login sosial tidak pernah membuat akun talent. Akun sosial tanpa nomor WA diminta mengisi nomor; pesanan dari aplikasi ditahan (`perlu_hp`) sampai nomor ada. Kolom `customers.facebook_id` dibuat otomatis.
+- Pengaturan: Admin → Masuk dengan Facebook (App ID + App Secret, pemilik saja). Build: GitHub Variables `TC_FB_APP_ID`, Secrets `TC_FB_CLIENT_TOKEN`; kosong = tombol Facebook disembunyikan.
+- Tes: `tests/uji-masuk-sosial.php` (48 cek lulus). Tes PHP lain: hasil sama dengan sebelum perubahan. `flutter analyze` tanpa error/warning; tes Flutter sama dengan sebelum (13 lulus, 11 golden beda piksel di Linux, sudah begitu sebelumnya). Uji ujung ke ujung di server lokal: daftar tanpa centang ditolak, dengan centang tercatat, aplikasi 2.7.1 tetap bisa daftar, pesanan tanpa nomor WA ditahan, versi di bawah minimal dapat 426, laporan galat tersimpan. Build APK uji lokal lulus.
+- Yang harus Oka lakukan sebelum login sosial jalan: (1) Google Cloud: buat OAuth client **Android** (package `com.temanceritaa.app` dan `com.temanceritaa.app.uji`, SHA-1 kunci rilis, lihat Admin → Masuk dengan Google); pastikan Google aktif di admin situs uji. (2) Facebook: buat app di developers.facebook.com (langkah lengkap di Admin → Masuk dengan Facebook), isi App ID/Secret di admin, isi `TC_FB_APP_ID`/`TC_FB_CLIENT_TOKEN` di GitHub, ubah app ke Live.
+
 ## Belum selesai
 
 1. ~~Kunci FCM staging & Agora di admin situs uji~~ sudah terpasang (dicek 14 Des).
@@ -59,6 +72,9 @@ Terakhir diperbarui: 15 Des 2026, 11.15 WIB.
 6. ~~Merge ke `main` dan deploy website asli~~ selesai 14 Des. Berikutnya: akun Google Play (pribadi, dibuat Oka), closed test 12 tester × 14 hari, lalu produksi. Panduan: dokumen "Rilis TemanCerita ke Google Play".
 
 ## Menunggu keputusan Oka
+
+- Isi Syarat & Ketentuan (draf di `syarat-ketentuan.php`, branch `uji-masuk-sosial`): terutama refund untuk "ngobrolnya tidak cocok", aturan pertemuan langsung (karena ada Rental Pacar Offline di website), dan apakah pesanan yang tidak dibayar memang batal otomatis.
+- Izin merge `uji-masuk-sosial` ke `main` dan deploy, setelah S&K disetujui dan diuji di HP.
 
 - Aturan bukti bayar yang telat diverifikasi admin (opsi A/B/C, belum diputuskan):
   - A: aturan sekarang + notifikasi Telegram ke admin.
@@ -78,6 +94,9 @@ Terakhir diperbarui: 15 Des 2026, 11.15 WIB.
 ---
 
 ## Log kerja (terbaru di atas)
+
+### 15 Des 2026 (siang, lanjutan)
+- Branch `uji-masuk-sosial` dari `main`: 4 kekurangan hasil cek APK 2.7.1 + masuk Google/Facebook di aplikasi (rincian di bagian "Tambahan di `uji-masuk-sosial`"). Aplikasi 2.8.0+12.
 
 ### 15 Des 2026 (siang)
 - Cek APK `TemanCerita-2_7_1-tes.apk` (2.7.1+11, varian asli, arm64, ditandatangani kunci rilis, Firebase `temancerita-e09c5`, server `temanceritaa.com`). Temuan, belum dikerjakan:
