@@ -114,7 +114,13 @@ class _LayarDompetState extends State<LayarDompet> {
         ]),
       ),
       const SizedBox(height: 18),
-      if (topup != null) ..._topupTerbuka(topup, x) else ..._formIsi(pilihan, bonusMin, bonusPersen, x),
+      /* Versi Play (15 Des 2026): isi saldo tidak tersedia di aplikasi. */
+      if (x['isi_tersedia'] == false)
+        const SizedBox.shrink()
+      else if (topup != null)
+        ..._topupTerbuka(topup, x)
+      else
+        ..._formIsi(pilihan, bonusMin, bonusPersen, x),
       if (mutasi.isNotEmpty) ...[
         const JudulBagian('Riwayat'),
         Kartu(

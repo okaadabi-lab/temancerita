@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../api.dart';
 import '../tema.dart';
 
 /// Layar perkenalan saat aplikasi pertama kali dibuka (12 Des 2026).
@@ -30,8 +31,10 @@ class _LayarKenalanState extends State<LayarKenalan> {
     ),
     (
       'senang',
-      'Bayar sekali scan',
-      'Bayar pakai QRIS atau saldo, langsung lunas tanpa kirim bukti. Masih seru? Perpanjang sesi atau beri tip langsung dari ruang chat.',
+      toko == 'play' ? 'Bayar pakai saldo' : 'Bayar sekali scan',
+      toko == 'play'
+          ? 'Pesanan dibayar dari saldo akunmu. Masih seru? Perpanjang sesi atau beri tip langsung dari ruang chat.'
+          : 'Bayar pakai QRIS atau saldo, langsung lunas tanpa kirim bukti. Masih seru? Perpanjang sesi atau beri tip langsung dari ruang chat.',
       [Color(0xFF1E6B6B), Color(0xFF0B2A3A)],
     ),
     (

@@ -35,3 +35,16 @@ function api_gabung_layanan_tersembunyi(array $kodeBaru, array $kodeLama): array
     $simpan = array_values(array_filter($kodeLama, static fn ($k) => in_array((string) $k, API_LAYANAN_TANPA_PLAY, true)));
     return array_values(array_unique(array_merge(api_saring_layanan($kodeBaru), $simpan)));
 }
+
+/**
+ * Versi Play tanpa pembayaran di dalam aplikasi (15 Des 2026, keputusan oka).
+ * Selama true: isi saldo dan QRIS tidak tersedia dari aplikasi versi Play;
+ * pesanan hanya bisa dibayar dengan saldo yang sudah ada. Pesan ke pengguna
+ * netral, tanpa tautan ke cara bayar lain. Website dan APK langsung tidak
+ * terpengaruh. Untuk membuka lagi: ubah fungsi ini (oka yang memutuskan).
+ */
+function api_play_tanpa_bayar(): bool
+{
+    return api_toko_play();
+}
+

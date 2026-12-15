@@ -275,7 +275,10 @@ class _DetailPesananState extends State<DetailPesanan> {
                   if (bayar['saldo_cukup'] == true)
                     FilledButton(onPressed: sibuk ? null : () => _saldo('bayar'), child: Text('Bayar pakai saldo · ${rupiah(total)}'))
                   else
-                    const Text('Saldo belum cukup. Isi saldo dari menu Akun, isi Rp100.000 ke atas dapat bonus 5%.', style: TextStyle(color: W.redup, fontSize: 13)),
+                    Text(
+                      bayar['cara_lain'] == false ? 'Saldo kamu belum cukup untuk pesanan ini.' : 'Saldo belum cukup. Isi saldo dari menu Akun, isi Rp100.000 ke atas dapat bonus 5%.',
+                      style: const TextStyle(color: W.redup, fontSize: 13),
+                    ),
                 ]),
               ),
             ),
@@ -299,7 +302,7 @@ class _DetailPesananState extends State<DetailPesanan> {
                 label: Text(sibuk ? 'Mengirim…' : 'Kirim bukti bayar'),
               ),
             ],
-          ] else
+          ] else if (bayar['cara_lain'] != false)
             const Kartu(child: Text('Pembayaran QRIS sedang ditutup. Hubungi Customer Service dari menu Akun untuk cara bayar lain.', style: subjudul)),
         ],
       ] else if (d['status'] == 'completed') ...[

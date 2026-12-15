@@ -66,7 +66,9 @@ function apl_bentuk_order_lengkap(PDO $pdo, array $o, array $customer): array
         'talent_foto' => api_url_berkas($o['talent_foto'] ?? null),
         'bayar' => [
             'menunggu'       => $menunggu,
-            'qris_aktif'     => $otomatis || ($menunggu && qris_aktif($pdo) && empty($o['bayar_saldo_pada'])),
+            'qris_aktif'     => !api_play_tanpa_bayar() && ($otomatis || ($menunggu && qris_aktif($pdo) && empty($o['bayar_saldo_pada']))),
+            /* false di versi Play: hanya bayar dengan saldo yang sudah ada. */
+            'cara_lain'      => !api_play_tanpa_bayar(),
             /* true: QRIS Midtrans, lunas otomatis, tidak perlu unggah bukti. */
             'otomatis'       => $otomatis,
             'qris_merchant'  => qris_merchant($pdo),
@@ -105,6 +107,7 @@ function apl_kirim_qris(): void
 /** GET /customer/order/{id}/qris */
 function rute_apl_order_qris(int $id): void
 {
+    apl_tolak_bayar_play();
     $sesi = api_wajib_masuk('customer');
     $o = apl_order_milik($sesi, $id);
     if ($o['status'] !== 'awaiting_payment') {
@@ -124,6 +127,7 @@ function rute_apl_order_qris(int $id): void
 /** POST /customer/order/{id}/bukti  (multipart, berkas "bukti") */
 function rute_apl_order_bukti(int $id): void
 {
+    apl_tolak_bayar_play();
     api_rem('bukti', 20, 3600);
     $sesi = api_wajib_masuk('customer');
     $pdo = api_db();
@@ -250,7 +254,9 @@ function rute_apl_dompet(): void
         'maksimal'    => DOMPET_MAX_TOPUP,
         'bonus_min'   => DOMPET_BONUS_MIN,
         'bonus_persen'=> DOMPET_BONUS_PERSEN,
-        'qris_aktif'  => $otomatis || qris_aktif($pdo),
+        'qris_aktif'  => !api_play_tanpa_bayar() && ($otomatis || qris_aktif($pdo)),
+        /* false di versi Play: saldo hanya ditampilkan dan dipakai. */
+        'isi_tersedia'=> !api_play_tanpa_bayar(),
         'qris_merchant' => qris_merchant($pdo),
         'otomatis'    => $otomatis,
         'topup'       => apl_bentuk_topup(dompet_topup_terbuka($pdo, (int) $c['id'])),
@@ -262,6 +268,7 @@ function rute_apl_dompet(): void
 /** POST /dompet/isi {nominal} */
 function rute_apl_dompet_isi(): void
 {
+    apl_tolak_bayar_play();
     api_rem('topup', 10, 3600);
     $sesi = api_wajib_masuk('customer');
     $h = dompet_topup_buat(api_db(), $sesi['akun'], api_angka('nominal'));
@@ -285,6 +292,7 @@ function apl_topup_milik(array $sesi, int $id): array
 /** GET /dompet/isi/{id}/qris */
 function rute_apl_dompet_qris(int $id): void
 {
+    apl_tolak_bayar_play();
     $sesi = api_wajib_masuk('customer');
     $t = apl_topup_milik($sesi, $id);
     if (!in_array($t['status'], ['menunggu_bayar', 'menunggu_cek'], true)) {
@@ -304,6 +312,7 @@ function rute_apl_dompet_qris(int $id): void
 /** POST /dompet/isi/{id}/bukti (multipart "bukti") */
 function rute_apl_dompet_bukti(int $id): void
 {
+    apl_tolak_bayar_play();
     api_rem('bukti', 20, 3600);
     $sesi = api_wajib_masuk('customer');
     $pdo = api_db();
@@ -611,5 +620,13 @@ function rute_aplikasi_galat(): void
         }
     }
     api_jawab(['tersimpan' => true]);
+}
+
+/** Versi Play: isi saldo dan QRIS tidak tersedia. Pesan netral tanpa tautan. */
+function apl_tolak_bayar_play(): void
+{
+    if (api_play_tanpa_bayar()) {
+        api_galat('tidak_tersedia', 'Fitur ini tidak tersedia di versi aplikasi ini.', 403);
+    }
 }
 

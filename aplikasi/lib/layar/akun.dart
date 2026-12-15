@@ -348,11 +348,13 @@ class _LayarAkunState extends State<LayarAkun> {
                     Text(saldo == null ? '…' : rupiah(saldo!), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
                   ]),
                 ),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(999)),
-                  child: const Text('Isi saldo', style: TextStyle(color: W.navy, fontWeight: FontWeight.w800)),
-                ),
+                /* Versi Play: tanpa ajakan isi saldo di dalam aplikasi. */
+                if (toko != 'play')
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(999)),
+                    child: const Text('Isi saldo', style: TextStyle(color: W.navy, fontWeight: FontWeight.w800)),
+                  ),
               ]),
             ),
           ],

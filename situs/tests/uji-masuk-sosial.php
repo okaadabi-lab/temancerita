@@ -209,6 +209,10 @@ $man = (string) @file_get_contents(dirname($akar) . '/aplikasi/android/app/src/m
 periksa('G12 manifest membuang READ_PHONE_STATE, berbagi layar, dan AD_ID', str_contains($man, 'READ_PHONE_STATE" tools:node="remove"') && str_contains($man, 'FOREGROUND_SERVICE_MEDIA_PROJECTION" tools:node="remove"') && str_contains($man, 'AD_ID" tools:node="remove"') && str_contains($man, 'LocalScreenSharingService" tools:node="remove"'));
 periksa('G13 Facebook SDK tidak mencatat event otomatis', str_contains($man, 'AutoLogAppEventsEnabled" android:value="false"') && str_contains($man, 'AdvertiserIDCollectionEnabled" android:value="false"'));
 
+$apl = $sumber('api/rute-aplikasi.php');
+periksa('G14 versi Play: isi saldo & QRIS ditolak di 5 endpoint', substr_count($apl, "apl_tolak_bayar_play();") === 5 && str_contains($sumber('includes/toko.php'), 'function api_play_tanpa_bayar'));
+periksa('G15 versi Play: pesan penolakan tanpa tautan', !preg_match('/tidak tersedia di versi aplikasi ini[^\']*(http|temanceritaa\.com|website)/i', $apl));
+
 echo "Lulus: $lulus\n";
 if ($gagal) {
     echo "GAGAL (" . count($gagal) . "):\n  - " . implode("\n  - ", $gagal) . "\n";
