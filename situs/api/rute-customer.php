@@ -255,7 +255,7 @@ function rute_talent_detail(int $id): void
         'talent' => $kartu + [
             'bio'                 => (string) $t['bio'],
             'hobi'                => (string) $t['hobbies'],
-            'jadwal'              => availability_parse($t['availability'] ?? null),
+            'jadwal'              => (object) availability_parse($t['availability'] ?? null),
             'catatan_jadwal'      => (string) ($t['availability_note'] ?? ''),
             'tarif_offline'       => !api_toko_play() && offline_aktif($t) ? (int) $t['offline_rate_per_hour'] : 0,
             'offline_terverifikasi'=> !api_toko_play() && offline_aktif($t),
