@@ -66,6 +66,25 @@ class Penjaga {
       lapor(e, s);
       return true;
     };
+    /* Di build rilis, widget yang gagal dibangun tampil sebagai kotak abu-abu
+       polos; di layar penuh terlihat seperti layar putih (bug profil talent
+       17 Des 2026). Ganti dengan pesan yang bisa dibaca. Galatnya tetap
+       dilaporkan lewat FlutterError.onError di atas. */
+    if (!kDebugMode) {
+      ErrorWidget.builder = (_) => const Material(
+            color: W.latar,
+            child: Center(
+              child: Padding(
+                padding: EdgeInsets.all(24),
+                child: Text(
+                  'Bagian ini gagal dimuat. Kembali, lalu coba buka lagi.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: W.teks2, fontSize: 14),
+                ),
+              ),
+            ),
+          );
+    }
   }
 
   /// Kirim satu galat ke server. Maksimal 10 laporan per buka aplikasi,

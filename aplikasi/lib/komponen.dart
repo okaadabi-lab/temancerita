@@ -1,10 +1,30 @@
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/services.dart' show PlatformException;
+import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import 'api.dart';
 import 'sesi.dart';
 import 'tema.dart';
+
+bool _pemilihTerbuka = false;
+
+/// Buka pemilih gambar. Ketukan kedua saat pemilih masih terbuka diabaikan:
+/// dulu itu crash "already_active" (Admin -> Galat aplikasi, 15 Des 2026).
+/// Galat lain (mis. izin ditolak) tetap dilempar seperti sebelumnya.
+Future<XFile?> pilihGambar({ImageSource sumber = ImageSource.gallery, double? maxWidth, double? maxHeight, int imageQuality = 85}) async {
+  if (_pemilihTerbuka) return null;
+  _pemilihTerbuka = true;
+  try {
+    return await ImagePicker().pickImage(source: sumber, maxWidth: maxWidth, maxHeight: maxHeight, imageQuality: imageQuality);
+  } on PlatformException catch (e) {
+    if (e.code == 'already_active') return null;
+    rethrow;
+  } finally {
+    _pemilihTerbuka = false;
+  }
+}
 
 void kabar(BuildContext c, Object pesan) {
   final teks = pesan is ApiGalat ? pesan.pesan : pesan.toString().replaceFirst('Exception: ', '');
