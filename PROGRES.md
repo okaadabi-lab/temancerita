@@ -9,7 +9,7 @@ File ini catatan kerja bersama. Siapa pun yang melanjutkan pekerjaan (Claude dar
 Link baca langsung (bisa dibuka Claude mana pun):
 `https://raw.githubusercontent.com/okaadabi-lab/temancerita/main/PROGRES.md`
 
-Terakhir diperbarui: 15 Des 2026, 15.55 WIB.
+Terakhir diperbarui: 17 Des 2026 (bug layar putih profil talent, aplikasi 2.8.2, Play Console).
 
 ---
 
@@ -165,6 +165,24 @@ Terakhir diperbarui: 15 Des 2026, 15.55 WIB.
 - Tes: uji-masuk-sosial 50 lulus (G14–G15 baru), uji-toko-play 7/7, E2E lokal: play → 403 `tidak_tersedia`, non-play tetap normal. Flutter: 11 golden gagal sama seperti baseline.
 - Terpasang di website asli 15 Des (cadangan `~/cadangan-asli-20261215-100901.tgz`). Cek: `POST /api/dompet/isi` dengan `X-TC-Toko: play` → 403 `tidak_tersedia`; tanpa header tetap normal. `/api/info` 200.
 - Build Actions #26 (main bbdde4b) sukses: AAB 2.8.1+13 untuk Play. AAB lama 2.8.0 (#24) JANGAN diunggah ke Play.
+
+## 17 Des 2026: bug profil talent jadi layar putih di aplikasi
+- Gejala: di aplikasi 2.8.x, membuka profil sebagian talent menampilkan layar putih/blur satu layar.
+- Penyebab: API `talent/{id}` mengirim `jadwal: []` (array PHP kosong) untuk 27 talent tanpa jam aktif; aplikasi membacanya `as Map` sehingga seluruh halaman profil gagal dibangun.
+- Server (terpasang di website asli 17 Des lewat Terminal File Manager): `api/rute-customer.php` → `'jadwal' => (object) availability_parse(...)`, jadi selalu `{}`. Isi lama dicek sha1 (e5c5412f…) sebelum diubah; cadangan `~/cadangan-asli-17des-rute-customer.php`; `php -l` lulus. Cek setelahnya: 207/207 talent `jadwal` berupa objek (versi biasa & Play), talent berjadwal tetap lengkap, `/api/info` 200. Aplikasi 2.8.1 yang sudah terpasang dan AAB di Play langsung ikut benar tanpa build ulang.
+- Aplikasi (belum di-commit ke GitHub, ada di patch `0001-Profil-talent-tanpa-jam-aktif-tidak-lagi-layar-putih.patch`): `talent.dart` membaca jadwal dengan aman; `penjaga.dart` mengganti kotak galat abu-abu/putih di build rilis dengan pesan "Bagian ini gagal dimuat". Ikut di build berikutnya (2.8.2).
+- Audit: semua field API detail talent untuk 207 talent dicocokkan dengan cara aplikasi membacanya; tidak ada ketidakcocokan lain.
+- Admin → Galat aplikasi: galat `List<dynamic> is not a subtype of Map?` (10×, 2.8.1, `talent.dart:214`) = bug ini, ditandai selesai. Galat kedua `PlatformException(already_active)` (1×, 2.8.0, talent #2970, `galeri.dart:40`): pemilih foto terbuka dua kali karena ketukan ganda. Diperbaiki di aplikasi (patch 0002): semua pemilih foto (galeri, bukti bayar, gambar chat, Status) lewat `pilihGambar()` di `komponen.dart` yang mengabaikan ketukan kedua. Biarkan galat ini terbuka sampai 2.8.2 rilis.
+- Log PHP server (`~/.logs/error_log_temanceritaa_com`): tidak ada bug kode baru. `app_setting()` tak dikenal (terakhir 4 Nov) dan `smtp_send()` tak dikenal (terakhir 30 Sep) sudah tidak muncul lagi. Ada putus sambungan database ±20 detik pada 17 Des 15.53 WIB (socket MySQL Hostinger tidak tersedia), setelah itu normal.
+- Perbaikan aplikasi (0001 + 0002) masuk `main` 17 Des lewat unggah file di GitHub (akun Oka), versi dinaikkan ke 2.8.2+14. AAB 2.8.2 dari build Actions berikutnya menggantikan AAB 2.8.1 di rilis closed test Play (yang 2.8.1 belum dikirim ke review).
+
+## 16–17 Des 2026: Play Console aplikasi TemanCerita (com.temanceritaa.app)
+- Aplikasi dibuat 16 Des (Free, bahasa default Indonesian). Deklarasi selesai: kebijakan privasi, iklan (tidak ada), Advertising ID (tidak), aplikasi pemerintah (bukan), fitur keuangan (tidak), kesehatan (Sleep management + Stress management, keputusan Oka: A), Sign in details (akun reviewer customer sleepcallinn@gmail.com, saldo Rp0, password diisi Oka), Keamanan data, Target audiens 18+.
+- 17 Des: Content rating selesai (IARC disetujui Oka): Social; bukan aplikasi kencan; tidak ada nudity/kekerasan/lokasi; ada pembelian digital (bukan loot box); ada blokir, lapor, dan moderasi chat. Hasil rating IARC sekitar 12+ (ESRB Teen, ClassInd 14).
+- 17 Des: Store settings: kategori Social; kontak admin@temanceritaa.com + https://temanceritaa.com (nomor HP sengaja dikosongkan).
+- 17 Des: Store listing default (id) tersimpan: deskripsi singkat & lengkap (tanpa kata pacar/kencan; ada catatan bukan layanan konseling), ikon 512, feature graphic 1024×500, 6 screenshot 1080×1920 (dibuat dari golden test aplikasi, tanpa layar Pacar Virtual/Test Kesetiaan).
+- 17 Des: Closed testing - Alpha: negara Indonesia saja; email list "Tester TemanCerita" (baru 1 email: okaadabi10@gmail.com); feedback admin@temanceritaa.com; draf rilis dibuka dengan catatan rilis (id).
+- Belum: unggah AAB 2.8.1+13 (Actions #26, artifact `TemanCerita-2.8.1-aab-playstore`) ke rilis closed test, tambah 11+ email tester, lalu Next → Preview → kirim ke review (persetujuan Oka).
 
 ## 15 Des 2026 malam: akun Google Play Console
 - Akun developer dibuat oleh oka: pemilik admin@temanceritaa.com (tidak bisa diganti), jenis Personal, ID 5980703802854208256.
