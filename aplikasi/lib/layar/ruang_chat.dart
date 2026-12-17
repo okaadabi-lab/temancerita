@@ -173,7 +173,7 @@ class _RuangChatState extends State<RuangChat> with WidgetsBindingObserver {
     if (sumber == null || !mounted) return;
     final XFile? x;
     try {
-      x = await ImagePicker().pickImage(source: sumber, maxWidth: 1600, maxHeight: 1600, imageQuality: 85);
+      x = await pilihGambar(sumber: sumber, maxWidth: 1600, maxHeight: 1600);
     } catch (e) {
       if (mounted) kabar(context, 'Kamera atau galeri belum diizinkan. Buka pengaturan HP untuk mengizinkan.');
       return;

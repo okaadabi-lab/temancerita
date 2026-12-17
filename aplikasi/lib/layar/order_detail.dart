@@ -4,7 +4,6 @@ import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
 import 'package:gal/gal.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../api.dart';
@@ -17,7 +16,7 @@ import 'tambahan.dart';
 
 /// Ambil foto bukti bayar dari galeri, sudah dikecilkan supaya cepat terkirim.
 Future<File?> pilihBukti() async {
-  final x = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 1600, maxHeight: 2400, imageQuality: 85);
+  final x = await pilihGambar(maxWidth: 1600, maxHeight: 2400);
   return x == null ? null : File(x.path);
 }
 

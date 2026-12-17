@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../api.dart';
@@ -37,7 +36,7 @@ class _LayarGaleriState extends State<LayarGaleri> {
   }
 
   Future<void> _tambah() async {
-    final x = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 1400, maxHeight: 1750, imageQuality: 85);
+    final x = await pilihGambar(maxWidth: 1400, maxHeight: 1750);
     if (x == null || !mounted) return;
     setState(() => sibuk = true);
     try {

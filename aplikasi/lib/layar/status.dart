@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -303,7 +302,7 @@ class _TulisStatusState extends State<TulisStatus> {
   bool kirim = false;
 
   Future<void> _pilih() async {
-    final x = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 1600, imageQuality: 85);
+    final x = await pilihGambar(maxWidth: 1600);
     if (x != null) setState(() => foto = File(x.path));
   }
 

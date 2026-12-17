@@ -78,7 +78,10 @@ class _DetailTalentState extends State<DetailTalent> {
     final galeri = data['galeri'] is List ? (data['galeri'] as List).whereType<String>().toList() : const <String>[];
     final rating = (data['rating'] as num?) ?? 0;
     final jumlahUlasan = (data['jumlah_rating'] as num?)?.toInt() ?? 0;
-    final paket = ((data['paket'] as List?) ?? []).cast<Map<String, dynamic>>();
+    final paket = ((data['paket'] as List?) ?? []).whereType<Map>().map((m) => m.cast<String, dynamic>()).toList();
+    /* Server lama mengirim [] (bukan {}) untuk talent tanpa jam aktif. Dulu
+       dibaca 'as Map' dan profilnya jadi layar putih (17 Des 2026). */
+    final jadwal = data['jadwal'] is Map ? (data['jadwal'] as Map) : const {};
     return Scaffold(
       body: CustomScrollView(controller: _gulir, slivers: [
         SliverAppBar(
@@ -211,15 +214,15 @@ class _DetailTalentState extends State<DetailTalent> {
                 const JudulBagian('Suka ngobrolin'),
                 Text('${data['hobi']}', style: const TextStyle(fontSize: 15, height: 1.6, color: W.teks2)),
               ],
-              if (((data['jadwal'] as Map?) ?? {}).isNotEmpty) ...[
+              if (jadwal.isNotEmpty) ...[
                 const JudulBagian('Jam aktif'),
                 Kartu(
                   child: Column(children: [
-                    for (final e in (((data['jadwal'] as Map).entries.toList())..sort((a, b) => int.parse('${a.key}').compareTo(int.parse('${b.key}')))))
+                    for (final e in ((jadwal.entries.where((e) => e.value is Map).toList())..sort((a, b) => (int.tryParse('${a.key}') ?? 0).compareTo(int.tryParse('${b.key}') ?? 0))))
                       Padding(
                         padding: const EdgeInsets.symmetric(vertical: 4),
                         child: Row(children: [
-                          Expanded(child: Text(const ['', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'][int.tryParse('${e.key}') ?? 0], style: const TextStyle(color: W.teks2))),
+                          Expanded(child: Text(const ['', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'][_hariKe(e.key)], style: const TextStyle(color: W.teks2))),
                           Text('${(e.value as Map)['mulai']} – ${(e.value as Map)['selesai']}', style: const TextStyle(fontWeight: FontWeight.w700)),
                         ]),
                       ),
@@ -284,6 +287,11 @@ class _DetailTalentState extends State<DetailTalent> {
         ]),
       ),
     );
+  }
+
+  static int _hariKe(Object? kunci) {
+    final h = int.tryParse('$kunci') ?? 0;
+    return h >= 1 && h <= 7 ? h : 0;
   }
 
   String _tarifTeks(Map<String, dynamic> d, String kode) {
