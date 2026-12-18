@@ -315,6 +315,8 @@ function rute_auth_saya(): void
         'profil' => $sesi['peran'] === 'talent'
             ? auth_profil_talent($sesi['akun'])
             : auth_profil_customer($sesi['akun']),
+        /* Menu Panel Admin untuk email pemilik, staf, dan HRD (18 Des 2026). */
+        'panel_admin' => apl_panel_admin(api_db(), (string) ($sesi['akun']['email'] ?? '')),
     ]);
 }
 

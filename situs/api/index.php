@@ -162,6 +162,8 @@ switch (true) {
     /* ── Chat & panggilan di aplikasi (Tahap B & C) ───────────────────── */
     case $a === 'sesi' && $b === '':                                       wajib('GET');  rute_sesi_daftar();
     case $a === 'sesi' && $b === 'masuk':                                  wajib('GET');  rute_sesi_masuk();
+    /* Angka di tab Chat dan Pesanan/Order aplikasi (18 Des 2026). */
+    case $a === 'sesi' && $b === 'hitung':                                 wajib('GET');  rute_sesi_hitung();
     case $a === 'sesi' && ctype_digit($b) && $c === '':                    wajib('GET');  rute_sesi_detail((int) $b);
     case $a === 'sesi' && ctype_digit($b) && $c === 'pesan':               wajib('POST'); rute_sesi_kirim((int) $b);
     case $a === 'sesi' && ctype_digit($b) && $c === 'panggil':             wajib('POST'); rute_sesi_panggil((int) $b);

@@ -139,6 +139,8 @@ function rute_sesi_daftar(): void
             'lawan'        => [
                 'nama' => $peran === 'talent' ? (string) $r['customer_name'] : (string) $r['talent_name'],
                 'foto' => $peran === 'talent' ? null : api_url_berkas($r['talent_foto'] ?? null),
+                /* Customer bisa membuka profil talent dari chat (18 Des 2026). */
+                'talent_id' => $peran === 'talent' ? null : (int) $r['talent_id'],
             ],
             'terbuka'      => $terbuka,
             'berjalan'     => $terbuka && !empty($r['mulai_pada']),
@@ -149,6 +151,53 @@ function rute_sesi_daftar(): void
         ];
     }
     api_jawab(['percakapan' => $hasil]);
+}
+
+/**
+ * GET /sesi/hitung -> angka kecil untuk tab aplikasi (18 Des 2026).
+ *
+ *  chat    : pesan dari lawan yang belum dibaca, di percakapan yang sama
+ *            dengan daftar Chat (order aktif, atau selesai 14 hari terakhir).
+ *  pesanan : customer = order menunggu bayar + order aktif;
+ *            talent   = order aktif, termasuk booking yang menunggu jawaban.
+ *  booking : talent saja, booking yang menunggu jawaban (perlu diterima/ditolak).
+ */
+function rute_sesi_hitung(): void
+{
+    $masuk = api_wajib_masuk();
+    $pdo = api_sesi_db();
+    $peran = (string) $masuk['peran'];
+    $id = (int) $masuk['akun']['id'];
+    $kolom = $peran === 'talent' ? 'o.talent_id' : 'o.customer_id';
+    $lawan = $peran === 'talent' ? 'customer' : 'talent';
+
+    $st = $pdo->prepare(
+        "SELECT COUNT(*) FROM chat_pesan p
+           JOIN orders o ON o.id = p.order_id
+          WHERE $kolom = ? AND p.pengirim = ? AND p.dibaca_pada IS NULL
+            AND (o.status = 'pending' OR (o.status = 'completed' AND COALESCE(o.completed_at, o.created_at) > ?))
+            AND COALESCE(o.service_type, 'online') <> 'offline'"
+    );
+    $st->execute([$id, $lawan, date('Y-m-d H:i:s', time() - 14 * 86400)]);
+    $chat = (int) $st->fetchColumn();
+
+    $status = $peran === 'talent' ? "('pending')" : "('pending', 'awaiting_payment')";
+    $st = $pdo->prepare("SELECT COUNT(*) FROM orders o WHERE $kolom = ? AND o.status IN $status");
+    $st->execute([$id]);
+    $pesanan = (int) $st->fetchColumn();
+
+    $booking = 0;
+    if ($peran === 'talent') {
+        try {
+            $st = $pdo->prepare("SELECT COUNT(*) FROM orders o WHERE o.talent_id = ? AND o.status = 'pending' AND o.booking_status = 'menunggu'");
+            $st->execute([$id]);
+            $booking = (int) $st->fetchColumn();
+        } catch (Throwable $e) {
+            $booking = 0; // kolom booking belum ada di database lama
+        }
+    }
+
+    api_jawab(['chat' => $chat, 'pesanan' => $pesanan, 'booking' => $booking]);
 }
 
 /** GET /sesi/masuk  -> panggilan yang sedang berdering untuk akun ini */
@@ -236,6 +285,7 @@ function rute_sesi_detail(int $orderId): void
         'lawan'  => [
             'nama' => $peran === 'talent' ? (string) $o['customer_name'] : (string) $o['talent_name'],
             'foto' => $peran === 'talent' ? null : api_url_berkas($o['talent_foto'] ?? null),
+            'talent_id' => $peran === 'talent' ? null : (int) $o['talent_id'],
         ],
         'sesi'   => api_sesi_bentuk_sesi($o, $s),
         /* Refund "tidak cocok" di 5 menit pertama (15 Des 2026), customer saja. */

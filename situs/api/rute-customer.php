@@ -503,6 +503,8 @@ function rute_customer_order_daftar(): void
         'order' => array_map(static fn ($o) => cust_bentuk_order($o, (string) ($o['talent_name'] ?? '')) + [
             'sudah_dinilai' => !empty($o['rating_id']),
             'nilai'         => isset($o['rating_value']) ? (int) $o['rating_value'] : null,
+            /* Foto talent di daftar Pesanan aplikasi (18 Des 2026). */
+            'talent_foto'   => api_url_berkas($o['talent_photo'] ?? null),
         ], $daftar),
     ]);
 }

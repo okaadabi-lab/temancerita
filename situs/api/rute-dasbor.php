@@ -127,7 +127,7 @@ function rute_dasbor_talent(): void
             'bersih_bulan'   => $stats['bersih_month'],
             'bersih_total'   => $stats['bersih_total'],
             'jam_total'      => $stats['jam_total'],
-        ],
+        ] + dasbor_talent_hari_ini($pdo, $id),
         'rating'  => ['nilai' => (float) ($rating['average'] ?? 0), 'jumlah' => (int) ($rating['count'] ?? 0)],
         'bulanan' => array_map(static fn ($b) => [
             'label' => $b['label'], 'sesi' => $b['sesi'], 'bersih' => $b['bersih'],
@@ -271,4 +271,33 @@ function rute_dasbor_customer(): void
         'level'        => $lv,
         'saldo'        => $saldo,
     ]);
+}
+
+
+/**
+ * Ringkasan hari ini untuk dashboard talent di aplikasi (18 Des 2026):
+ * order masuk hari ini, sesi selesai hari ini, dan bagian talent hari ini.
+ */
+function dasbor_talent_hari_ini(PDO $pdo, int $talentId): array
+{
+    $awal = date('Y-m-d 00:00:00');
+    try {
+        $st = $pdo->prepare(
+            "SELECT
+                SUM(created_at >= ?) AS masuk,
+                SUM(status = 'completed' AND completed_at >= ?) AS selesai,
+                COALESCE(SUM(CASE WHEN status = 'completed' AND completed_at >= ?
+                    THEN ROUND(COALESCE(harga_asli, total_price) * COALESCE(talent_persen, 65) / 100) ELSE 0 END), 0) AS bersih
+             FROM orders WHERE talent_id = ? AND (created_at >= ? OR completed_at >= ?)"
+        );
+        $st->execute([$awal, $awal, $awal, $talentId, $awal, $awal]);
+        $r = $st->fetch() ?: [];
+    } catch (Throwable $e) {
+        $r = [];
+    }
+    return [
+        'order_hari_ini'   => (int) ($r['masuk'] ?? 0),
+        'selesai_hari_ini' => (int) ($r['selesai'] ?? 0),
+        'bersih_hari_ini'  => (int) ($r['bersih'] ?? 0),
+    ];
 }
