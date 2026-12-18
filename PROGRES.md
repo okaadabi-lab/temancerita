@@ -9,7 +9,7 @@ File ini catatan kerja bersama. Siapa pun yang melanjutkan pekerjaan (Claude dar
 Link baca langsung (bisa dibuka Claude mana pun):
 `https://raw.githubusercontent.com/okaadabi-lab/temancerita/main/PROGRES.md`
 
-Terakhir diperbarui: 18 Des 2026 (aplikasi 2.8.3: angka di tab Chat/Pesanan, pesan lagi, profil talent bisa diklik, linimasa pesanan, Panel Admin).
+Terakhir diperbarui: 18 Des 2026 (aplikasi 2.8.4 = 2.8.3 + perbaikan hasil periksa: angka di tab Chat/Pesanan, pesan lagi, profil talent bisa diklik, linimasa pesanan, Panel Admin).
 
 ---
 
@@ -165,6 +165,13 @@ Terakhir diperbarui: 18 Des 2026 (aplikasi 2.8.3: angka di tab Chat/Pesanan, pes
 - Tes: uji-masuk-sosial 50 lulus (G14–G15 baru), uji-toko-play 7/7, E2E lokal: play → 403 `tidak_tersedia`, non-play tetap normal. Flutter: 11 golden gagal sama seperti baseline.
 - Terpasang di website asli 15 Des (cadangan `~/cadangan-asli-20261215-100901.tgz`). Cek: `POST /api/dompet/isi` dengan `X-TC-Toko: play` → 403 `tidak_tersedia`; tanpa header tetap normal. `/api/info` 200.
 - Build Actions #26 (main bbdde4b) sukses: AAB 2.8.1+13 untuk Play. AAB lama 2.8.0 (#24) JANGAN diunggah ke Play.
+
+## 18 Des 2026 (lanjutan): periksa ulang 2.8.3 → 2.8.4+16
+- Bug server yang sempat live ±30 menit: foto talent di **detail pesanan** hilang (kunci `talent_foto` dari `cust_bentuk_order` menimpa nilai asli karena query detail memakai nama kolom `talent_foto`, bukan `talent_photo`). Diperbaiki: `cust_bentuk_order` membaca keduanya.
+- "Order masuk hari ini" di dashboard talent dihitung dari `paid_at` (order belum dibayar tidak dihitung; talent memang belum melihatnya).
+- Aplikasi: angka tab & profil dari server diabaikan kalau akun sudah keluar/ganti selagi menunggu jawaban; pengait notifikasi tidak terhapus oleh Cangkang lama saat ganti akun; pesanan "Tidak dibayar" (expired) ikut dapat "Pesan ulang" dan linimasa menampilkan "Tidak dibayar".
+- Uji baru `situs/tests/uji-aplikasi-283.php` (SQLite, 15 lulus): sesi/hitung customer & talent, ringkasan hari ini, email Panel Admin.
+- AAB 2.8.3+15 (build #32) JANGAN diunggah ke Play; pakai 2.8.4+16.
 
 ## 18 Des 2026: aplikasi 2.8.3+15 (permintaan Kautsar sebelum unggah ke Play)
 - Angka merah di tab **Chat** (pesan belum dibaca) dan **Pesanan/Order** (customer: menunggu bayar + sedang berjalan; talent: order berjalan termasuk booking yang menunggu jawaban). Server: endpoint baru `GET /api/sesi/hitung` → `{chat, pesanan, booking}`. Aplikasi menyegarkan tiap 20 detik, saat notifikasi masuk, saat aplikasi dibuka lagi, dan setelah keluar dari ruang chat.
