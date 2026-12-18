@@ -105,7 +105,7 @@ class _LayarPesananState extends State<LayarPesanan> {
                                     BarisJadwal(o['booking'] as Map?),
                                     const SizedBox(height: 8),
                                     Lencana(status == 'awaiting_payment' && o['booking'] == null ? 'Menunggu bayar' : '${o['status_label']}', warna: warnaStatus(status)),
-                                    if (status == 'completed' || status == 'cancelled')
+                                    if (status == 'completed' || status == 'cancelled' || status == 'expired')
                                       Wrap(spacing: 4, children: [
                                         if (status == 'completed' && o['sudah_dinilai'] == false)
                                           TextButton.icon(

@@ -302,7 +302,6 @@ class _DetailTalentState extends State<DetailTalent> {
   }
 }
 
-/// Lembar memesan: pilih layanan, durasi, lihat total, lalu buat pesanan.
 /// "Pesan lagi" dari Pesanan (18 Des 2026): muat talent, lalu buka lembar
 /// pesan dengan layanan dan durasi pesanan lama sudah terpilih. Kalau talent
 /// tidak bisa dipesan saat ini, profilnya yang dibuka.
@@ -332,6 +331,7 @@ Future<void> pesanLagi(BuildContext context, int talentId, {String? layanan, int
   }
 }
 
+/// Lembar memesan: pilih layanan, durasi, lihat total, lalu buat pesanan.
 class LembarPesan extends StatefulWidget {
   const LembarPesan({super.key, required this.t, this.awalLayanan, this.awalMenit});
   final Map<String, dynamic> t;

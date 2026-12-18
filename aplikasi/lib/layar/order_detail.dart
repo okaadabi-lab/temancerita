@@ -361,7 +361,7 @@ class _DetailPesananState extends State<DetailPesanan> {
           pesanLagiTombol('Pesan lagi dengan ${'${d['talent_nama']}'.split(' ').first}'),
           TalentSerupa(talentId: talentId, layanan: d['layanan']?.toString()),
         ],
-      ] else if (status == 'cancelled' && talentId > 0) ...[
+      ] else if ((status == 'cancelled' || status == 'expired') && talentId > 0) ...[
         const SizedBox(height: 14),
         pesanLagiTombol('Pesan ulang'),
         TalentSerupa(talentId: talentId, layanan: d['layanan']?.toString()),
@@ -444,7 +444,8 @@ class Linimasa extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final status = '${d['status']}';
-    final batal = status == 'cancelled';
+    final kedaluwarsa = status == 'expired';
+    final batal = status == 'cancelled' || kedaluwarsa;
     final selesai = status == 'completed';
     final dibayar = d['dibayar'] != null || status == 'pending' || selesai;
     final booking = d['booking'] is Map;
@@ -452,7 +453,7 @@ class Linimasa extends StatelessWidget {
       ('Pesanan dibuat', _jam(d['dibuat']), true),
       if (!batal || dibayar) ('Pembayaran diterima', _jam(d['dibayar']), dibayar),
       if (!batal) (booking ? 'Sesi terjadwal' : 'Sesi berjalan', null, status == 'pending' || selesai),
-      if (batal) ('Dibatalkan', null, true) else ('Selesai', _jam(d['selesai']), selesai),
+      if (batal) (kedaluwarsa ? 'Tidak dibayar' : 'Dibatalkan', null, true) else ('Selesai', _jam(d['selesai']), selesai),
     ];
     final aktif = langkah.lastIndexWhere((l) => l.$3);
     return Kartu(
