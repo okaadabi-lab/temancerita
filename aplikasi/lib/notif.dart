@@ -75,6 +75,8 @@ class Notif {
 
   /// Dipanggil saat ada panggilan masuk atau notifikasi diketuk.
   void Function(Map<String, dynamic> data, {required bool diketuk})? saatData;
+  /// Dipanggil setiap notifikasi masuk saat aplikasi terbuka: menyegarkan angka di tab.
+  void Function()? saatMasuk;
 
   /// Saluran dering dibuat baru (bukan "panggilan" lama) karena suara dan
   /// getar saluran Android tidak bisa diubah setelah saluran dibuat.
@@ -201,6 +203,7 @@ class Notif {
 
     FirebaseMessaging.onMessage.listen((m) {
       final d = m.data;
+      saatMasuk?.call();
       final jenis = d['jenis'] ?? '';
       if (jenis == 'panggilan') {
         saatData?.call(d, diketuk: false);

@@ -15,6 +15,47 @@ class Sesi extends ChangeNotifier {
   bool kenalan = true;
   String? peran; // customer | talent
   Map<String, dynamic>? profil;
+  /// Link panel admin web, hanya untuk email pemilik/staf/HRD (18 Des 2026).
+  String? panelAdmin;
+
+  /// Angka di tab Chat dan Pesanan/Order, seperti aplikasi chat lain.
+  int hitungChat = 0;
+  int hitungPesanan = 0;
+  int hitungBooking = 0;
+  bool _menghitung = false;
+
+  Future<void> segarkanHitung() async {
+    if (!masuk || _menghitung) return;
+    _menghitung = true;
+    try {
+      final d = await Api.i.get('sesi/hitung');
+      int n(Object? v) => v is num ? v.toInt() : int.tryParse('$v') ?? 0;
+      final c = n(d['chat']), p = n(d['pesanan']), b = n(d['booking']);
+      if (c != hitungChat || p != hitungPesanan || b != hitungBooking) {
+        hitungChat = c;
+        hitungPesanan = p;
+        hitungBooking = b;
+        notifyListeners();
+      }
+    } catch (_) {
+      /* Server lama tanpa sesi/hitung, atau sedang offline: angka dibiarkan. */
+    } finally {
+      _menghitung = false;
+    }
+  }
+
+  void _bacaSaya(Map<String, dynamic> d) {
+    profil = (d['profil'] as Map?)?.cast<String, dynamic>() ?? d.cast<String, dynamic>();
+    final pa = d['panel_admin'];
+    panelAdmin = pa is String && pa.startsWith('https://') ? pa : null;
+  }
+
+  Future<void> _segarkanSaya() async {
+    try {
+      _bacaSaya(await Api.i.get('auth/saya'));
+      notifyListeners();
+    } catch (_) {}
+  }
 
   bool get masuk => Api.i.token != null && peran != null;
   bool get talent => peran == 'talent';
@@ -61,8 +102,7 @@ class Sesi extends ChangeNotifier {
         Api.i.token = t;
         peran = p;
         try {
-          final d = await Api.i.get('auth/saya');
-          profil = (d['profil'] as Map?)?.cast<String, dynamic>() ?? d.cast<String, dynamic>();
+          _bacaSaya(await Api.i.get('auth/saya'));
         } on ApiGalat catch (e) {
           if (e.status == 401 || e.status == 403) await keluarLokal(beritahu: false);
         }
@@ -90,6 +130,7 @@ class Sesi extends ChangeNotifier {
     await _simpan.write(key: 'token', value: Api.i.token);
     await _simpan.write(key: 'peran', value: peran);
     notifyListeners();
+    _segarkanSaya();
   }
 
   Future<void> masukDengan(String email, String sandi, String sebagai) async {
@@ -130,6 +171,8 @@ class Sesi extends ChangeNotifier {
     Api.i.token = null;
     peran = null;
     profil = null;
+    panelAdmin = null;
+    hitungChat = hitungPesanan = hitungBooking = 0;
     await _simpan.delete(key: 'token');
     await _simpan.delete(key: 'peran');
     if (beritahu) notifyListeners();

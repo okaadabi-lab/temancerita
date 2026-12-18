@@ -109,11 +109,17 @@ class _CangkangState extends State<Cangkang> with WidgetsBindingObserver {
   int i = 0;
   final _dibuka = <int>{0};
   Timer? _dering;
+  Timer? _hitung;
   bool _depan = true;
-  void pilih(int n) => setState(() {
-        i = n;
-        _dibuka.add(n);
-      });
+  void pilih(int n) {
+    setState(() {
+      i = n;
+      _dibuka.add(n);
+    });
+    /* Membuka tab Chat/Pesanan: angkanya disegarkan sebentar lagi, setelah
+       layar itu menandai pesan sebagai sudah dibaca. */
+    if (n == 2 || n == 3) Future.delayed(const Duration(seconds: 3), () => mounted ? context.read<Sesi>().segarkanHitung() : null);
+  }
 
   @override
   void initState() {
@@ -125,6 +131,14 @@ class _CangkangState extends State<Cangkang> with WidgetsBindingObserver {
       /* Panggilan masuk saat aplikasi terbuka: ditanyakan tiap 4 detik,
          karena notifikasi Firebase tidak selalu muncul di depan layar. */
       _dering = Timer.periodic(const Duration(seconds: 4), (_) => _cekDering());
+      /* Angka di tab Chat dan Pesanan: tiap 20 detik, saat ada notifikasi
+         masuk, dan saat aplikasi kembali dibuka. */
+      final sesi = context.read<Sesi>();
+      sesi.segarkanHitung();
+      _hitung = Timer.periodic(const Duration(seconds: 20), (_) {
+        if (_depan) sesi.segarkanHitung();
+      });
+      Notif.i.saatMasuk = sesi.segarkanHitung;
       Notif.i.pembuka().then((d) {
         if (d != null && d.isNotEmpty) _data(d, diketuk: true);
       });
@@ -135,13 +149,18 @@ class _CangkangState extends State<Cangkang> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _dering?.cancel();
+    _hitung?.cancel();
+    Notif.i.saatMasuk = null;
     super.dispose();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState s) {
     _depan = s == AppLifecycleState.resumed;
-    if (_depan) _cekDering();
+    if (_depan) {
+      _cekDering();
+      if (mounted) context.read<Sesi>().segarkanHitung();
+    }
   }
 
   Future<void> _cekDering() async {
@@ -173,6 +192,10 @@ class _CangkangState extends State<Cangkang> with WidgetsBindingObserver {
       _cekDering();
     } else if (diketuk && jenis == 'chat' && orderId != null && c != null) {
       RuangChat.buka(c, orderId);
+    } else if (diketuk && jenis == 'booking') {
+      /* Talent: kartu Terima/Tolak booking ada paling atas di Dashboard.
+         Customer: status booking ada di Pesanan. */
+      pilih(context.read<Sesi>().talent ? 0 : 3);
     } else if (diketuk && (jenis == 'sesi' || jenis == 'order')) {
       pilih(3);
     } else if (diketuk && jenis == 'ulasan') {
@@ -214,10 +237,14 @@ class _CangkangState extends State<Cangkang> with WidgetsBindingObserver {
               label: s.talent ? 'Dashboard' : 'Beranda',
             ),
             const NavigationDestination(icon: Icon(Icons.motion_photos_on_outlined), selectedIcon: Icon(Icons.motion_photos_on_rounded), label: 'Status'),
-            const NavigationDestination(icon: Icon(Icons.chat_bubble_outline_rounded), selectedIcon: Icon(Icons.chat_bubble_rounded), label: 'Chat'),
             NavigationDestination(
-              icon: const Icon(Icons.receipt_long_outlined),
-              selectedIcon: const Icon(Icons.receipt_long_rounded),
+              icon: _Angka(s.hitungChat, const Icon(Icons.chat_bubble_outline_rounded)),
+              selectedIcon: _Angka(s.hitungChat, const Icon(Icons.chat_bubble_rounded)),
+              label: 'Chat',
+            ),
+            NavigationDestination(
+              icon: _Angka(s.hitungPesanan, const Icon(Icons.receipt_long_outlined)),
+              selectedIcon: _Angka(s.hitungPesanan, const Icon(Icons.receipt_long_rounded)),
               label: s.talent ? 'Order' : 'Pesanan',
             ),
             const NavigationDestination(icon: Icon(Icons.person_outline_rounded), selectedIcon: Icon(Icons.person_rounded), label: 'Akun'),
@@ -226,4 +253,19 @@ class _CangkangState extends State<Cangkang> with WidgetsBindingObserver {
       ),
     );
   }
+}
+
+/// Bulatan merah berangka di ikon tab, seperti aplikasi chat lain.
+class _Angka extends StatelessWidget {
+  const _Angka(this.n, this.ikon);
+  final int n;
+  final Widget ikon;
+  @override
+  Widget build(BuildContext context) => n <= 0
+      ? ikon
+      : Badge(
+          label: Text(n > 99 ? '99+' : '$n', style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: Colors.white)),
+          backgroundColor: const Color(0xFFE5484D),
+          child: ikon,
+        );
 }
