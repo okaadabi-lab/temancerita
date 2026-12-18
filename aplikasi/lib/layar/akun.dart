@@ -381,6 +381,19 @@ class _LayarAkunState extends State<LayarAkun> {
               onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CurhatCeri())),
             ),
           ]),
+          /* Pemilik, staf, dan HRD: pintasan ke panel admin web (18 Des 2026).
+             Login dan peran admin tetap diatur di web. */
+          if (s.panelAdmin != null) ...[
+            const JudulBagian('Pengelola'),
+            GrupMenu(anak: [
+              BarisMenu(
+                ikon: Icons.admin_panel_settings_rounded,
+                judul: 'Panel Admin',
+                ket: 'Order, talent, rekrutmen, dan pengaturan di temanceritaa.com/admin',
+                onTap: () => _buka(s.panelAdmin!),
+              ),
+            ]),
+          ],
           const JudulBagian('Bantuan'),
           GrupMenu(anak: [
             BarisMenu(ikon: Icons.support_agent_rounded, judul: 'Chat Customer Service', ket: 'Lewat WhatsApp', onTap: () => _buka('https://wa.me/6287798344147?text=${Uri.encodeComponent('Halo TemanCerita, saya butuh bantuan dari aplikasi.')}')),

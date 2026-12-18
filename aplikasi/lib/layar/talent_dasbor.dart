@@ -302,6 +302,29 @@ class _TabBerandaState extends State<_TabBeranda> {
         _AksiCepat(ikon: Icons.schedule_rounded, label: 'Jam aktif', onTap: () => _keTab(2)),
         _AksiCepat(ikon: Icons.ios_share_rounded, label: 'Bagikan', onTap: () => SharePlus.instance.share(ShareParams(text: 'Ngobrol bareng aku di TemanCerita: $tautan'))),
       ])),
+      /* Ringkasan hari ini (18 Des 2026), dari server baru saja. */
+      if (st.containsKey('order_hari_ini')) ...[
+        const SizedBox(height: 12),
+        m(Kartu(
+          child: Row(children: [
+            _Bulat(ikon: Icons.today_rounded, warna: W.aksen),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Text('Hari ini', style: TextStyle(color: W.teks2, fontSize: 12.5)),
+                Text(
+                  '${_n(st['order_hari_ini']).toInt()} order masuk · ${_n(st['selesai_hari_ini']).toInt()} sesi selesai',
+                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+                ),
+              ]),
+            ),
+            Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              const Text('Bagianmu', style: TextStyle(color: W.redup, fontSize: 12)),
+              Text(rupiah(_n(st['bersih_hari_ini'])), style: const TextStyle(fontWeight: FontWeight.w800, color: W.hijau)),
+            ]),
+          ]),
+        )),
+      ],
       const SizedBox(height: 12),
       m(GridView.count(
         crossAxisCount: 2,

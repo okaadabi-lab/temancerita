@@ -78,23 +78,36 @@ class _LayarPesananState extends State<LayarPesanan> {
                             final o = daftar![n];
                             final status = '${o['status']}';
                             final talentId = (o['talent_id'] as num?)?.toInt();
+                            void bukaTalent() {
+                              if (talentId == null || talentId <= 0) return;
+                              Navigator.of(context).push(MaterialPageRoute(builder: (_) => DetailTalent(id: talentId)));
+                            }
                             return Kartu(
                               onTap: () async {
                                 await Navigator.of(context).push(MaterialPageRoute(builder: (_) => DetailPesanan(id: (o['id'] as num).toInt())));
                                 _muat();
                               },
-                              child: Row(children: [
+                              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                /* Foto dan nama talent membuka profilnya (18 Des 2026). */
+                                GestureDetector(
+                                  onTap: bukaTalent,
+                                  child: Avatar(url: o['talent_foto'] as String?, nama: '${o['talent_nama']}', ukuran: 46),
+                                ),
+                                const SizedBox(width: 12),
                                 Expanded(
                                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                                    Text('${o['talent_nama']}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                                    GestureDetector(
+                                      onTap: bukaTalent,
+                                      child: Text('${o['talent_nama']}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                                    ),
                                     const SizedBox(height: 3),
                                     Text('${o['layanan_label']} · ${durasiTeks((o['durasi_menit'] as num).toInt())} · #${o['id']}', style: const TextStyle(color: W.teks2, fontSize: 13)),
                                     BarisJadwal(o['booking'] as Map?),
                                     const SizedBox(height: 8),
                                     Lencana(status == 'awaiting_payment' && o['booking'] == null ? 'Menunggu bayar' : '${o['status_label']}', warna: warnaStatus(status)),
-                                    if (status == 'completed')
+                                    if (status == 'completed' || status == 'cancelled')
                                       Wrap(spacing: 4, children: [
-                                        if (o['sudah_dinilai'] == false)
+                                        if (status == 'completed' && o['sudah_dinilai'] == false)
                                           TextButton.icon(
                                             onPressed: () async {
                                               if (await bukaRating(context, orderId: (o['id'] as num).toInt(), nama: '${o['talent_nama']}')) _muat();
@@ -103,11 +116,10 @@ class _LayarPesananState extends State<LayarPesanan> {
                                             label: const Text('Beri rating'),
                                           ),
                                         if (talentId != null && talentId > 0)
-                                          TextButton(
-                                            onPressed: () => Navigator.of(context).push(
-                                              MaterialPageRoute(builder: (_) => DetailTalent(id: talentId)),
-                                            ),
-                                            child: const Text('Pesan lagi'),
+                                          TextButton.icon(
+                                            onPressed: () => pesanLagi(context, talentId, layanan: o['layanan']?.toString(), menit: (o['durasi_menit'] as num?)?.toInt()),
+                                            icon: const Icon(Icons.replay_rounded, size: 18),
+                                            label: Text(status == 'completed' ? 'Pesan lagi' : 'Pesan ulang'),
                                           ),
                                       ]),
                                   ]),

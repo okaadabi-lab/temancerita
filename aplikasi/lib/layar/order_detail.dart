@@ -13,6 +13,8 @@ import 'booking.dart';
 import 'rating.dart';
 import 'ruang_chat.dart';
 import 'tambahan.dart';
+import 'baris_talent.dart';
+import 'talent.dart';
 
 /// Ambil foto bukti bayar dari galeri, sudah dikecilkan supaya cepat terkirim.
 Future<File?> pilihBukti() async {
@@ -201,6 +203,13 @@ class _DetailPesananState extends State<DetailPesanan> {
     final bayar = (d['bayar'] as Map?)?.cast<String, dynamic>() ?? {};
     final menunggu = bayar['menunggu'] == true;
     final total = (d['total'] as num).toInt();
+    final talentId = (d['talent_id'] as num?)?.toInt() ?? 0;
+    final status = '${d['status']}';
+    Widget pesanLagiTombol(String label) => FilledButton.icon(
+          onPressed: () => pesanLagi(context, talentId, layanan: d['layanan']?.toString(), menit: (d['durasi_menit'] as num?)?.toInt()),
+          icon: const Icon(Icons.replay_rounded),
+          label: Text(label),
+        );
     return [
       if (widget.baru && menunggu)
         const Padding(
@@ -210,13 +219,23 @@ class _DetailPesananState extends State<DetailPesanan> {
       Kartu(
         child: Column(children: [
           Row(children: [
-            Avatar(url: d['talent_foto'] as String?, nama: '${d['talent_nama']}', ukuran: 48),
-            const SizedBox(width: 12),
+            /* Foto dan nama talent membuka profilnya (18 Des 2026). */
             Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('${d['talent_nama']}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
-                Text('${d['layanan_label']} · ${_durasi((d['durasi_menit'] as num).toInt())}', style: const TextStyle(color: W.teks2)),
-              ]),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: talentId > 0 ? () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => DetailTalent(id: talentId))) : null,
+                child: Row(children: [
+                  Avatar(url: d['talent_foto'] as String?, nama: '${d['talent_nama']}', ukuran: 48),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('${d['talent_nama']}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                      Text('${d['layanan_label']} · ${_durasi((d['durasi_menit'] as num).toInt())}', style: const TextStyle(color: W.teks2)),
+                      if (talentId > 0) const Text('Lihat profil', style: TextStyle(color: W.aksen, fontSize: 12.5, fontWeight: FontWeight.w700)),
+                    ]),
+                  ),
+                ]),
+              ),
             ),
             Lencana('${d['status_label']}', warna: warnaStatus('${d['status']}')),
           ]),
@@ -232,6 +251,8 @@ class _DetailPesananState extends State<DetailPesanan> {
           ]),
         ]),
       ),
+      const SizedBox(height: 12),
+      Linimasa(d: d),
       if (d['booking'] is Map) ...[
         const SizedBox(height: 12),
         KartuBooking(booking: d['booking'] as Map, total: total, bukaChat: () => RuangChat.buka(context, widget.id)),
@@ -335,6 +356,15 @@ class _DetailPesananState extends State<DetailPesanan> {
           icon: const Icon(Icons.volunteer_activism_rounded, color: W.pink),
           label: const Text('Beri tip'),
         ),
+        if (talentId > 0) ...[
+          const SizedBox(height: 10),
+          pesanLagiTombol('Pesan lagi dengan ${'${d['talent_nama']}'.split(' ').first}'),
+          TalentSerupa(talentId: talentId, layanan: d['layanan']?.toString()),
+        ],
+      ] else if (status == 'cancelled' && talentId > 0) ...[
+        const SizedBox(height: 14),
+        pesanLagiTombol('Pesan ulang'),
+        TalentSerupa(talentId: talentId, layanan: d['layanan']?.toString()),
       ] else if (d['status'] == 'pending' && d['booking'] == null) ...[
         const Padding(
           padding: EdgeInsets.only(top: 16),
@@ -394,5 +424,71 @@ class _Langkah extends StatelessWidget {
           ]),
         ),
     ]);
+  }
+}
+
+/// Linimasa status pesanan (18 Des 2026): Dipesan → Dibayar → Sesi → Selesai.
+class Linimasa extends StatelessWidget {
+  const Linimasa({super.key, required this.d});
+  final Map<String, dynamic> d;
+
+  static const _bulan = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+
+  static String? _jam(Object? v) {
+    final t = DateTime.tryParse('${v ?? ''}')?.toLocal();
+    if (t == null) return null;
+    String dua(int n) => n.toString().padLeft(2, '0');
+    return '${t.day} ${_bulan[t.month - 1]} · ${dua(t.hour)}:${dua(t.minute)}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final status = '${d['status']}';
+    final batal = status == 'cancelled';
+    final selesai = status == 'completed';
+    final dibayar = d['dibayar'] != null || status == 'pending' || selesai;
+    final booking = d['booking'] is Map;
+    final langkah = <(String, String?, bool)>[
+      ('Pesanan dibuat', _jam(d['dibuat']), true),
+      if (!batal || dibayar) ('Pembayaran diterima', _jam(d['dibayar']), dibayar),
+      if (!batal) (booking ? 'Sesi terjadwal' : 'Sesi berjalan', null, status == 'pending' || selesai),
+      if (batal) ('Dibatalkan', null, true) else ('Selesai', _jam(d['selesai']), selesai),
+    ];
+    final aktif = langkah.lastIndexWhere((l) => l.$3);
+    return Kartu(
+      child: Column(children: [
+        for (var n = 0; n < langkah.length; n++)
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            SizedBox(
+              width: 22,
+              child: Column(children: [
+                Icon(
+                  batal && n == langkah.length - 1
+                      ? Icons.cancel_rounded
+                      : langkah[n].$3
+                          ? (n == aktif && !selesai ? Icons.radio_button_checked_rounded : Icons.check_circle_rounded)
+                          : Icons.radio_button_unchecked_rounded,
+                  size: 20,
+                  color: batal && n == langkah.length - 1 ? W.bahaya : (langkah[n].$3 ? W.hijau : W.redup),
+                ),
+                if (n < langkah.length - 1) Container(width: 2, height: 22, color: n < aktif ? W.hijau : W.garis),
+              ]),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.only(top: 1),
+                child: Row(children: [
+                  Expanded(
+                    child: Text(langkah[n].$1,
+                        style: TextStyle(fontWeight: n == aktif ? FontWeight.w800 : FontWeight.w600, color: langkah[n].$3 ? W.teks : W.redup)),
+                  ),
+                  if (langkah[n].$2 != null) Text(langkah[n].$2!, style: const TextStyle(color: W.redup, fontSize: 12.5)),
+                ]),
+              ),
+            ),
+          ]),
+      ]),
+    );
   }
 }

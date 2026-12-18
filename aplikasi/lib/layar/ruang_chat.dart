@@ -6,16 +6,19 @@ import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:provider/provider.dart';
 
 import '../api.dart';
 import '../komponen.dart';
 import '../notif.dart';
+import '../sesi.dart';
 import '../tema.dart';
 import 'lapor.dart';
 import 'rating.dart';
 import 'panggilan.dart';
 import 'suara.dart';
 import 'tambahan.dart';
+import 'talent.dart';
 
 /// Ruang chat satu sesi. Pesan baru ditanyakan ke server setiap 2,5 detik
 /// selama layar ini terbuka dan aplikasi sedang di depan.
@@ -24,11 +27,16 @@ class RuangChat extends StatefulWidget {
   final int orderId;
   final Map<String, dynamic>? lawan;
 
-  static Future<void> buka(BuildContext c, int orderId, {Map<String, dynamic>? lawan}) => Navigator.of(c).push(
-    MaterialPageRoute(
-      builder: (_) => RuangChat(orderId: orderId, lawan: lawan),
-    ),
-  );
+  static Future<void> buka(BuildContext c, int orderId, {Map<String, dynamic>? lawan}) async {
+    final sesi = c.read<Sesi>();
+    await Navigator.of(c).push(
+      MaterialPageRoute(
+        builder: (_) => RuangChat(orderId: orderId, lawan: lawan),
+      ),
+    );
+    /* Pesan di ruang ini sudah terbaca: angka di tab Chat ikut turun. */
+    sesi.segarkanHitung();
+  }
 
   @override
   State<RuangChat> createState() => _RuangChatState();
@@ -376,7 +384,13 @@ class _RuangChatState extends State<RuangChat> with WidgetsBindingObserver {
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 0,
-        title: Row(
+        /* Customer mengetuk foto/nama talent: profilnya terbuka (18 Des 2026). */
+        title: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: (lawan['talent_id'] as num?) == null || talent
+              ? null
+              : () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => DetailTalent(id: (lawan['talent_id'] as num).toInt()))),
+          child: Row(
           children: [
             Avatar(url: lawan['foto'] as String?, nama: '${lawan['nama'] ?? '…'}', ukuran: 38),
             const SizedBox(width: 10),
@@ -412,6 +426,7 @@ class _RuangChatState extends State<RuangChat> with WidgetsBindingObserver {
               ),
             ),
           ],
+        ),
         ),
         actions: [
           if (bisa['suara'] == true) IconButton(tooltip: 'Telepon', onPressed: () => _telepon('suara'), icon: const Icon(Icons.call_rounded)),

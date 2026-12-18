@@ -11,6 +11,7 @@ import '../komponen.dart';
 import '../sesi.dart';
 import '../tema.dart';
 import 'mood.dart';
+import 'baris_talent.dart';
 import 'talent.dart';
 
 /// Beranda customer: cari dan pilih talent. Hanya yang penting: sapaan
@@ -22,6 +23,8 @@ class Beranda extends StatefulWidget {
 }
 
 class _BerandaState extends State<Beranda> {
+  /// Naik setiap tarik-segarkan, supaya baris teman terakhir ikut dimuat ulang.
+  int _segarBaris = 0;
   final _daftar = <Map<String, dynamic>>[];
   final _gulir = ScrollController();
   final _cari = TextEditingController();
@@ -397,7 +400,10 @@ class _BerandaState extends State<Beranda> {
       child: RefreshIndicator(
         color: W.navy,
         backgroundColor: Colors.white,
-        onRefresh: () => _muat(ulang: true),
+        onRefresh: () {
+          setState(() => _segarBaris++);
+          return _muat(ulang: true);
+        },
         child: CustomScrollView(
           controller: _gulir,
           slivers: [
@@ -428,6 +434,9 @@ class _BerandaState extends State<Beranda> {
               const SliverToBoxAdapter(
                 child: Padding(padding: EdgeInsets.fromLTRB(20, 12, 20, 0), child: KartuMood()),
               ),
+            /* Talent terakhir dipesan dan favorit (18 Des 2026). */
+            if (s.masuk && s.customer)
+              SliverToBoxAdapter(child: BarisTemanTerakhir(key: ValueKey(('teman', s.profil?['id'], _segarBaris)))),
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),

@@ -303,9 +303,41 @@ class _DetailTalentState extends State<DetailTalent> {
 }
 
 /// Lembar memesan: pilih layanan, durasi, lihat total, lalu buat pesanan.
+/// "Pesan lagi" dari Pesanan (18 Des 2026): muat talent, lalu buka lembar
+/// pesan dengan layanan dan durasi pesanan lama sudah terpilih. Kalau talent
+/// tidak bisa dipesan saat ini, profilnya yang dibuka.
+bool _memuatPesanLagi = false;
+Future<void> pesanLagi(BuildContext context, int talentId, {String? layanan, int? menit}) async {
+  if (_memuatPesanLagi) return;
+  _memuatPesanLagi = true;
+  final nav = Navigator.of(context);
+  try {
+    final d = await Api.i.get('talent/$talentId');
+    final t = (d['talent'] as Map).cast<String, dynamic>();
+    final paket = ((t['paket'] as List?) ?? []).whereType<Map>().toList();
+    if (!context.mounted) return;
+    if (paket.isEmpty || t['terblokir'] == true) {
+      nav.push(MaterialPageRoute(builder: (_) => DetailTalent(id: talentId, awal: t)));
+      return;
+    }
+    await showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => LembarPesan(t: t, awalLayanan: layanan, awalMenit: menit),
+    );
+  } catch (e) {
+    if (context.mounted) kabar(context, e);
+  } finally {
+    _memuatPesanLagi = false;
+  }
+}
+
 class LembarPesan extends StatefulWidget {
-  const LembarPesan({super.key, required this.t});
+  const LembarPesan({super.key, required this.t, this.awalLayanan, this.awalMenit});
   final Map<String, dynamic> t;
+  /// Pilihan awal untuk "Pesan lagi". Diabaikan kalau talent tidak lagi menawarkannya.
+  final String? awalLayanan;
+  final int? awalMenit;
   @override
   State<LembarPesan> createState() => _LembarPesanState();
 }
@@ -314,8 +346,9 @@ class LembarPesan extends StatefulWidget {
 const layananBooking = {'chat', 'voice_call', 'video_call', 'sleep_call', 'mabar', 'test_kesetiaan'};
 
 class _LembarPesanState extends State<LembarPesan> {
-  late final List<Map<String, dynamic>> paket = ((widget.t['paket'] as List?) ?? []).cast<Map<String, dynamic>>();
-  late Map<String, dynamic> layanan = paket.first;
+  late final List<Map<String, dynamic>> paket =
+      ((widget.t['paket'] as List?) ?? []).whereType<Map>().map((m) => m.cast<String, dynamic>()).toList();
+  late Map<String, dynamic> layanan = paket.firstWhere((p) => p['kode'] == widget.awalLayanan, orElse: () => paket.first);
   Map<String, dynamic>? durasi;
   bool kirim = false;
 
@@ -336,6 +369,10 @@ class _LembarPesanState extends State<LembarPesan> {
   void initState() {
     super.initState();
     durasi = _durasi.isNotEmpty ? _durasi.first : null;
+    if (widget.awalMenit != null) {
+      final cocok = _durasi.where((x) => (x['menit'] as num?)?.toInt() == widget.awalMenit).firstOrNull;
+      if (cocok != null) durasi = cocok;
+    }
   }
 
   /// Pilihan layanan/durasi berubah: jadwal yang sudah dipilih tidak berlaku lagi.
