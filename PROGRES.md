@@ -9,7 +9,7 @@ File ini catatan kerja bersama. Siapa pun yang melanjutkan pekerjaan (Claude dar
 Link baca langsung (bisa dibuka Claude mana pun):
 `https://raw.githubusercontent.com/okaadabi-lab/temancerita/main/PROGRES.md`
 
-Terakhir diperbarui: 17 Des 2026 (bug layar putih profil talent, aplikasi 2.8.2, Play Console).
+Terakhir diperbarui: 18 Des 2026 (aplikasi 2.8.3: angka di tab Chat/Pesanan, pesan lagi, profil talent bisa diklik, linimasa pesanan, Panel Admin).
 
 ---
 
@@ -165,6 +165,17 @@ Terakhir diperbarui: 17 Des 2026 (bug layar putih profil talent, aplikasi 2.8.2,
 - Tes: uji-masuk-sosial 50 lulus (G14–G15 baru), uji-toko-play 7/7, E2E lokal: play → 403 `tidak_tersedia`, non-play tetap normal. Flutter: 11 golden gagal sama seperti baseline.
 - Terpasang di website asli 15 Des (cadangan `~/cadangan-asli-20261215-100901.tgz`). Cek: `POST /api/dompet/isi` dengan `X-TC-Toko: play` → 403 `tidak_tersedia`; tanpa header tetap normal. `/api/info` 200.
 - Build Actions #26 (main bbdde4b) sukses: AAB 2.8.1+13 untuk Play. AAB lama 2.8.0 (#24) JANGAN diunggah ke Play.
+
+## 18 Des 2026: aplikasi 2.8.3+15 (permintaan Kautsar sebelum unggah ke Play)
+- Angka merah di tab **Chat** (pesan belum dibaca) dan **Pesanan/Order** (customer: menunggu bayar + sedang berjalan; talent: order berjalan termasuk booking yang menunggu jawaban). Server: endpoint baru `GET /api/sesi/hitung` → `{chat, pesanan, booking}`. Aplikasi menyegarkan tiap 20 detik, saat notifikasi masuk, saat aplikasi dibuka lagi, dan setelah keluar dari ruang chat.
+- Notifikasi booking diketuk: talent langsung ke Dashboard (kartu Terima/Tolak paling atas), customer ke Pesanan. Notif "Ada order baru" ke talent sudah ada sejak lama (`push_order_dibayar`).
+- **Pesan lagi**: di daftar Pesanan (selesai → "Pesan lagi", batal → "Pesan ulang") dan detail pesanan; lembar pesan terbuka dengan layanan & durasi pesanan lama sudah terpilih (`pesanLagi()` di `talent.dart`). Foto & nama talent di daftar Pesanan, detail pesanan, dan judul ruang chat (customer) membuka profil talent. Server: `talent_foto` di daftar `customer/order`, `lawan.talent_id` di `sesi` (daftar & detail).
+- Detail pesanan: linimasa status (Dibuat → Dibayar → Sesi → Selesai/Dibatalkan) dan "Mungkin kamu juga cocok dengan" (talent lain dengan layanan sama) setelah sesi selesai/batal.
+- Beranda customer: baris "Teman ngobrolmu" (talent favorit + yang terakhir dipesan, ketuk "Pesan lagi").
+- Dashboard talent: kartu "Hari ini" (order masuk, sesi selesai, bagianmu hari ini). Server: `statistik.order_hari_ini / selesai_hari_ini / bersih_hari_ini` di `akun/ringkasan`.
+- **Panel Admin**: akun aplikasi dengan email di daftar Admin → Aplikasi HP → "Menu Panel Admin di aplikasi" (bawaan: admin@temanceritaa.com, oka.s.adabi@gmail.com) melihat menu Panel Admin di tab Akun yang membuka `temanceritaa.com/admin/`. Login & peran admin (pemilik/staf/admin order/HRD) tetap di web. Server: `auth/saya` mengirim `panel_admin`.
+- Belum: tombol Terima/Tolak langsung di notifikasi (perlu push data-only khusus booking; sekarang notifikasi membuka kartu Terima/Tolak).
+- Semua perubahan server hanya menambah field/endpoint, aplikasi lama tidak terganggu.
 
 ## 17 Des 2026: bug profil talent jadi layar putih di aplikasi
 - Gejala: di aplikasi 2.8.x, membuka profil sebagian talent menampilkan layar putih/blur satu layar.
