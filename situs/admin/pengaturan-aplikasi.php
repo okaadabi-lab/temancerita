@@ -110,6 +110,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         redirect('pengaturan-aplikasi.php');
     }
 
+    /* Email akun aplikasi yang melihat menu Panel Admin (18 Des 2026). */
+    if ($aksi === 'email_admin') {
+        $daftar = apl_email_admin_rapikan((string) ($_POST['apl_email_admin'] ?? ''));
+        app_setting_save($pdo, 'apl_email_admin', implode(', ', $daftar));
+        security_log($pdo, 'admin_ubah_email_admin_apl', admin_nama_aktif(), count($daftar) . ' email');
+        flash_set('success', 'Daftar email Panel Admin tersimpan.');
+        redirect('pengaturan-aplikasi.php');
+    }
+
     if ($aksi === 'uji_agora') {
         require_once __DIR__ . '/../includes/sesi.php';
         if (!sesi_agora_siap($pdo)) {
@@ -133,6 +142,7 @@ $adaFcm = is_array($sa) && !empty($sa['client_email']);
 $vMin = trim((string) app_setting($pdo, 'apl_versi_minimal', ''));
 $vBaru = trim((string) app_setting($pdo, 'apl_versi_terbaru', ''));
 $vLink = trim((string) app_setting($pdo, 'apl_link_unduh', ''));
+$emailAdmin = implode(', ', apl_email_admin($pdo));
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -213,6 +223,18 @@ ol li{margin-bottom:8px;font-size:14px;line-height:1.65;color:#33415C;}
             <div class="baris-tombol"><button type="submit" class="btn btn-primary">Simpan</button></div>
         </form>
         <p class="kecil" style="margin-top:12px">Isi <b>versi terbaru</b> setiap merilis versi baru. Isi <b>versi minimal</b> hanya kalau versi lama rusak atau berbahaya: semua HP dengan versi di bawahnya tidak bisa memakai aplikasi sampai update. Aplikasi dari Google Play selalu diarahkan ke halaman Play Store.</p>
+    </div>
+
+    <div class="kartu">
+        <h2>Menu Panel Admin di aplikasi</h2>
+        <form method="post" autocomplete="off">
+            <?= csrf_field() ?>
+            <input type="hidden" name="aksi" value="email_admin">
+            <label for="eadm">Email akun aplikasi yang melihat menu Panel Admin (pisahkan dengan koma)</label>
+            <input id="eadm" type="text" name="apl_email_admin" value="<?= e($emailAdmin) ?>" placeholder="misalnya pemilik@gmail.com, hrd@gmail.com" spellcheck="false">
+            <div class="baris-tombol"><button type="submit" class="btn btn-primary">Simpan</button></div>
+        </form>
+        <p class="kecil" style="margin-top:12px">Akun customer atau talent dengan email di atas mendapat menu <b>Panel Admin</b> di tab Akun. Menu itu hanya membuka halaman admin ini di browser; tetap perlu masuk dengan username dan sandi admin masing-masing, jadi peran Pemilik, Staf, Admin order, dan HRD tetap berlaku.</p>
     </div>
 </div>
 <script>var a=document.querySelector('.alert');if(a){a.scrollIntoView({block:'center'});}</script>
