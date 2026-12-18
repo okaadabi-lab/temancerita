@@ -504,7 +504,8 @@ function rute_customer_order_daftar(): void
             'sudah_dinilai' => !empty($o['rating_id']),
             'nilai'         => isset($o['rating_value']) ? (int) $o['rating_value'] : null,
             /* Foto talent di daftar Pesanan aplikasi (18 Des 2026). */
-            'talent_foto'   => api_url_berkas($o['talent_photo'] ?? null),
+            /* Query daftar memakai talent_photo, query detail memakai talent_foto. */
+            'talent_foto'   => api_url_berkas($o['talent_photo'] ?? $o['talent_foto'] ?? null),
         ], $daftar),
     ]);
 }

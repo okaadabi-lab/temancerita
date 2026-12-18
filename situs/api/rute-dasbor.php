@@ -276,7 +276,7 @@ function rute_dasbor_customer(): void
 
 /**
  * Ringkasan hari ini untuk dashboard talent di aplikasi (18 Des 2026):
- * order masuk hari ini, sesi selesai hari ini, dan bagian talent hari ini.
+ * order yang dibayar hari ini (talent baru melihat order setelah dibayar), sesi selesai hari ini, dan bagian talent hari ini.
  */
 function dasbor_talent_hari_ini(PDO $pdo, int $talentId): array
 {
@@ -284,11 +284,11 @@ function dasbor_talent_hari_ini(PDO $pdo, int $talentId): array
     try {
         $st = $pdo->prepare(
             "SELECT
-                SUM(created_at >= ?) AS masuk,
+                SUM(paid_at IS NOT NULL AND paid_at >= ?) AS masuk,
                 SUM(status = 'completed' AND completed_at >= ?) AS selesai,
                 COALESCE(SUM(CASE WHEN status = 'completed' AND completed_at >= ?
                     THEN ROUND(COALESCE(harga_asli, total_price) * COALESCE(talent_persen, 65) / 100) ELSE 0 END), 0) AS bersih
-             FROM orders WHERE talent_id = ? AND (created_at >= ? OR completed_at >= ?)"
+             FROM orders WHERE talent_id = ? AND (paid_at >= ? OR completed_at >= ?)"
         );
         $st->execute([$awal, $awal, $awal, $talentId, $awal, $awal]);
         $r = $st->fetch() ?: [];
