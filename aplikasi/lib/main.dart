@@ -110,6 +110,7 @@ class _CangkangState extends State<Cangkang> with WidgetsBindingObserver {
   final _dibuka = <int>{0};
   Timer? _dering;
   Timer? _hitung;
+  void Function()? _saatMasuk;
   bool _depan = true;
   void pilih(int n) {
     setState(() {
@@ -138,7 +139,7 @@ class _CangkangState extends State<Cangkang> with WidgetsBindingObserver {
       _hitung = Timer.periodic(const Duration(seconds: 20), (_) {
         if (_depan) sesi.segarkanHitung();
       });
-      Notif.i.saatMasuk = sesi.segarkanHitung;
+      Notif.i.saatMasuk = _saatMasuk = sesi.segarkanHitung;
       Notif.i.pembuka().then((d) {
         if (d != null && d.isNotEmpty) _data(d, diketuk: true);
       });
@@ -150,7 +151,9 @@ class _CangkangState extends State<Cangkang> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     _dering?.cancel();
     _hitung?.cancel();
-    Notif.i.saatMasuk = null;
+    /* Saat ganti akun, Cangkang baru sudah dibuat sebelum yang lama dibuang:
+       jangan hapus pengait milik Cangkang baru. */
+    if (identical(Notif.i.saatMasuk, _saatMasuk)) Notif.i.saatMasuk = null;
     super.dispose();
   }
 

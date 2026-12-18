@@ -27,8 +27,11 @@ class Sesi extends ChangeNotifier {
   Future<void> segarkanHitung() async {
     if (!masuk || _menghitung) return;
     _menghitung = true;
+    final token = Api.i.token;
     try {
       final d = await Api.i.get('sesi/hitung');
+      /* Sudah keluar atau ganti akun selagi menunggu: jangan pakai angka lama. */
+      if (Api.i.token != token || !masuk) return;
       int n(Object? v) => v is num ? v.toInt() : int.tryParse('$v') ?? 0;
       final c = n(d['chat']), p = n(d['pesanan']), b = n(d['booking']);
       if (c != hitungChat || p != hitungPesanan || b != hitungBooking) {
@@ -51,8 +54,11 @@ class Sesi extends ChangeNotifier {
   }
 
   Future<void> _segarkanSaya() async {
+    final token = Api.i.token;
     try {
-      _bacaSaya(await Api.i.get('auth/saya'));
+      final d = await Api.i.get('auth/saya');
+      if (Api.i.token != token || !masuk) return;
+      _bacaSaya(d);
       notifyListeners();
     } catch (_) {}
   }
