@@ -128,3 +128,44 @@ function apl_galat_rapikan(PDO $pdo): void
     apl_galat_siap($pdo);
     $pdo->prepare('DELETE FROM galat_aplikasi WHERE terakhir < ?')->execute([date('Y-m-d H:i:s', time() - 90 * 86400)]);
 }
+
+/*
+ * Menu Panel Admin di aplikasi (18 Des 2026).
+ *
+ * Akun aplikasi (customer atau talent) yang emailnya ada di daftar ini
+ * melihat menu "Panel Admin" yang membuka /admin/ di browser. Menu itu
+ * hanya pintasan: login dan peran admin tetap diatur di halaman admin.
+ */
+const APL_EMAIL_ADMIN_BAWAAN = 'admin@temanceritaa.com, oka.s.adabi@gmail.com';
+
+/** Pecah teks berisi email, buang yang tidak valid dan yang ganda. */
+function apl_email_admin_rapikan(string $teks): array
+{
+    $hasil = [];
+    foreach (preg_split('/[\s,;]+/', strtolower($teks)) ?: [] as $e) {
+        if ($e !== '' && filter_var($e, FILTER_VALIDATE_EMAIL)) {
+            $hasil[$e] = true;
+        }
+    }
+    return array_slice(array_keys($hasil), 0, 30);
+}
+
+function apl_email_admin(PDO $pdo): array
+{
+    try {
+        $teks = app_setting($pdo, 'apl_email_admin', null);
+    } catch (Throwable $e) {
+        $teks = null;
+    }
+    return apl_email_admin_rapikan($teks ?? APL_EMAIL_ADMIN_BAWAAN);
+}
+
+/** Link Panel Admin untuk akun dengan email ini, atau null. */
+function apl_panel_admin(PDO $pdo, ?string $email): ?string
+{
+    $email = strtolower(trim((string) $email));
+    if ($email === '' || !in_array($email, apl_email_admin($pdo), true)) {
+        return null;
+    }
+    return rtrim(APP_URL, '/') . '/admin/';
+}
