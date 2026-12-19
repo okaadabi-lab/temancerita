@@ -39,6 +39,7 @@
                     <li><a href="/masuk">Masuk Talent</a></li>
                     <li><a href="/kebijakan-privasi.php">Kebijakan Privasi</a></li>
                     <li><a href="/syarat-ketentuan.php">Syarat &amp; Ketentuan</a></li>
+                    <li><a href="/standar-keselamatan-anak.php">Keselamatan Anak</a></li>
                 </ul>
             </div>
             <div class="footer-links">
