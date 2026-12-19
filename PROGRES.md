@@ -9,7 +9,7 @@ File ini catatan kerja bersama. Siapa pun yang melanjutkan pekerjaan (Claude dar
 Link baca langsung (bisa dibuka Claude mana pun):
 `https://raw.githubusercontent.com/okaadabi-lab/temancerita/main/PROGRES.md`
 
-Terakhir diperbarui: 18 Des 2026 (aplikasi 2.8.4 = 2.8.3 + perbaikan hasil periksa: angka di tab Chat/Pesanan, pesan lagi, profil talent bisa diklik, linimasa pesanan, Panel Admin).
+Terakhir diperbarui: 19 Des 2026 (halaman Standar Keselamatan Anak, rilis Play 16 (2.8.4) siap); sebelumnya 18 Des 2026 (aplikasi 2.8.4 = 2.8.3 + perbaikan hasil periksa: angka di tab Chat/Pesanan, pesan lagi, profil talent bisa diklik, linimasa pesanan, Panel Admin).
 
 ---
 
@@ -165,6 +165,11 @@ Terakhir diperbarui: 18 Des 2026 (aplikasi 2.8.4 = 2.8.3 + perbaikan hasil perik
 - Tes: uji-masuk-sosial 50 lulus (G14–G15 baru), uji-toko-play 7/7, E2E lokal: play → 403 `tidak_tersedia`, non-play tetap normal. Flutter: 11 golden gagal sama seperti baseline.
 - Terpasang di website asli 15 Des (cadangan `~/cadangan-asli-20261215-100901.tgz`). Cek: `POST /api/dompet/isi` dengan `X-TC-Toko: play` → 403 `tidak_tersedia`; tanpa header tetap normal. `/api/info` 200.
 - Build Actions #26 (main bbdde4b) sukses: AAB 2.8.1+13 untuk Play. AAB lama 2.8.0 (#24) JANGAN diunggah ke Play.
+
+## 19 Des 2026: Play Console rilis 16 (2.8.4) + Standar Keselamatan Anak
+- AAB 16 (2.8.4) terunggah ke Closed testing - Alpha, nama rilis "16 (2.8.4)", deklarasi foreground service diisi (kamera: youtube 9W_nRrbo35E, mikrofon: youtube QzLNIuKobUw). Status rilis "Ready to release", disimpan, belum dikirim ke review.
+- Play mewajibkan "Child safety standards" untuk kategori Sosial. Halaman baru `situs/standar-keselamatan-anak.php` (disetujui Kautsar 19 Des): 18+, larangan CSAE, cara lapor (Laporkan → "Pengguna di bawah umur" / email), tindakan, pelaporan ke Polri (Dittipidsiber) & KemenPPPA. Kontak: admin@temanceritaa.com. Tautan ditambah di footer.
+- Sisa sebelum kirim review: minimal 11 email tester asli.
 
 ## 18 Des 2026 (lanjutan): periksa ulang 2.8.3 → 2.8.4+16
 - Bug server yang sempat live ±30 menit: foto talent di **detail pesanan** hilang (kunci `talent_foto` dari `cust_bentuk_order` menimpa nilai asli karena query detail memakai nama kolom `talent_foto`, bukan `talent_photo`). Diperbaiki: `cust_bentuk_order` membaca keduanya.
