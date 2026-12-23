@@ -168,7 +168,7 @@ Terakhir diperbarui: 19 Des 2026 (halaman Standar Keselamatan Anak, rilis Play 1
 
 ## 23 Des 2026 siang: notifikasi tidak pernah terdaftar + login sosial di versi Play
 - Temuan: di database `api_token`, SEMUA token (22 terakhir) `push_token` kosong, dan log server tidak pernah mencatat kiriman FCM. Penyebab di aplikasi: `daftarkan()` memakai `register()`/`onRegistered` (firebase_messaging 17) yang memberi Firebase Installation ID, bukan token FCM; kalau `register()` gagal, `getToken()` tidak pernah dipanggil, dan galatnya ditelan diam-diam.
-- Perbaikan aplikasi 2.8.5+17 (commit 52ff12c): `getToken()` + `onTokenRefresh`, galat pendaftaran ditampilkan di menu Tes notifikasi dan dilaporkan ke Admin → Galat aplikasi; tombol "Izinkan" layar penuh sekarang menampilkan status. Perlu diunggah ke Closed testing (ganti rilis 16).
+- Perbaikan aplikasi 2.8.5+17 (commit 52ff12c): `getToken()` + `onTokenRefresh`, galat pendaftaran ditampilkan di menu Tes notifikasi dan dilaporkan ke Admin → Galat aplikasi; tombol "Izinkan" layar penuh sekarang menampilkan status. Diunggah ke Closed testing - Alpha sebagai rilis "17 (2.8.5)" (menggantikan 16) dan dikirim ke review Google 23 Des ±11.10 WIB.
 - Play App Signing: SHA-1 kunci Play `EE:93:36:56:22:F4:0E:46:E1:1A:D7:04:DA:43:E3:02:98:D0:02:99` (beda dari kunci unggah A2:94:…). Ditambahkan: OAuth client Android "TemanCerita Android Play" di Google Cloud proyek temancerita-web; key hash Facebook `7pM2ViL0DkbhGtcE2kPjApjQApk=`. Firebase Android key (proyek temancerita-e09c5, akun admin@temanceritaa.com) hanya dibatasi API, tidak dibatasi SHA, jadi FCM tidak terpengaruh.
 
 ## 23 Des 2026: tester closed test
