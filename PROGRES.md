@@ -166,6 +166,12 @@ Terakhir diperbarui: 19 Des 2026 (halaman Standar Keselamatan Anak, rilis Play 1
 - Terpasang di website asli 15 Des (cadangan `~/cadangan-asli-20261215-100901.tgz`). Cek: `POST /api/dompet/isi` dengan `X-TC-Toko: play` → 403 `tidak_tersedia`; tanpa header tetap normal. `/api/info` 200.
 - Build Actions #26 (main bbdde4b) sukses: AAB 2.8.1+13 untuk Play. AAB lama 2.8.0 (#24) JANGAN diunggah ke Play.
 
+## 23 Des 2026: tester closed test
+- Email list "Tester TemanCerita" di Closed testing - Alpha sekarang 24 email (23 talent + okaadabi10@gmail.com), tersimpan 23 Des.
+- 1 email ditolak Google (akun tidak ditemukan): sandisansa92@gmail.com (Sandi Eduardo) → minta Gmail yang benar.
+- Email "Vara sundari_varasundari@gmail.com" dibaca sebagai varasundari@gmail.com (diterima Google) — konfirmasi ke Vara.
+- Link opt-in tester: https://play.google.com/apps/testing/com.temanceritaa.app. Hitungan 14 hari mulai setelah ≥12 tester opt-in dan install.
+
 ## 19 Des 2026: Play Console rilis 16 (2.8.4) + Standar Keselamatan Anak
 - AAB 16 (2.8.4) terunggah ke Closed testing - Alpha, nama rilis "16 (2.8.4)", deklarasi foreground service diisi (kamera: youtube 9W_nRrbo35E, mikrofon: youtube QzLNIuKobUw). Status rilis "Ready to release", disimpan, belum dikirim ke review.
 - Play mewajibkan "Child safety standards" untuk kategori Sosial. Halaman baru `situs/standar-keselamatan-anak.php` (disetujui Kautsar 19 Des): 18+, larangan CSAE, cara lapor (Laporkan → "Pengguna di bawah umur" / email), tindakan, pelaporan ke Polri (Dittipidsiber) & KemenPPPA. Kontak: admin@temanceritaa.com. Tautan ditambah di footer.
