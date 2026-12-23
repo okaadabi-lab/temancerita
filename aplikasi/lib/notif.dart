@@ -9,6 +9,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'api.dart';
+import 'penjaga.dart';
 import 'layar/kunci_uji.dart';
 
 /// Pesan Firebase yang masuk saat aplikasi di belakang atau tertutup.
@@ -255,22 +256,38 @@ class Notif {
     }
   }
 
-  /// Minta izin notifikasi dan daftarkan token HP ini ke akun yang masuk.
+  /// Galat terakhir saat mendaftarkan HP ke notifikasi (untuk menu Tes).
+  String? galatDaftar;
+
+  /// Minta izin notifikasi dan daftarkan token FCM HP ini ke akun yang masuk.
+  ///
+  /// 23 Des 2026: dulu memakai register()/onRegistered, yang memberi
+  /// Firebase Installation ID (FID), bukan token FCM. FID tidak bisa dipakai
+  /// server (API HTTP v1 butuh token FCM), dan kalau register() gagal,
+  /// getToken() tidak pernah dipanggil. Akibatnya tidak ada satu HP pun yang
+  /// tersimpan tokennya. Sekarang langsung getToken() + onTokenRefresh.
   Future<void> daftarkan() async {
-    if (!_firebase || _terdaftar) return;
+    if (!_firebase) {
+      galatDaftar = 'Layanan notifikasi (Firebase) gagal dimulai di HP ini.';
+      return;
+    }
+    if (_terdaftar) return;
     _terdaftar = true;
     try {
       final fm = FirebaseMessaging.instance;
       await fm.requestPermission();
-      _dengar ??= fm.onRegistered.listen(_kirim);
-      await fm.register();
-      // Cadangan untuk perangkat yang belum memancarkan onRegistered.
       // ignore: deprecated_member_use
-      final t = await fm.getToken();
-      if (t != null) await _kirim(t);
-    } catch (e) {
+      _dengar ??= fm.onTokenRefresh.listen((t) => _kirim(t).catchError((_) {}));
+      // ignore: deprecated_member_use
+      final t = await fm.getToken().timeout(const Duration(seconds: 20));
+      if (t == null || t.isEmpty) throw StateError('Token notifikasi kosong');
+      await _kirim(t);
+      galatDaftar = null;
+    } catch (e, st) {
       _terdaftar = false;
+      galatDaftar = '$e';
       debugPrint('Token notifikasi gagal: $e');
+      Penjaga.i.lapor(StateError('Daftar notifikasi gagal: $e'), st);
     }
   }
 
@@ -278,12 +295,11 @@ class Notif {
 
   /// "fcm2:" memberi tahu server bahwa aplikasi ini bisa membuat layar
   /// dering sendiri, jadi panggilan dikirim sebagai pesan data.
+  /// Melempar galat kalau server menolak, supaya menu Tes bisa menampilkannya.
   Future<void> _kirim(String t) async {
     if (Api.i.token == null || '${Api.i.token}$t' == _terkirim) return;
-    try {
-      await Api.i.post('auth/push', {'push_token': 'fcm2:$t'});
-      _terkirim = '${Api.i.token}$t';
-    } catch (_) {}
+    await Api.i.post('auth/push', {'push_token': 'fcm2:$t'});
+    _terkirim = '${Api.i.token}$t';
   }
 
   /* ── Pemeriksaan untuk menu "Tes notifikasi" ── */
@@ -295,13 +311,23 @@ class Notif {
   Future<void> bukaPengaturanNotif() async => _android?.openAppNotificationSettings();
 
   /// Android 14 ke atas: izin menampilkan panggilan di layar penuh.
-  Future<void> mintaLayarPenuh() async => _android?.requestFullScreenIntentPermission();
+  /// true = sudah diizinkan (atau tidak perlu di Android versi ini).
+  Future<bool> mintaLayarPenuh() async {
+    try {
+      return await _android?.requestFullScreenIntentPermission() ?? true;
+    } catch (_) {
+      return true;
+    }
+  }
 
   /// Daftar ulang token lalu minta server mengirim notifikasi uji.
   Future<Map<String, dynamic>> tes() async {
     _terdaftar = false;
     _terkirim = null;
     await daftarkan();
+    if (galatDaftar != null) {
+      return {'token': false, 'terkirim': false, 'pesan': 'HP ini gagal mendaftar notifikasi: $galatDaftar. Pastikan internet aktif dan Google Play Services ter-update, lalu tutup dan buka lagi aplikasinya.'};
+    }
     return Api.i.post('auth/push/tes');
   }
 }

@@ -21,6 +21,7 @@ class _LayarTesNotifState extends State<LayarTesNotif> {
   bool sibuk = false;
   String? hasil;
   bool? berhasil;
+  bool? layarPenuh;
 
   @override
   void initState() {
@@ -97,8 +98,21 @@ class _LayarTesNotifState extends State<LayarTesNotif> {
               contentPadding: EdgeInsets.zero,
               leading: const Icon(Icons.fullscreen_rounded, color: W.emas),
               title: const Text('Panggilan layar penuh'),
-              subtitle: const Text('Android 14 ke atas: izinkan supaya panggilan muncul di atas aplikasi lain dan layar kunci.', style: subjudul),
-              trailing: TextButton(onPressed: Notif.i.mintaLayarPenuh, child: const Text('Izinkan')),
+              subtitle: Text(
+                layarPenuh == true
+                    ? 'Sudah diizinkan (di Android 13 ke bawah izin ini otomatis aktif).'
+                    : 'Android 14 ke atas: izinkan supaya panggilan muncul di atas aplikasi lain dan layar kunci.',
+                style: subjudul,
+              ),
+              trailing: layarPenuh == true
+                  ? const Padding(padding: EdgeInsets.only(right: 8), child: Icon(Icons.check_circle_rounded, color: Color(0xFF2FB872)))
+                  : TextButton(
+                      onPressed: () async {
+                        final ok = await Notif.i.mintaLayarPenuh();
+                        if (mounted) setState(() => layarPenuh = ok);
+                      },
+                      child: const Text('Izinkan'),
+                    ),
             ),
           ]),
         ),
