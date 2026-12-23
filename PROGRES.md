@@ -171,6 +171,7 @@ Terakhir diperbarui: 19 Des 2026 (halaman Standar Keselamatan Anak, rilis Play 1
 - Sandi Eduardo: sandisansa92 ditolak Google, diganti sandisansan92@gmail.com (diterima).
 - Email "Vara sundari_varasundari@gmail.com" dibaca sebagai varasundari@gmail.com (diterima Google) — konfirmasi ke Vara.
 - Link opt-in tester: https://play.google.com/apps/testing/com.temanceritaa.app. Hitungan 14 hari mulai setelah ≥12 tester opt-in dan install.
+- 23 Des 09.22 WIB: email undangan + cara pasang dikirim dari admin@temanceritaa.com ke 27 tester (BCC).
 
 ## 19 Des 2026: Play Console rilis 16 (2.8.4) + Standar Keselamatan Anak
 - AAB 16 (2.8.4) terunggah ke Closed testing - Alpha, nama rilis "16 (2.8.4)", deklarasi foreground service diisi (kamera: youtube 9W_nRrbo35E, mikrofon: youtube QzLNIuKobUw). Status rilis "Ready to release", disimpan, belum dikirim ke review.
