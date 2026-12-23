@@ -166,6 +166,11 @@ Terakhir diperbarui: 19 Des 2026 (halaman Standar Keselamatan Anak, rilis Play 1
 - Terpasang di website asli 15 Des (cadangan `~/cadangan-asli-20261215-100901.tgz`). Cek: `POST /api/dompet/isi` dengan `X-TC-Toko: play` → 403 `tidak_tersedia`; tanpa header tetap normal. `/api/info` 200.
 - Build Actions #26 (main bbdde4b) sukses: AAB 2.8.1+13 untuk Play. AAB lama 2.8.0 (#24) JANGAN diunggah ke Play.
 
+## 23 Des 2026 siang: notifikasi tidak pernah terdaftar + login sosial di versi Play
+- Temuan: di database `api_token`, SEMUA token (22 terakhir) `push_token` kosong, dan log server tidak pernah mencatat kiriman FCM. Penyebab di aplikasi: `daftarkan()` memakai `register()`/`onRegistered` (firebase_messaging 17) yang memberi Firebase Installation ID, bukan token FCM; kalau `register()` gagal, `getToken()` tidak pernah dipanggil, dan galatnya ditelan diam-diam.
+- Perbaikan aplikasi 2.8.5+17 (commit 52ff12c): `getToken()` + `onTokenRefresh`, galat pendaftaran ditampilkan di menu Tes notifikasi dan dilaporkan ke Admin → Galat aplikasi; tombol "Izinkan" layar penuh sekarang menampilkan status. Perlu diunggah ke Closed testing (ganti rilis 16).
+- Play App Signing: SHA-1 kunci Play `EE:93:36:56:22:F4:0E:46:E1:1A:D7:04:DA:43:E3:02:98:D0:02:99` (beda dari kunci unggah A2:94:…). Ditambahkan: OAuth client Android "TemanCerita Android Play" di Google Cloud proyek temancerita-web; key hash Facebook `7pM2ViL0DkbhGtcE2kPjApjQApk=`. Firebase Android key (proyek temancerita-e09c5, akun admin@temanceritaa.com) hanya dibatasi API, tidak dibatasi SHA, jadi FCM tidak terpengaruh.
+
 ## 23 Des 2026: tester closed test
 - Email list "Tester TemanCerita" di Closed testing - Alpha sekarang 28 email (25 talent + okaadabi10@gmail.com + ibnu.adabi08 + indridaliantii), tersimpan 23 Des.
 - Sandi Eduardo: sandisansa92 ditolak Google, diganti sandisansan92@gmail.com (diterima).
