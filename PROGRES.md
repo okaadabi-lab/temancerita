@@ -166,6 +166,11 @@ Terakhir diperbarui: 19 Des 2026 (halaman Standar Keselamatan Anak, rilis Play 1
 - Terpasang di website asli 15 Des (cadangan `~/cadangan-asli-20261215-100901.tgz`). Cek: `POST /api/dompet/isi` dengan `X-TC-Toko: play` → 403 `tidak_tersedia`; tanpa header tetap normal. `/api/info` 200.
 - Build Actions #26 (main bbdde4b) sukses: AAB 2.8.1+13 untuk Play. AAB lama 2.8.0 (#24) JANGAN diunggah ke Play.
 
+## 25 Des 2026: label "sesi selesai (ulasan)" di talent
+- Keputusan Oka (menggantikan "N ulasan" 11 Des): kartu talent tampil "27 sesi selesai (3 ulasan)"; tanpa order dan ulasan = "Talent baru". Profil: ★ rating (N ulasan) + "N sesi selesai". Fungsi `label_sesi_ulasan()` di `includes/orders.php`. Jumlah order JANGAN ditulis sebagai ulasan/review.
+- Terpasang di website asli 25 Des 13.03 WIB (`alat/pasang-asli-sesi-selesai.sh`, cadangan `~/cadangan-asli-20261225-060357.tgz`).
+- Aplikasi: kode sama sudah di `main` sebagai 2.8.6+18, BELUM diunggah ke Play. Gabungkan dengan perbaikan dari masukan tester.
+
 ## 23 Des 2026 siang: notifikasi tidak pernah terdaftar + login sosial di versi Play
 - Temuan: di database `api_token`, SEMUA token (22 terakhir) `push_token` kosong, dan log server tidak pernah mencatat kiriman FCM. Penyebab di aplikasi: `daftarkan()` memakai `register()`/`onRegistered` (firebase_messaging 17) yang memberi Firebase Installation ID, bukan token FCM; kalau `register()` gagal, `getToken()` tidak pernah dipanggil, dan galatnya ditelan diam-diam.
 - Perbaikan aplikasi 2.8.5+17 (commit 52ff12c): `getToken()` + `onTokenRefresh`, galat pendaftaran ditampilkan di menu Tes notifikasi dan dilaporkan ke Admin → Galat aplikasi; tombol "Izinkan" layar penuh sekarang menampilkan status. Diunggah ke Closed testing - Alpha sebagai rilis "17 (2.8.5)" (menggantikan 16) dan dikirim ke review Google 23 Des ±11.10 WIB.
