@@ -166,6 +166,10 @@ Terakhir diperbarui: 19 Des 2026 (halaman Standar Keselamatan Anak, rilis Play 1
 - Terpasang di website asli 15 Des (cadangan `~/cadangan-asli-20261215-100901.tgz`). Cek: `POST /api/dompet/isi` dengan `X-TC-Toko: play` → 403 `tidak_tersedia`; tanpa header tetap normal. `/api/info` 200.
 - Build Actions #26 (main bbdde4b) sukses: AAB 2.8.1+13 untuk Play. AAB lama 2.8.0 (#24) JANGAN diunggah ke Play.
 
+## 25 Des 2026: riset App Store (belum dikerjakan, menunggu keputusan Oka)
+- Acuan: Larut SleepCall iOS (id6838825950), rilis 25 Nov 2026, v1.0, penjual akun pribadi. Saldo lewat In-App Purchase dengan harga naik ±30% (Saldo 10rb = Rp13 ribu), rating 18+, login Apple/Google, hanya 3 layanan suara. "Teman Spesial" ada di Android mereka tapi tidak di iOS.
+- Usulan untuk TemanCerita iOS: hanya layanan suara, sembunyikan Pacar Virtual/Rental/Test Kesetiaan, saldo lewat IAP, Sign in with Apple, tanpa Facebook. Kerjakan setelah lolos Play.
+
 ## 25 Des 2026: label "sesi selesai (ulasan)" di talent
 - Keputusan Oka 25 Des siang (final): kartu talent dua baris, "21 sesi" lalu "2 ulasan" di bawahnya; tanpa keduanya = "Talent baru". Profil: "21 sesi" lalu ★ rating (2 ulasan). "sesi" = order selesai. Fungsi `label_sesi_ulasan()` di `includes/orders.php`. Jumlah order JANGAN ditulis sebagai ulasan/review.
 - Terpasang di website asli 25 Des 13.03 WIB (`alat/pasang-asli-sesi-selesai.sh`, lalu `alat/pasang-asli-sesi-2baris.sh`, cadangan pertama `~/cadangan-asli-20261225-060357.tgz`).
