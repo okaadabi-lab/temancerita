@@ -737,6 +737,20 @@ function get_talent_rating_stats(PDO $pdo, int $talentId): array
     ];
 }
 
+/**
+ * Label di kartu dan profil talent (25 Des 2026, keputusan oka):
+ * "27 sesi selesai (3 ulasan)". Jumlah order dan jumlah ulasan sengaja
+ * ditulis terpisah, jangan pernah menulis jumlah order sebagai ulasan.
+ */
+function label_sesi_ulasan(int $selesai, int $ulasan): string
+{
+    if ($selesai > 0) {
+        return number_format($selesai, 0, ',', '.') . ' sesi selesai'
+            . ($ulasan > 0 ? ' (' . number_format($ulasan, 0, ',', '.') . ' ulasan)' : '');
+    }
+    return $ulasan > 0 ? number_format($ulasan, 0, ',', '.') . ' ulasan' : 'Talent baru';
+}
+
 /** Ambil rating stats untuk banyak talent sekaligus (hindari N+1 query di listing). */
 function get_rating_stats_bulk(PDO $pdo, array $talentIds): array
 {

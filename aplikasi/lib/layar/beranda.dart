@@ -559,6 +559,7 @@ class KartuTalent extends StatelessWidget {
     final online = t['online'] == true;
     final rating = (t['rating'] as num?) ?? 0;
     final jumlahUlasan = (t['jumlah_rating'] as num?)?.toInt() ?? 0;
+    final sesiSelesai = (t['order_selesai'] as num?)?.toInt() ?? 0;
     final jadwal = (t['jadwal_teks'] ?? '').toString().split(', ').first;
     return TekanHidup(
       child: Material(
@@ -651,7 +652,11 @@ class KartuTalent extends StatelessWidget {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            jumlahUlasan > 0 ? '$jumlahUlasan ulasan' : 'Talent baru',
+                            sesiSelesai > 0
+                                ? '$sesiSelesai sesi selesai${jumlahUlasan > 0 ? ' ($jumlahUlasan ulasan)' : ''}'
+                                : (jumlahUlasan > 0 ? '$jumlahUlasan ulasan' : 'Talent baru'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: W.emas),
                           ),
                         ],

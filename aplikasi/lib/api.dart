@@ -4,7 +4,7 @@ import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
-const versiAplikasi = '2.8.5';
+const versiAplikasi = '2.8.6';
 
 /// Varian Android (flutter build --flavor asli|uji). Flutter mengisi
 /// FLUTTER_APP_FLAVOR sendiri dari --flavor, jadi alamat server tidak bisa

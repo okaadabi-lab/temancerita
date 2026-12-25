@@ -78,6 +78,7 @@ class _DetailTalentState extends State<DetailTalent> {
     final galeri = data['galeri'] is List ? (data['galeri'] as List).whereType<String>().toList() : const <String>[];
     final rating = (data['rating'] as num?) ?? 0;
     final jumlahUlasan = (data['jumlah_rating'] as num?)?.toInt() ?? 0;
+    final sesiSelesai = (data['order_selesai'] as num?)?.toInt() ?? 0;
     final paket = ((data['paket'] as List?) ?? []).whereType<Map>().map((m) => m.cast<String, dynamic>()).toList();
     /* Server lama mengirim [] (bukan {}) untuk talent tanpa jam aktif. Dulu
        dibaca 'as Map' dan profilnya jadi layar putih (17 Des 2026). */
@@ -177,10 +178,9 @@ class _DetailTalentState extends State<DetailTalent> {
               const SizedBox(height: 12),
               Wrap(spacing: 8, runSpacing: 8, children: [
                 Lencana(online ? '● Online sekarang' : ((data['jadwal_teks'] ?? '').toString().isEmpty ? 'Jadwal menyesuaikan' : '${data['jadwal_teks']}'), warna: online ? W.hijau : W.teks2),
-                Lencana(
-                  jumlahUlasan > 0 ? (rating > 0 ? '★ ${rating.toStringAsFixed(1)} · $jumlahUlasan ulasan' : '$jumlahUlasan ulasan') : 'Talent baru',
-                  warna: W.emas,
-                ),
+                if (jumlahUlasan > 0)
+                  Lencana(rating > 0 ? '★ ${rating.toStringAsFixed(1)} ($jumlahUlasan ulasan)' : '$jumlahUlasan ulasan', warna: W.emas),
+                if (sesiSelesai > 0) Lencana('$sesiSelesai sesi selesai', warna: W.emas) else if (jumlahUlasan == 0) const Lencana('Talent baru', warna: W.emas),
               ]),
               /* Sampai 3 contoh suara (15 Des 2026); server lama hanya 'contoh_suara'. */
               for (final (i, cs) in (data['contoh_suara_daftar'] is List
