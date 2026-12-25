@@ -184,6 +184,7 @@ Terakhir diperbarui: 19 Des 2026 (halaman Standar Keselamatan Anak, rilis Play 1
 - 23 Des 09.22 WIB: email undangan + cara pasang dikirim dari admin@temanceritaa.com ke 27 tester (BCC).
 - 23 Des 11.29 WIB: rilis 17 (2.8.5) terbit di Closed testing - Alpha ("Available to selected testers").
 - 24 Des 19.16 WIB: email info update 2.8.5 + link opt-in dikirim dari admin@temanceritaa.com ke 27 tester (BCC).
+- 25 Des 13.10 WIB: rantyfbry328@gmail.com ditambahkan, daftar tester jadi 29. Email undangan belum dikirim ke dia.
 
 ## 19 Des 2026: Play Console rilis 16 (2.8.4) + Standar Keselamatan Anak
 - AAB 16 (2.8.4) terunggah ke Closed testing - Alpha, nama rilis "16 (2.8.4)", deklarasi foreground service diisi (kamera: youtube 9W_nRrbo35E, mikrofon: youtube QzLNIuKobUw). Status rilis "Ready to release", disimpan, belum dikirim ke review.
