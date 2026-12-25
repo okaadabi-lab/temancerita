@@ -172,8 +172,8 @@ require_once __DIR__ . '/includes/header.php';
                 <div class="profil-baris">
                     <?php if ($verif): ?><span class="profil-lencana"><?= ikon('centang', 'tc-ikon') ?> Terverifikasi</span><?php endif; ?>
                     <?php if (!empty($t['city'])): ?><span><?= ikon('pin', 'tc-ikon') ?> <?= e((string) $t['city']) ?></span><?php endif; ?>
+                    <?php if ($orderSelesai > 0 || (int) $stat['count'] === 0): ?><span class="profil-selesai"><?= e(label_sesi_ulasan($orderSelesai, 0)[0]) ?></span><?php endif; /* jumlah ulasan sudah tampil di bintang */ ?>
                     <?php if ((int) $stat['count'] > 0): ?><span class="profil-bintang">★ <?= e(number_format((float) $stat['average'], 1, ',', '.')) ?> <small>(<?= (int) $stat['count'] ?> ulasan)</small></span><?php endif; ?>
-                    <?php if ($orderSelesai > 0 || (int) $stat['count'] === 0): ?><span class="profil-selesai"><?= e(label_sesi_ulasan($orderSelesai, 0)) ?></span><?php endif; /* jumlah ulasan sudah tampil di bintang */ ?>
                 </div>
 
                 <?php if (trim((string) ($t['bio'] ?? '')) !== ''): ?>

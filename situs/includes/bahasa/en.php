@@ -814,8 +814,6 @@ return [
         '(# ulasan)' => '(# [review|reviews])',
         '# ulasan' => '# [review|reviews]',
         'Talent baru' => 'New talent',
-        '# sesi selesai' => '# completed [session|sessions]',
-        '# sesi selesai (# ulasan)' => '# completed [session|sessions] (# [review|reviews])',
         'Rating # dari #, # ulasan. Lihat ulasan' => 'Rated # out of #, # [review|reviews]. See reviews',
         '# bintang' => '# [star|stars]',
         'Halaman #' => 'Page #',

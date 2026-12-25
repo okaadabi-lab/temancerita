@@ -167,8 +167,8 @@ Terakhir diperbarui: 19 Des 2026 (halaman Standar Keselamatan Anak, rilis Play 1
 - Build Actions #26 (main bbdde4b) sukses: AAB 2.8.1+13 untuk Play. AAB lama 2.8.0 (#24) JANGAN diunggah ke Play.
 
 ## 25 Des 2026: label "sesi selesai (ulasan)" di talent
-- Keputusan Oka (menggantikan "N ulasan" 11 Des): kartu talent tampil "27 sesi selesai (3 ulasan)"; tanpa order dan ulasan = "Talent baru". Profil: ★ rating (N ulasan) + "N sesi selesai". Fungsi `label_sesi_ulasan()` di `includes/orders.php`. Jumlah order JANGAN ditulis sebagai ulasan/review.
-- Terpasang di website asli 25 Des 13.03 WIB (`alat/pasang-asli-sesi-selesai.sh`, cadangan `~/cadangan-asli-20261225-060357.tgz`).
+- Keputusan Oka 25 Des siang (final): kartu talent dua baris, "21 sesi" lalu "2 ulasan" di bawahnya; tanpa keduanya = "Talent baru". Profil: "21 sesi" lalu ★ rating (2 ulasan). "sesi" = order selesai. Fungsi `label_sesi_ulasan()` di `includes/orders.php`. Jumlah order JANGAN ditulis sebagai ulasan/review.
+- Terpasang di website asli 25 Des 13.03 WIB (`alat/pasang-asli-sesi-selesai.sh`, lalu `alat/pasang-asli-sesi-2baris.sh`, cadangan pertama `~/cadangan-asli-20261225-060357.tgz`).
 - Aplikasi: kode sama sudah di `main` sebagai 2.8.6+18, BELUM diunggah ke Play. Gabungkan dengan perbaikan dari masukan tester.
 
 ## 23 Des 2026 siang: notifikasi tidak pernah terdaftar + login sosial di versi Play
@@ -184,7 +184,7 @@ Terakhir diperbarui: 19 Des 2026 (halaman Standar Keselamatan Anak, rilis Play 1
 - 23 Des 09.22 WIB: email undangan + cara pasang dikirim dari admin@temanceritaa.com ke 27 tester (BCC).
 - 23 Des 11.29 WIB: rilis 17 (2.8.5) terbit di Closed testing - Alpha ("Available to selected testers").
 - 24 Des 19.16 WIB: email info update 2.8.5 + link opt-in dikirim dari admin@temanceritaa.com ke 27 tester (BCC).
-- 25 Des 13.10 WIB: rantyfbry328@gmail.com ditambahkan, daftar tester jadi 29. Email undangan belum dikirim ke dia.
+- 25 Des 13.10 WIB: rantyfbry328@gmail.com ditambahkan, daftar tester jadi 29. Email undangan dikirim 13.20 WIB.
 
 ## 19 Des 2026: Play Console rilis 16 (2.8.4) + Standar Keselamatan Anak
 - AAB 16 (2.8.4) terunggah ke Closed testing - Alpha, nama rilis "16 (2.8.4)", deklarasi foreground service diisi (kamera: youtube 9W_nRrbo35E, mikrofon: youtube QzLNIuKobUw). Status rilis "Ready to release", disimpan, belum dikirim ke review.

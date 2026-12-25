@@ -440,8 +440,8 @@ email_outbox_latar(temancerita_db(), 2);
                         <div class="kf-bawah">
                             <h3><span class="talent-nama"><?= e($t['name']) ?></span><span class="kf-umur">, <?= (int) $t['age'] ?></span><?php if ($k['verif']): ?><span class="kf-verif" title="Terverifikasi KTP" aria-label="Terverifikasi KTP"><?= ikon_pakai('centang') ?></span><?php endif; ?></h3>
                             <div class="kf-kota"><?= ikon_pakai('pin', 'tc-ikon tc-ikon-sisip') ?><?= e($t['city']) ?></div>
-                            <?php /* 25 Des 2026: "27 sesi selesai (3 ulasan)" (keputusan oka, menggantikan "N ulasan" 11 Des). */ ?>
-                            <div class="kf-selesai"><?= e(label_sesi_ulasan((int) ($jumlahSelesai[$id] ?? 0), (int) $stats['count'])) ?></div>
+                            <?php /* 25 Des 2026: "21 sesi" lalu "2 ulasan" di bawahnya (keputusan oka). */ ?>
+                            <div class="kf-selesai"><?php foreach (label_sesi_ulasan((int) ($jumlahSelesai[$id] ?? 0), (int) $stats['count']) as $barisLabel): ?><div><?= e($barisLabel) ?></div><?php endforeach; ?></div>
                         </div>
                     </div>
                     <div class="kf-kaki">

@@ -178,9 +178,9 @@ class _DetailTalentState extends State<DetailTalent> {
               const SizedBox(height: 12),
               Wrap(spacing: 8, runSpacing: 8, children: [
                 Lencana(online ? '● Online sekarang' : ((data['jadwal_teks'] ?? '').toString().isEmpty ? 'Jadwal menyesuaikan' : '${data['jadwal_teks']}'), warna: online ? W.hijau : W.teks2),
+                if (sesiSelesai > 0) Lencana('$sesiSelesai sesi', warna: W.emas) else if (jumlahUlasan == 0) const Lencana('Talent baru', warna: W.emas),
                 if (jumlahUlasan > 0)
                   Lencana(rating > 0 ? '★ ${rating.toStringAsFixed(1)} ($jumlahUlasan ulasan)' : '$jumlahUlasan ulasan', warna: W.emas),
-                if (sesiSelesai > 0) Lencana('$sesiSelesai sesi selesai', warna: W.emas) else if (jumlahUlasan == 0) const Lencana('Talent baru', warna: W.emas),
               ]),
               /* Sampai 3 contoh suara (15 Des 2026); server lama hanya 'contoh_suara'. */
               for (final (i, cs) in (data['contoh_suara_daftar'] is List

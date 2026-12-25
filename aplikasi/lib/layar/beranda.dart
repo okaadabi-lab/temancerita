@@ -652,11 +652,11 @@ class KartuTalent extends StatelessWidget {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            sesiSelesai > 0
-                                ? '$sesiSelesai sesi selesai${jumlahUlasan > 0 ? ' ($jumlahUlasan ulasan)' : ''}'
-                                : (jumlahUlasan > 0 ? '$jumlahUlasan ulasan' : 'Talent baru'),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                            [
+                              if (sesiSelesai > 0) '$sesiSelesai sesi',
+                              if (jumlahUlasan > 0) '$jumlahUlasan ulasan',
+                              if (sesiSelesai == 0 && jumlahUlasan == 0) 'Talent baru',
+                            ].join('\n'),
                             style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: W.emas),
                           ),
                         ],

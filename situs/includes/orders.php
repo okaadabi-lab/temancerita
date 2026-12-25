@@ -738,17 +738,18 @@ function get_talent_rating_stats(PDO $pdo, int $talentId): array
 }
 
 /**
- * Label di kartu dan profil talent (25 Des 2026, keputusan oka):
- * "27 sesi selesai (3 ulasan)". Jumlah order dan jumlah ulasan sengaja
- * ditulis terpisah, jangan pernah menulis jumlah order sebagai ulasan.
+ * Label di kartu talent (25 Des 2026, keputusan oka), satu isi per baris:
+ * "21 sesi" lalu "2 ulasan" di bawahnya. "sesi" = jumlah order selesai.
+ * Jumlah order jangan pernah ditulis sebagai ulasan.
+ *
+ * @return string[]
  */
-function label_sesi_ulasan(int $selesai, int $ulasan): string
+function label_sesi_ulasan(int $selesai, int $ulasan): array
 {
-    if ($selesai > 0) {
-        return number_format($selesai, 0, ',', '.') . ' sesi selesai'
-            . ($ulasan > 0 ? ' (' . number_format($ulasan, 0, ',', '.') . ' ulasan)' : '');
-    }
-    return $ulasan > 0 ? number_format($ulasan, 0, ',', '.') . ' ulasan' : 'Talent baru';
+    $baris = [];
+    if ($selesai > 0) { $baris[] = number_format($selesai, 0, ',', '.') . ' sesi'; }
+    if ($ulasan > 0)  { $baris[] = number_format($ulasan, 0, ',', '.') . ' ulasan'; }
+    return $baris ?: ['Talent baru'];
 }
 
 /** Ambil rating stats untuk banyak talent sekaligus (hindari N+1 query di listing). */
