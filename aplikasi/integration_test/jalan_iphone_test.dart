@@ -34,7 +34,7 @@ void main() {
     await t.tap(lewati);
     await tunggu(3);
 
-    expect(find.text('Nadira'), findsWidgets);
+    expect(find.text('Nadira, 24'), findsWidgets);
     expect(find.text('Perempuan'), findsNothing);
     await potret('2-beranda');
 
@@ -47,7 +47,7 @@ void main() {
     await t.tap(find.text('Filter'));
     await tunggu(1);
 
-    await t.tap(find.text('Nadira').first);
+    await t.tap(find.text('Nadira, 24').first);
     await tunggu(3);
     await potret('4-profil');
     await t.tap(find.byIcon(Icons.arrow_back_rounded).first);
