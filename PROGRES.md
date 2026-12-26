@@ -173,6 +173,14 @@ Terakhir diperbarui: 26 Des 2026 (asal order + SEO); sebelumnya 19 Des 2026 (hal
 - Terpasang di website asli 15 Des (cadangan `~/cadangan-asli-20261215-100901.tgz`). Cek: `POST /api/dompet/isi` dengan `X-TC-Toko: play` → 403 `tidak_tersedia`; tanpa header tetap normal. `/api/info` 200.
 - Build Actions #26 (main bbdde4b) sukses: AAB 2.8.1+13 untuk Play. AAB lama 2.8.0 (#24) JANGAN diunggah ke Play.
 
+## 27 Des 2026: aplikasi iPhone (branch `ios-app-store`, BELUM di main, BELUM di server)
+- Satu kode Flutter yang sama, dibangun dengan `--dart-define=TOKO=appstore`. Bundle ID `com.temanceritaa.app`, iPhone saja, iOS 15+. Sebelum build: `bash ios/siapkan.sh` (membuang SDK Facebook; perubahannya jangan di-commit).
+- Isi versi iPhone: hanya Voice Call dan Sleep Call (daftar izin `API_LAYANAN_APPSTORE` di `includes/toko.php`), beranda berupa daftar suara dan topik (tanpa filter gender/umur), masuk Apple/email, nomor WhatsApp tidak diminta, saldo lewat In-App Purchase, tanpa QRIS.
+- Server: `includes/apple.php` (masuk Apple, verifikasi transaksi StoreKit 2, refund lewat `POST /api/apple/notifikasi`), `POST /api/dompet/apple`, token push `ios:`. Semua mati sampai `apple_masuk_aktif` / `apple_beli_aktif` = 1 di app_settings. Akun demo untuk Apple harus ada di `apple_akun_uji`, karena pembelian Sandbox ditolak untuk akun lain.
+- Produk: saldo_25rb, saldo_50rb, saldo_100rb, saldo_250rb, saldo_500rb (Consumable). Harga jual diatur di App Store Connect.
+- Tes: `php tests/uji-apple.php` 44 lulus. Workflow `build-ios.yml`: build iPhone tanpa tanda tangan + 7 layar di simulator dengan server contoh, lulus.
+- BELUM: akun Apple Developer, Firebase iOS + kunci APNs, Client ID Google iOS, tanda tangan dan unggah, panggilan masuk layar penuh (CallKit; sekarang notifikasi bersuara), pencabutan token Apple saat hapus akun, S&K dan Kebijakan Privasi bagian Apple, uji telepon dan pembelian di iPhone asli.
+
 ## 25 Des 2026: riset App Store (belum dikerjakan, menunggu keputusan Oka)
 - Acuan: Larut SleepCall iOS (id6838825950), rilis 25 Nov 2026, v1.0, penjual akun pribadi. Saldo lewat In-App Purchase dengan harga naik ±30% (Saldo 10rb = Rp13 ribu), rating 18+, login Apple/Google, hanya 3 layanan suara. "Teman Spesial" ada di Android mereka tapi tidak di iOS.
 - Usulan untuk TemanCerita iOS: hanya layanan suara, sembunyikan Pacar Virtual/Rental/Test Kesetiaan, saldo lewat IAP, Sign in with Apple, tanpa Facebook. Kerjakan setelah lolos Play.
