@@ -1,12 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:temancerita/api.dart';
 import 'package:temancerita/main.dart' as aplikasi;
 
 /// Menjalankan aplikasi di simulator iPhone dengan server contoh
-/// (ios/uji/server_contoh.py) dan berhenti sebentar di tiap layar. Workflow
-/// build-ios.yml memotret layarnya saat baris "LAYAR:nama" muncul.
+/// (ios/uji/server_contoh.py) dan meminta server itu memotret tiap layar.
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
@@ -22,9 +22,8 @@ void main() {
 
     Future<void> potret(String nama) async {
       await tunggu(1.5);
-      // ignore: avoid_print
-      print('LAYAR:$nama');
-      await tunggu(5);
+      /* Server contoh memotret simulator, lalu baru menjawab. */
+      await http.get(Uri.parse('$situs/potret/$nama'));
     }
 
     await aplikasi.main();

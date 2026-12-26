@@ -65,15 +65,13 @@ jobs:
 
       - name: Coba di simulator iPhone
         run: |
-          set -o pipefail
-          python3 ios/uji/server_contoh.py > /tmp/server.log 2>&1 &
           UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];l=[x for k in sorted(d) if 'iOS' in k for x in d[k] if 'iPhone' in x['name']];p=[x for x in l if 'Pro Max' in x['name']] or l;print(p[-1]['udid'])")
+          export UDID
           xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b
           mkdir -p /tmp/layar
-          flutter test integration_test/jalan_iphone_test.dart -d "$UDID" --dart-define=TOKO=appstore --dart-define=SERVER_CONTOH=http://127.0.0.1:8099 2>&1 | while IFS= read -r B; do
-            echo "$B"
-            case "$B" in *LAYAR:*) N=${B##*LAYAR:}; sleep 1; xcrun simctl io "$UDID" screenshot "/tmp/layar/$N.png" >/dev/null 2>&1 || true ;; esac
-          done
+          python3 ios/uji/server_contoh.py > /tmp/server.log 2>&1 &
+          flutter test integration_test/jalan_iphone_test.dart -d "$UDID" --dart-define=TOKO=appstore --dart-define=SERVER_CONTOH=http://127.0.0.1:8099
+          [ "$(ls /tmp/layar/*.png | wc -l)" -ge 7 ] || { echo "::error::Potret layar tidak lengkap"; exit 1; }
 
       - name: Catatan server contoh
         if: always()

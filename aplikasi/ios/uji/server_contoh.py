@@ -4,6 +4,9 @@ Semua nama dan isi di sini rekaan. Tidak ada data pengguna asli dan tidak ada
 sambungan ke server TemanCerita. Jalankan: python3 ios/uji/server_contoh.py
 """
 import json
+import os
+import re
+import subprocess
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse
 
@@ -48,6 +51,11 @@ class Jawab(BaseHTTPRequestHandler):
         self.wfile.write(b)
 
     def do_GET(self):
+        if self.path.startswith('/potret/'):
+            nama = re.sub(r'[^a-z0-9-]', '', self.path.rsplit('/', 1)[1])
+            r = subprocess.run(['xcrun', 'simctl', 'io', os.environ.get('UDID', 'booted'), 'screenshot', f'/tmp/layar/{nama}.png'], capture_output=True, text=True)
+            print('POTRET', nama, r.returncode, flush=True)
+            return self._kirim({})
         toko = self.headers.get('X-TC-Toko')
         j = urlparse(self.path).path.removeprefix('/api/')
         print('GET', j, 'toko=%s' % toko, flush=True)
