@@ -27,9 +27,14 @@ void main() {
       backgroundColor: W.latar,
       body: SafeArea(
         child: ListView(padding: const EdgeInsets.all(16), children: [
-          const KartuTeman(t: talent),
-          const SizedBox(height: 12),
-          KartuTeman(t: {...talent, 'id': 2, 'nama': 'Salsa dengan nama yang panjang sekali', 'online': false, 'jadwal_teks': 'Sen-Jum 20.00-02.00', 'contoh_suara': null, 'order_selesai': 0, 'jumlah_rating': 0, 'rating': 0, 'terverifikasi': false}),
+          SizedBox(
+            height: 300,
+            child: Row(children: [
+              const Expanded(child: KartuTalent(t: talent)),
+              const SizedBox(width: 12),
+              Expanded(child: KartuTalent(t: {...talent, 'id': 2, 'nama': 'Salsa dengan nama yang panjang sekali', 'online': false, 'jadwal_teks': 'Sen-Jum 20.00-02.00', 'order_selesai': 0, 'jumlah_rating': 0, 'rating': 0, 'terverifikasi': false})),
+            ]),
+          ),
           const SizedBox(height: 24),
           IsiApple(
             info: const {'akun': 'x', 'produk': []},

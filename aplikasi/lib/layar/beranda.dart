@@ -12,7 +12,6 @@ import '../sesi.dart';
 import '../tema.dart';
 import 'mood.dart';
 import 'baris_talent.dart';
-import 'contoh_suara.dart';
 import 'talent.dart';
 
 /// Beranda customer: cari dan pilih talent. Hanya yang penting: sapaan
@@ -442,7 +441,7 @@ class _BerandaState extends State<Beranda> {
                             style: const TextStyle(color: W.teks2, fontSize: 14.5, fontWeight: FontWeight.w600),
                           ),
                           const SizedBox(height: 2),
-                          const Text(tokoApple ? 'Mau cerita apa malam ini?' : 'Mau ditemani siapa?', style: judul),
+                          const Text('Mau ditemani siapa?', style: judul),
                         ],
                       ),
                     ),
@@ -550,15 +549,6 @@ class _BerandaState extends State<Beranda> {
                 hasScrollBody: false,
                 child: Kosong(judulnya: 'Belum ada yang cocok', isi: 'Coba kata kunci atau saringan lain.'),
               )
-            else if (tokoApple)
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-                sliver: SliverList.separated(
-                  itemCount: _daftar.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 12),
-                  itemBuilder: (_, n) => KartuTeman(t: _daftar[n]),
-                ),
-              )
             else
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
@@ -574,83 +564,6 @@ class _BerandaState extends State<Beranda> {
               ),
             if (_memuat) const SliverToBoxAdapter(child: Memuat()),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Kartu talent versi App Store: suara dan topik obrolan di depan, foto kecil.
-class KartuTeman extends StatelessWidget {
-  const KartuTeman({super.key, required this.t});
-  final Map<String, dynamic> t;
-
-  @override
-  Widget build(BuildContext context) {
-    final online = t['online'] == true;
-    final rating = (t['rating'] as num?) ?? 0;
-    final ulasan = (t['jumlah_rating'] as num?)?.toInt() ?? 0;
-    final sesi = (t['order_selesai'] as num?)?.toInt() ?? 0;
-    final jadwal = (t['jadwal_teks'] ?? '').toString().split(', ').first;
-    final topik = '${t['hobi'] ?? ''}'.trim().isNotEmpty ? '${t['hobi']}'.trim() : '${t['minat'] ?? ''}'.trim();
-    final suara = t['contoh_suara'];
-    return Material(
-      color: W.permukaan,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: const BorderSide(color: W.garis)),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        splashColor: W.aksen.withValues(alpha: .18),
-        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => DetailTalent(id: (t['id'] as num).toInt(), awal: t))),
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              Hero(
-                tag: 'foto-${t['id']}',
-                child: ClipOval(
-                  child: t['foto'] == null
-                      ? Avatar(nama: '${t['nama']}', ukuran: 56)
-                      : CachedNetworkImage(imageUrl: '${t['foto']}', width: 56, height: 56, fit: BoxFit.cover, memCacheWidth: 200, placeholder: (_, _) => Container(color: W.permukaan2)),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Row(children: [
-                    Flexible(
-                      child: Text('${t['nama']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontFamily: 'DMSerif', fontSize: 18)),
-                    ),
-                    if (t['terverifikasi'] == true) const Padding(padding: EdgeInsets.only(left: 4), child: Icon(Icons.verified_rounded, size: 16, color: W.aksen)),
-                  ]),
-                  const SizedBox(height: 2),
-                  Text(
-                    [if (sesi > 0) '$sesi sesi', if (ulasan > 0) '${rating > 0 ? '★ ${rating.toStringAsFixed(1)} · ' : ''}$ulasan ulasan', if (sesi == 0 && ulasan == 0) 'Talent baru'].join(' · '),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: W.emas),
-                  ),
-                ]),
-              ),
-              const SizedBox(width: 8),
-              if (online) const _Pil(teks: 'Online', titik: W.hijau) else if (jadwal.isNotEmpty) ConstrainedBox(constraints: const BoxConstraints(maxWidth: 120), child: _Pil(teks: jadwal)),
-            ]),
-            if (topik.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              Text('Suka ngobrolin $topik', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: W.teks2, height: 1.45)),
-            ],
-            if (suara is Map) ...[
-              const SizedBox(height: 10),
-              TombolContohSuara(talentId: (t['id'] as num).toInt(), data: suara, judul: 'Dengarkan suaranya'),
-            ],
-            const SizedBox(height: 12),
-            Row(children: [
-              Expanded(
-                child: Text('Mulai ${t['tarif_mulai_teks']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800)),
-              ),
-              const Text('Lihat profil', style: TextStyle(color: W.aksen, fontWeight: FontWeight.w800, fontSize: 13)),
-              const Icon(Icons.chevron_right_rounded, size: 18, color: W.aksen),
-            ]),
-          ]),
         ),
       ),
     );
