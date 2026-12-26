@@ -29,6 +29,7 @@ class InfoServer {
 
   String get googleClient => '${_data?['google_client'] ?? ''}';
   bool get facebook => _data?['facebook'] == true;
+  bool get apple => _data?['apple'] == true;
 }
 
 /// Bandingkan dua versi a.b.c. Negatif kalau a < b.

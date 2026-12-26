@@ -1,5 +1,4 @@
 import 'package:flutter/gestures.dart';
-import 'package:flutter_facebook_auth/flutter_facebook_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -7,14 +6,15 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../api.dart';
 import '../komponen.dart';
+import '../masuk_apple.dart';
+import '../masuk_facebook.dart';
 import '../penjaga.dart';
 import '../sesi.dart';
 import '../tema.dart';
 import 'nomor_wa.dart';
 
-/// App ID Facebook ditanam saat build (--dart-define=FB_APP_ID, dari GitHub).
-/// Kosong berarti SDK Facebook tidak aktif di build ini: tombolnya disembunyikan.
-const _fbDiBuild = String.fromEnvironment('FB_APP_ID') != '';
+/// Client ID Google untuk iPhone. Kosong: tombol Google disembunyikan di iPhone.
+const _googleIphone = String.fromEnvironment('GOOGLE_IOS_CLIENT');
 
 class LayarMasuk extends StatefulWidget {
   const LayarMasuk({super.key, this.alasan});
@@ -29,8 +29,8 @@ class _LayarMasukState extends State<LayarMasuk> {
   bool sibuk = false, lihat = false;
   /// Centang 18+ dan setuju S&K + Kebijakan Privasi (15 Des 2026).
   bool setuju = false;
-  String? sibukSosial; // google | facebook
-  bool adaGoogle = false, adaFacebook = false;
+  String? sibukSosial; // google | facebook | apple
+  bool adaGoogle = false, adaFacebook = false, adaApple = false;
   final nama = TextEditingController(), email = TextEditingController(), hp = TextEditingController(), sandi = TextEditingController();
 
   @override
@@ -39,8 +39,9 @@ class _LayarMasukState extends State<LayarMasuk> {
     InfoServer.i.muat().then((_) {
       if (!mounted) return;
       setState(() {
-        adaGoogle = InfoServer.i.googleClient.isNotEmpty;
-        adaFacebook = _fbDiBuild && InfoServer.i.facebook;
+        adaGoogle = InfoServer.i.googleClient.isNotEmpty && (!tokoApple || _googleIphone.isNotEmpty);
+        adaFacebook = facebookDiBuild && InfoServer.i.facebook;
+        adaApple = tokoApple && InfoServer.i.apple;
       });
     }, onError: (_) {});
   }
@@ -78,7 +79,7 @@ class _LayarMasukState extends State<LayarMasuk> {
   Future<String?> _tokenGoogle() async {
     final g = GoogleSignIn.instance;
     if (!_googleSiap) {
-      await g.initialize(serverClientId: InfoServer.i.googleClient);
+      await g.initialize(clientId: tokoApple ? _googleIphone : null, serverClientId: InfoServer.i.googleClient);
       _googleSiap = true;
     }
     try {
@@ -96,40 +97,24 @@ class _LayarMasukState extends State<LayarMasuk> {
     }
   }
 
-  /// Ambil access token Facebook. Null kalau dibatalkan.
-  Future<String?> _tokenFacebook() async {
-    final r = await FacebookAuth.instance.login(permissions: const ['email', 'public_profile']);
-    try {
-      if (r.status == LoginStatus.cancelled) return null;
-      if (r.status != LoginStatus.success || r.accessToken == null) {
-        throw ApiGalat('Facebook menolak permintaan masuk. ${r.message ?? ''}'.trim());
-      }
-      return r.accessToken!.tokenString;
-    } finally {
-      /* Server menyimpan sambungannya; sesi Facebook di HP tidak dibutuhkan lagi. */
-      if (r.status == LoginStatus.success) {
-        try {
-          await FacebookAuth.instance.logOut();
-        } catch (_) {}
-      }
-    }
-  }
-
   Future<void> _sosial(String penyedia) async {
     if (sibuk || sibukSosial != null) return;
     setState(() => sibukSosial = penyedia);
     try {
-      final token = penyedia == 'google' ? await _tokenGoogle() : await _tokenFacebook();
+      HasilApple? apple;
+      if (penyedia == 'apple') apple = await masukApple();
+      final token = switch (penyedia) { 'google' => await _tokenGoogle(), 'apple' => apple?.token, _ => await tokenFacebook() };
+      final tambahan = {if (apple != null) 'nonce': apple.nonce, if (apple != null) 'nama': apple.nama};
       if (token == null || token.isEmpty || !mounted) return;
       final s = context.read<Sesi>();
       Map<String, dynamic> d;
       try {
-        d = await s.masukSosial(penyedia, token, sebagai, setuju: daftar && setuju);
+        d = await s.masukSosial(penyedia, token, sebagai, setuju: daftar && setuju, tambahan: tambahan);
       } on ApiGalat catch (e) {
         if (e.kode != 'perlu_setuju' || !mounted) rethrow;
         /* Akun baru: minta persetujuan dulu, lalu kirim ulang token yang sama. */
         if (!await _mintaSetuju() || !mounted) return;
-        d = await s.masukSosial(penyedia, token, sebagai, setuju: true);
+        d = await s.masukSosial(penyedia, token, sebagai, setuju: true, tambahan: tambahan);
       }
       if (!mounted) return;
       if (d['perlu_hp'] == true) await mintaNomorWa(context);
@@ -183,7 +168,7 @@ class _LayarMasukState extends State<LayarMasuk> {
 
   @override
   Widget build(BuildContext context) {
-    final adaSosial = adaGoogle || adaFacebook;
+    final adaSosial = adaGoogle || adaFacebook || adaApple;
     return Scaffold(
       appBar: AppBar(),
       body: SafeArea(
@@ -207,6 +192,10 @@ class _LayarMasukState extends State<LayarMasuk> {
             ),
           if (!daftar) const SizedBox(height: 16),
           if (adaSosial) ...[
+            if (adaApple) ...[
+              _tombolSosial(penyedia: 'apple', label: 'Lanjutkan dengan Apple', ikon: const Icon(Icons.apple_rounded, size: 24)),
+              if (adaGoogle || adaFacebook) const SizedBox(height: 10),
+            ],
             if (adaGoogle) _tombolSosial(penyedia: 'google', label: 'Lanjutkan dengan Google', ikon: const _IkonGoogle()),
             if (adaGoogle && adaFacebook) const SizedBox(height: 10),
             if (adaFacebook)
@@ -223,8 +212,11 @@ class _LayarMasukState extends State<LayarMasuk> {
           if (daftar) ...[
             TextField(controller: nama, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Nama panggilan')),
             const SizedBox(height: 12),
-            TextField(controller: hp, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Nomor WhatsApp', hintText: '08xxxxxxxxxx')),
-            const SizedBox(height: 12),
+            /* App Store: data yang tidak wajib untuk memakai aplikasi tidak diminta. */
+            if (!tokoApple) ...[
+              TextField(controller: hp, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Nomor WhatsApp', hintText: '08xxxxxxxxxx')),
+              const SizedBox(height: 12),
+            ],
           ],
           TextField(controller: email, keyboardType: TextInputType.emailAddress, autofillHints: const [AutofillHints.email], decoration: const InputDecoration(labelText: 'Email')),
           const SizedBox(height: 12),

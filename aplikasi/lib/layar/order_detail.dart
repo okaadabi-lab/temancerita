@@ -296,7 +296,10 @@ class _DetailPesananState extends State<DetailPesanan> {
                     FilledButton(onPressed: sibuk ? null : () => _saldo('bayar'), child: Text('Bayar pakai saldo · ${rupiah(total)}'))
                   else
                     Text(
-                      bayar['cara_lain'] == false ? 'Saldo kamu belum cukup untuk pesanan ini.' : 'Saldo belum cukup. Isi saldo dari menu Akun, isi Rp100.000 ke atas dapat bonus 5%.',
+                      tokoApple
+                          ? 'Saldo kamu belum cukup. Isi dulu dari menu Akun → Dompet Saldo.'
+                          : bayar['cara_lain'] == false
+                          ? 'Saldo kamu belum cukup untuk pesanan ini.' : 'Saldo belum cukup. Isi saldo dari menu Akun, isi Rp100.000 ke atas dapat bonus 5%.',
                       style: const TextStyle(color: W.redup, fontSize: 13),
                     ),
                 ]),

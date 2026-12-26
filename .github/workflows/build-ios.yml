@@ -1,0 +1,88 @@
+# Build aplikasi iPhone TemanCerita (27 Des 2026).
+#
+# Sekarang: memastikan aplikasinya bisa dibangun untuk iPhone, lalu mencobanya
+# di simulator dengan server contoh (data rekaan) dan memotret tiap layar.
+# Belum menandatangani dan belum mengunggah ke App Store: itu butuh akun Apple
+# Developer. Setelah akunnya ada, langkah "ipa" ditambahkan di sini.
+name: Build aplikasi iPhone
+
+on:
+  push:
+    branches: [ios-app-store]
+    paths:
+      - 'aplikasi/**'
+      - '.github/workflows/build-ios.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: build-ios-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  iphone:
+    runs-on: macos-26
+    timeout-minutes: 75
+    defaults:
+      run:
+        working-directory: aplikasi
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.2'
+          channel: stable
+          cache: true
+
+      - name: Versi Xcode
+        run: xcodebuild -version && xcrun simctl list runtimes | grep iOS
+
+      - name: Siapkan versi iPhone (tanpa SDK Facebook)
+        run: bash ios/siapkan.sh
+
+      - name: Periksa kode
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+
+      - name: Build untuk iPhone (tanpa tanda tangan)
+        run: |
+          set -o pipefail
+          flutter build ios --release --no-codesign --dart-define=TOKO=appstore 2>&1 | tee /tmp/build.log | tail -60
+
+      - name: Periksa isi aplikasi
+        run: |
+          APP=build/ios/iphoneos/Runner.app
+          BACA() { /usr/libexec/PlistBuddy -c "Print :$1" "$APP/Info.plist"; }
+          [ "$(BACA CFBundleIdentifier)" = com.temanceritaa.app ] || { echo "::error::Bundle ID salah"; exit 1; }
+          [ "$(BACA CFBundleDisplayName)" = TemanCerita ] || { echo "::error::Nama aplikasi salah"; exit 1; }
+          for K in NSMicrophoneUsageDescription NSCameraUsageDescription NSPhotoLibraryUsageDescription; do BACA $K; done
+          for B in dering.caf PrivacyInfo.xcprivacy Assets.car; do [ -e "$APP/$B" ] || { echo "::error::$B tidak ikut di aplikasi"; exit 1; }; done
+          if ls "$APP/Frameworks" | grep -iE "^FB|facebook"; then echo "::error::SDK Facebook masih ikut"; exit 1; fi
+          if strings "$APP/Frameworks/App.framework/App" | grep -q "127.0.0.1:8099"; then echo "::error::Alamat server contoh ada di build rilis"; exit 1; fi
+          ls "$APP/Frameworks"; du -sh "$APP"
+
+      - name: Coba di simulator iPhone
+        run: |
+          set -o pipefail
+          python3 ios/uji/server_contoh.py > /tmp/server.log 2>&1 &
+          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];l=[x for k in sorted(d) if 'iOS' in k for x in d[k] if 'iPhone' in x['name']];p=[x for x in l if 'Pro Max' in x['name']] or l;print(p[-1]['udid'])")
+          xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b
+          mkdir -p /tmp/layar
+          flutter test integration_test/jalan_iphone_test.dart -d "$UDID" --dart-define=TOKO=appstore --dart-define=SERVER_CONTOH=http://127.0.0.1:8099 2>&1 | while IFS= read -r B; do
+            echo "$B"
+            case "$B" in *LAYAR:*) N=${B##*LAYAR:}; sleep 1; xcrun simctl io "$UDID" screenshot "/tmp/layar/$N.png" >/dev/null 2>&1 || true ;; esac
+          done
+
+      - name: Catatan server contoh
+        if: always()
+        run: cat /tmp/server.log || true; grep -n "error:" /tmp/build.log | head -20 || true
+
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: layar-iphone-${{ github.sha }}
+          path: /tmp/layar/*.png
+          retention-days: 14
+          if-no-files-found: ignore

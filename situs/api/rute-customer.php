@@ -105,7 +105,14 @@ function cust_kartu_talent(array $t, array $rating, array $tarifKhusus = []): ar
            'average'. Dulu dibaca 'avg', jadi rating selalu tampil 0. */
         'rating'        => round((float) ($r['average'] ?? $r['avg'] ?? 0), 1),
         'jumlah_rating' => (int) ($r['count'] ?? 0),
-    ];
+    ]
+    /* Kartu di versi App Store menonjolkan suara dan topik obrolan. Hanya
+       ditambahkan di sana: rute detail menulis `$kartu + [...]`, jadi kunci
+       yang sudah ada di kartu akan mengalahkan isi detailnya. */
+    + (api_toko_appstore() ? [
+        'hobi'         => (string) ($t['hobbies'] ?? ''),
+        'contoh_suara' => cust_contoh_suara(api_db(), (int) $t['id']),
+    ] : []);
 }
 
 /**

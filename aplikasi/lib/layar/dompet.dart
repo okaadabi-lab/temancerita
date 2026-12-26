@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../api.dart';
+import '../beli_apple.dart';
 import '../komponen.dart';
 import '../tema.dart';
 import 'order_detail.dart';
@@ -115,7 +116,9 @@ class _LayarDompetState extends State<LayarDompet> {
       ),
       const SizedBox(height: 18),
       /* Versi Play (15 Des 2026): isi saldo tidak tersedia di aplikasi. */
-      if (x['isi_tersedia'] == false)
+      if (tokoApple && x['apple'] is Map && (x['apple'] as Map)['aktif'] == true)
+        IsiApple(info: (x['apple'] as Map).cast<String, dynamic>(), masuk: (b) => setState(() => d = b))
+      else if (x['isi_tersedia'] == false)
         const SizedBox.shrink()
       else if (topup != null)
         ..._topupTerbuka(topup, x)
@@ -241,5 +244,116 @@ class _LayarDompetState extends State<LayarDompet> {
       const SizedBox(height: 8),
       TextButton(onPressed: sibuk ? null : () => _jalan(() => Api.i.post('dompet/isi/$id/batal')), child: const Text('Batalkan isi saldo')),
     ];
+  }
+}
+
+/// Isi saldo lewat App Store. Harga selalu diambil dari Apple, karena bisa
+/// berbeda dari nominal saldonya dan mengikuti negara akun pembeli.
+class IsiApple extends StatefulWidget {
+  const IsiApple({super.key, required this.info, required this.masuk, this.muat});
+  final Map<String, dynamic> info;
+  final ValueChanged<Map<String, dynamic>> masuk;
+
+  /// Pengganti sumber paket, hanya untuk uji tampilan.
+  final Future<List<PaketSaldo>> Function()? muat;
+  @override
+  State<IsiApple> createState() => _IsiAppleState();
+}
+
+class _IsiAppleState extends State<IsiApple> {
+  List<PaketSaldo>? paket;
+  PaketSaldo? pilih;
+  Object? galat;
+
+  @override
+  void initState() {
+    super.initState();
+    BeliApple.i.saatMasuk = (d) {
+      if (!mounted) return;
+      widget.masuk(d);
+      kabar(context, 'Saldo sudah masuk.');
+    };
+    BeliApple.i.saatPesan = (p) => mounted ? kabar(context, p) : null;
+    _muat();
+  }
+
+  @override
+  void dispose() {
+    BeliApple.i.saatMasuk = null;
+    BeliApple.i.saatPesan = null;
+    super.dispose();
+  }
+
+  Future<void> _muat() async {
+    setState(() => galat = null);
+    try {
+      final daftar = ((widget.info['produk'] as List?) ?? []).cast<Map<String, dynamic>>();
+      final p = await (widget.muat?.call() ?? BeliApple.i.paket(daftar));
+      if (mounted) setState(() => paket = p);
+    } catch (e) {
+      if (mounted) setState(() => galat = e);
+    }
+  }
+
+  Future<void> _beli() async {
+    try {
+      await BeliApple.i.beli(pilih!, '${widget.info['akun']}');
+    } catch (e) {
+      if (mounted) kabar(context, e);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = paket;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      const Text('Isi saldo', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+      const SizedBox(height: 4),
+      const Text('Dibayar lewat akun Apple kamu. Saldo langsung masuk dan tidak punya masa berlaku.', style: subjudul),
+      const SizedBox(height: 12),
+      if (galat != null || (l != null && l.isEmpty))
+        Kartu(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            const Text('Pilihan isi saldo belum bisa dimuat dari App Store.', style: TextStyle(color: W.teks2)),
+            const SizedBox(height: 10),
+            OutlinedButton(onPressed: _muat, child: const Text('Coba lagi')),
+          ]),
+        )
+      else if (l == null)
+        const Padding(padding: EdgeInsets.symmetric(vertical: 24), child: Center(child: CircularProgressIndicator()))
+      else ...[
+        for (final p in l)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Material(
+              color: pilih == p ? Colors.white : W.permukaan,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: BorderSide(color: pilih == p ? Colors.white : W.garis)),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: () => setState(() => pilih = p),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+                  child: Row(children: [
+                    Expanded(
+                      child: Text('Saldo ${rupiah(p.saldo)}', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: pilih == p ? W.navy : W.teks)),
+                    ),
+                    Text(p.produk.price, style: TextStyle(fontWeight: FontWeight.w700, color: pilih == p ? W.navy : W.aksen)),
+                  ]),
+                ),
+              ),
+            ),
+          ),
+        const SizedBox(height: 6),
+        ValueListenableBuilder(
+          valueListenable: BeliApple.i.sibuk,
+          builder: (_, sibuk, _) => FilledButton(
+            onPressed: pilih == null || sibuk ? null : _beli,
+            child: sibuk
+                ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: W.navy))
+                : Text(pilih == null ? 'Pilih nominal' : 'Beli · ${pilih!.produk.price}'),
+          ),
+        ),
+      ],
+    ]);
   }
 }

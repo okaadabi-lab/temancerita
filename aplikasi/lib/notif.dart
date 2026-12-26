@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:firebase_core/firebase_core.dart';
@@ -7,6 +8,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 import 'api.dart';
 import 'penjaga.dart';
@@ -197,7 +199,11 @@ class Notif {
 
     await buatSaluran(_lokal);
     await _lokal.initialize(
-      settings: const InitializationSettings(android: AndroidInitializationSettings('ic_notif')),
+      settings: const InitializationSettings(
+        android: AndroidInitializationSettings('ic_notif'),
+        /* Izin iPhone diminta setelah masuk (daftarkan), bukan saat dibuka. */
+        iOS: DarwinInitializationSettings(requestAlertPermission: false, requestBadgePermission: false, requestSoundPermission: false),
+      ),
       onDidReceiveNotificationResponse: _jawaban,
       onDidReceiveBackgroundNotificationResponse: notifAksiLatar,
     );
@@ -224,6 +230,7 @@ class Notif {
         body: n.body,
         payload: '$jenis:${d['order_id'] ?? ''}',
         notificationDetails: NotificationDetails(
+          iOS: const DarwinNotificationDetails(),
           android: AndroidNotificationDetails(
             kanal,
             _saluran.firstWhere((s) => s.id == kanal).name,
@@ -298,7 +305,7 @@ class Notif {
   /// Melempar galat kalau server menolak, supaya menu Tes bisa menampilkannya.
   Future<void> _kirim(String t) async {
     if (Api.i.token == null || '${Api.i.token}$t' == _terkirim) return;
-    await Api.i.post('auth/push', {'push_token': 'fcm2:$t'});
+    await Api.i.post('auth/push', {'push_token': '${Platform.isIOS ? 'ios' : 'fcm2'}:$t'});
     _terkirim = '${Api.i.token}$t';
   }
 
@@ -306,9 +313,10 @@ class Notif {
 
   AndroidFlutterLocalNotificationsPlugin? get _android => _lokal.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
 
-  Future<bool> notifDiizinkan() async => await _android?.areNotificationsEnabled() ?? true;
+  Future<bool> notifDiizinkan() async =>
+      Platform.isIOS ? await Permission.notification.isGranted : await _android?.areNotificationsEnabled() ?? true;
 
-  Future<void> bukaPengaturanNotif() async => _android?.openAppNotificationSettings();
+  Future<void> bukaPengaturanNotif() async => Platform.isIOS ? await openAppSettings() : await _android?.openAppNotificationSettings();
 
   /// Android 14 ke atas: izin menampilkan panggilan di layar penuh.
   /// true = sudah diizinkan (atau tidak perlu di Android versi ini).
@@ -326,7 +334,7 @@ class Notif {
     _terkirim = null;
     await daftarkan();
     if (galatDaftar != null) {
-      return {'token': false, 'terkirim': false, 'pesan': 'HP ini gagal mendaftar notifikasi: $galatDaftar. Pastikan internet aktif dan Google Play Services ter-update, lalu tutup dan buka lagi aplikasinya.'};
+      return {'token': false, 'terkirim': false, 'pesan': 'HP ini gagal mendaftar notifikasi: $galatDaftar. ${Platform.isIOS ? 'Pastikan internet aktif dan notifikasi diizinkan' : 'Pastikan internet aktif dan Google Play Services ter-update'}, lalu tutup dan buka lagi aplikasinya.'};
     }
     return Api.i.post('auth/push/tes');
   }

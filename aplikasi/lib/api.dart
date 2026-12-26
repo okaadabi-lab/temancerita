@@ -19,8 +19,21 @@ const situsUji = varian == 'uji';
 /// tidak cocok untuk Play Store. APK yang dipasang langsung mengosongkannya.
 const toko = String.fromEnvironment('TOKO');
 
+/// Versi App Store untuk iPhone (27 Des 2026): --dart-define=TOKO=appstore.
+const tokoApple = toko == 'appstore';
+
+/// Versi dari toko resmi mana pun: tanpa QRIS dan tanpa layanan tersembunyi.
+const tokoResmi = toko == 'play' || tokoApple;
+
+/// Server contoh untuk uji di simulator iPhone (--dart-define=SERVER_CONTOH).
+/// Hanya alamat komputer sendiri yang diterima, jadi build yang keliru membawa
+/// isian ini tidak bisa mengirim data ke server lain.
+const _contoh = String.fromEnvironment('SERVER_CONTOH');
+
 /// Alamat server.
-const situs = situsUji ? 'https://uji.temanceritaa.com' : 'https://temanceritaa.com';
+const situs = _contoh == 'http://127.0.0.1:8099'
+    ? _contoh
+    : situsUji ? 'https://uji.temanceritaa.com' : 'https://temanceritaa.com';
 
 class ApiGalat implements Exception {
   ApiGalat(this.pesan, {this.status = 0, this.kode = ''});

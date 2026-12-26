@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:agora_rtc_engine/agora_rtc_engine.dart';
 import 'package:flutter/services.dart';
@@ -279,6 +280,8 @@ class _LayarPanggilanState extends State<LayarPanggilan> {
     try {
       if (nyala) {
         if (video) await WakelockPlus.enable();
+        /* iPhone menjaga suara lewat UIBackgroundModes audio, tanpa layanan latar. */
+        if (!Platform.isAndroid) return;
         FlutterForegroundTask.init(
           androidNotificationOptions: AndroidNotificationOptions(channelId: 'panggilan_berjalan', channelName: 'Panggilan berjalan'),
           iosNotificationOptions: const IOSNotificationOptions(),
@@ -292,7 +295,7 @@ class _LayarPanggilanState extends State<LayarPanggilan> {
         );
       } else {
         await WakelockPlus.disable();
-        if (await FlutterForegroundTask.isRunningService) await FlutterForegroundTask.stopService();
+        if (Platform.isAndroid && await FlutterForegroundTask.isRunningService) await FlutterForegroundTask.stopService();
       }
     } catch (_) {}
   }

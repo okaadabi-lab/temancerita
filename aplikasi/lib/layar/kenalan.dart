@@ -26,13 +26,15 @@ class _LayarKenalanState extends State<LayarKenalan> {
     (
       'mendengarkan',
       'Pilih cara ngobrolmu',
-      'Chat, voice note, telepon, atau video call. Ruang sesinya menyesuaikan layanan yang kamu pesan, jadi fokus ke yang kamu butuhkan.',
+      tokoApple
+          ? 'Sleep call sampai kamu tertidur, atau telepon santai buat cerita harimu. Dengarkan contoh suaranya dulu sebelum memilih.'
+          : 'Chat, voice note, telepon, atau video call. Ruang sesinya menyesuaikan layanan yang kamu pesan, jadi fokus ke yang kamu butuhkan.',
       [Color(0xFF3B2A8F), Color(0xFF151A52)],
     ),
     (
       'senang',
-      toko == 'play' ? 'Bayar pakai saldo' : 'Bayar sekali scan',
-      toko == 'play'
+      tokoResmi ? 'Bayar pakai saldo' : 'Bayar sekali scan',
+      tokoResmi
           ? 'Pesanan dibayar dari saldo akunmu. Masih seru? Perpanjang sesi atau beri tip langsung dari ruang chat.'
           : 'Bayar pakai QRIS atau saldo, langsung lunas tanpa kirim bukti. Masih seru? Perpanjang sesi atau beri tip langsung dari ruang chat.',
       [Color(0xFF1E6B6B), Color(0xFF0B2A3A)],

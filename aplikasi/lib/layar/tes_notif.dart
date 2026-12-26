@@ -85,7 +85,7 @@ class _LayarTesNotifState extends State<LayarTesNotif> {
               contentPadding: EdgeInsets.zero,
               leading: Icon(izin == false ? Icons.notifications_off_rounded : Icons.notifications_rounded, color: izin == false ? const Color(0xFFE5484D) : W.emas),
               title: Text(izin == null ? 'Memeriksa izin notifikasi…' : (izin! ? 'Notifikasi diizinkan' : 'Notifikasi dimatikan')),
-              subtitle: const Text('Pastikan "Panggilan masuk (dering)" juga menyala.', style: subjudul),
+              subtitle: const Text(tokoApple ? 'Suara dan spanduk notifikasi perlu menyala.' : 'Pastikan "Panggilan masuk (dering)" juga menyala.', style: subjudul),
               trailing: TextButton(
                 onPressed: () async {
                   await Notif.i.bukaPengaturanNotif();
@@ -94,7 +94,7 @@ class _LayarTesNotifState extends State<LayarTesNotif> {
                 child: const Text('Atur'),
               ),
             ),
-            ListTile(
+            if (!tokoApple) ListTile(
               contentPadding: EdgeInsets.zero,
               leading: const Icon(Icons.fullscreen_rounded, color: W.emas),
               title: const Text('Panggilan layar penuh'),
@@ -122,7 +122,10 @@ class _LayarTesNotifState extends State<LayarTesNotif> {
             Text('3. Kalau tetap tidak muncul', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
             SizedBox(height: 6),
             Text(
-              'Beberapa HP (Xiaomi, Oppo, Vivo, Realme, Infinix) mematikan aplikasi di belakang untuk menghemat baterai. '
+              tokoApple
+                  ? 'Buka Pengaturan iPhone → Notifikasi → TemanCerita, lalu nyalakan Izinkan Notifikasi, Suara, dan Notifikasi Sensitif Waktu. '
+                        'Kalau mode Fokus atau Jangan Ganggu sedang menyala, izinkan TemanCerita di sana juga.'
+                  : 'Beberapa HP (Xiaomi, Oppo, Vivo, Realme, Infinix) mematikan aplikasi di belakang untuk menghemat baterai. '
               'Buka Pengaturan HP → Aplikasi → TemanCerita, lalu:\n'
               '• Baterai: pilih "Tanpa batasan" / "Tidak dibatasi"\n'
               '• Mulai otomatis (Autostart): nyalakan\n'

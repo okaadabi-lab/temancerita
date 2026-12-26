@@ -15,6 +15,7 @@ import 'layar/ruang_chat.dart';
 import 'layar/status.dart';
 import 'layar/talent_dasbor.dart';
 import 'api.dart';
+import 'beli_apple.dart';
 import 'notif.dart';
 import 'penjaga.dart';
 import 'sesi.dart';
@@ -129,6 +130,8 @@ class _CangkangState extends State<Cangkang> with WidgetsBindingObserver {
     Notif.i.saatData = _data;
     if (context.read<Sesi>().masuk) {
       Notif.i.daftarkan();
+      /* iPhone: terima pembelian saldo yang belum tuntas dari App Store. */
+      if (context.read<Sesi>().customer) BeliApple.i.mulai();
       /* Panggilan masuk saat aplikasi terbuka: ditanyakan tiap 4 detik,
          karena notifikasi Firebase tidak selalu muncul di depan layar. */
       _dering = Timer.periodic(const Duration(seconds: 4), (_) => _cekDering());

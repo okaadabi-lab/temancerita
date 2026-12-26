@@ -4,6 +4,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'api.dart';
+import 'beli_apple.dart';
 import 'notif.dart';
 
 /// Siapa yang sedang masuk. Tokennya disimpan aman di HP supaya tidak perlu
@@ -153,8 +154,8 @@ class Sesi extends ChangeNotifier {
   /// Mengembalikan jawaban server (berisi 'baru' dan 'perlu_hp').
   /// Melempar ApiGalat kode 'perlu_setuju' kalau akun baru akan dibuat
   /// tapi persetujuan belum dicentang: tidak ada yang tersimpan di server.
-  Future<Map<String, dynamic>> masukSosial(String penyedia, String token, String sebagai, {bool setuju = false}) async {
-    final d = await Api.i.post('auth/sosial', {'penyedia': penyedia, 'token': token, 'peran': sebagai, 'setuju': setuju ? '1' : '0'});
+  Future<Map<String, dynamic>> masukSosial(String penyedia, String token, String sebagai, {bool setuju = false, Map<String, String> tambahan = const {}}) async {
+    final d = await Api.i.post('auth/sosial', {...tambahan, 'penyedia': penyedia, 'token': token, 'peran': sebagai, 'setuju': setuju ? '1' : '0'});
     await _terima(d);
     return d;
   }
@@ -174,6 +175,7 @@ class Sesi extends ChangeNotifier {
 
   Future<void> keluarLokal({bool beritahu = true}) async {
     Notif.i.lupakan();
+    await BeliApple.i.berhenti();
     Api.i.token = null;
     peran = null;
     profil = null;
