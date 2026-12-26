@@ -30,7 +30,7 @@ require_once __DIR__ . '/includes/header.php';
 
     <h1>Kebijakan Privasi TemanCerita</h1>
 
-    <p><strong>Berlaku sejak 21 September 2026, diperbarui 15 Desember 2026</strong> (masuk dengan Facebook dan laporan galat aplikasi). Berlaku untuk situs
+    <p><strong>Berlaku sejak 21 September 2026, diperbarui 27 Desember 2026</strong> (penjelasan kepada siapa nomor WhatsApp customer diberikan). Berlaku untuk situs
     temanceritaa.com dan aplikasi TemanCerita di Android dan iOS.</p>
 
     <p>Aturan memakai layanan ada di <a href="/syarat-ketentuan.php">Syarat &amp; Ketentuan</a>.</p>
@@ -138,6 +138,7 @@ require_once __DIR__ . '/includes/header.php';
     <h2>Untuk apa data dipakai</h2>
     <ul>
         <li>Menjalankan akun dan memproses pesanan</li>
+        <li>Memberikan nama panggilan dan nomor WhatsApp-mu ke talent yang kamu pesan, sesudah pembayaran dikonfirmasi, supaya dia bisa menghubungimu untuk memulai sesi. Talent lain tidak menerimanya</li>
         <li>Menjalankan chat, pesan suara, foto, dan panggilan antara kamu dan
         talent di dalam aplikasi</li>
         <li>Mencegah pertukaran kontak pribadi di luar aplikasi: pesan berisi

@@ -201,7 +201,7 @@ require_once __DIR__ . '/includes/header.php';
                     <a class="btn btn-primary btn-lg" href="<?= e($urlPesan) ?>">Ngobrol dengan <?= e($namaDepan) ?></a>
                     <button type="button" class="btn btn-outline" id="profilBagikan" data-url="<?= e($page_canonical) ?>" data-judul="<?= e($page_title) ?>">Bagikan</button>
                 </div>
-                <p class="profil-catatan">Bayar lewat TemanCerita, bukan ke talent langsung. Nomor dan identitasmu tidak dibagikan.</p>
+                <p class="profil-catatan">Bayar lewat TemanCerita, bukan ke talent langsung. Setelah pembayaran dikonfirmasi, talent menghubungimu lewat WhatsApp.</p>
             </div>
         </div>
 

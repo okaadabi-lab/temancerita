@@ -43,7 +43,7 @@ $tanyaJawab = [
     ],
     [
         'tanya' => 'Apakah aman dan privasinya terjaga?',
-        'jawab' => 'Nomor teleponmu tidak dibagikan ke talent, semua sesi lewat jalur yang kami atur. Setiap talent melewati tes seleksi dan wawancara sebelum diterima, dan sebagian sudah terverifikasi identitasnya lewat KTP.',
+        'jawab' => 'Nomor WhatsApp-mu hanya diberikan ke talent yang kamu pesan, sesudah pembayaran dikonfirmasi, supaya dia bisa menghubungimu. Talent lain tidak menerimanya. Setiap talent melewati tes seleksi dan wawancara sebelum diterima, dan sebagian sudah terverifikasi identitasnya lewat KTP.',
     ],
     [
         'tanya' => 'Apa bedanya sleep call dengan teman curhat biasa?',
@@ -85,7 +85,7 @@ require_once __DIR__ . '/includes/gaya-artikel.php';
         <p><strong>Ditemani sampai tidur.</strong> Telepon dibiarkan tersambung. Mau diajak ngobrol pelan dulu atau langsung hening, kamu yang menentukan.</p>
         <p><strong>Pilih sendiri orangnya.</strong> Tiap talent punya profil berisi umur, kota, jam aktif, layanan yang dilayani, dan tarifnya sendiri.</p>
         <p><strong>Harga tahu di muka.</strong> Total yang kamu bayar muncul sebelum pesanan dibuat. Tidak ada tambahan di tengah sesi.</p>
-        <p><strong>Nomormu tidak dibagikan.</strong> Sesi berjalan lewat jalur yang kami atur, bukan lewat tukar nomor pribadi.</p>
+        <p><strong>Talentnya yang menghubungimu.</strong> Setelah pembayaran dikonfirmasi, talent yang kamu pesan mengirim pesan ke WhatsApp-mu. Nomormu tidak diberikan ke talent lain.</p>
     </div>
 
     <h2>Cara pesannya</h2>

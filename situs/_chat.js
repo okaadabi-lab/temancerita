@@ -135,7 +135,7 @@
 
     aman: {
       say: [
-        'Nomor WhatsApp dan emailmu cuma dipakai buat menyambungkan sesi. Nggak kami kasih ke pihak lain.',
+        'Nomor WhatsApp-mu cuma dikasih ke talent yang kamu pesan, itu pun sesudah pembayaranmu dikonfirmasi, biar dia bisa hubungi kamu. Datamu nggak kami jual ke siapa pun.',
         'Akun juga diverifikasi lewat kode yang dikirim ke email, jadi nggak sembarang orang bisa pakai identitasmu.',
         'Talentnya pun nggak langsung tayang. Semua diwawancara dulu sebelum profilnya muncul.'
       ],

@@ -602,4 +602,6 @@ return [
     'Dari mana kamu datang ke situs ini, misalnya Google atau Instagram, dan halaman pertama yang kamu buka. Disimpan di cookie paling lama 30 hari, lalu dicatat di pesananmu kalau kamu memesan, supaya kami tahu kanal mana yang berguna. Isinya bukan nama atau identitasmu' => 'How you reached this site, for example Google or Instagram, and the first page you opened. It is kept in a cookie for up to 30 days, then saved with your order if you book, so we know which channels are useful. It does not contain your name or identity',
     'Teman Ngobrol Malam Hari Saat Semua Sudah Tidur' => 'Late-Night Company When Everyone Else Is Asleep',
     'Pacar Virtual: Apa Itu, Aturan, dan Tarifnya' => 'Virtual Partner: What It Is, Rules, and Rates',
+    'Memberikan nama panggilan dan nomor WhatsApp-mu ke talent yang kamu pesan, sesudah pembayaran dikonfirmasi, supaya dia bisa menghubungimu untuk memulai sesi. Talent lain tidak menerimanya' => 'Giving your nickname and WhatsApp number to the talent you book, after your payment is confirmed, so they can contact you to start the session. Other talents do not receive it',
+    'Berlaku sejak 21 September 2026, diperbarui 27 Desember 2026' => 'Effective 21 September 2026, updated 27 December 2026',
 ];

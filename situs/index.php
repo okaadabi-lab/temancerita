@@ -524,7 +524,7 @@ email_outbox_latar(temancerita_db(), 2);
                     </li>
                     <li>
                         <span class="alasan-ikon"><?= ikon('perisai-kunci') ?></span>
-                        <div><b>Data kamu aman</b><span>Nomor dan identitasmu tidak pernah dibagikan ke talent.</span></div>
+                        <div><b>Data kamu aman</b><span>Nomor WhatsApp-mu hanya diberikan ke talent yang kamu pesan, sesudah pembayaran dikonfirmasi.</span></div>
                     </li>
                     <li>
                         <span class="alasan-ikon"><?= ikon('bulan') ?></span>
