@@ -18,7 +18,7 @@ $tanyaJawab = [
     ['tanya' => 'Apakah main HP membantu mengalihkan overthinking?', 'jawab' => 'Sering kali justru menambah bahan pikiran baru. Kalau butuh pengalihan, pilih yang tenang dan tidak memancing emosi, seperti membaca buku ringan atau audio yang menenangkan.'],
 ];
 
-$page_title = 'Cara Berhenti Overthinking Malam Hari: 6 Langkah yang Bisa Dicoba | TemanCerita';
+$page_title = 'Cara Berhenti Overthinking Malam Hari: 6 Langkah';
 $page_description = 'Pikiran muter terus tiap mau tidur? Ini cara berhenti overthinking malam hari: pindahkan isi kepala, jadwalkan waktu khawatir, uji skenario terburuk, dan tahu kapan butuh bantuan.';
 $page_jsonld = seo_artikel(
     'Cara Berhenti Overthinking Malam Hari (yang Bisa Dicoba Malam Ini)',

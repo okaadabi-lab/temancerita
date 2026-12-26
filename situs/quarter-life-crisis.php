@@ -18,7 +18,7 @@ $tanyaJawab = [
     ['tanya' => 'Apakah wajar kalau belum tahu passion?', 'jawab' => 'Sangat wajar. Minat sering ditemukan lewat mencoba, bukan lewat berpikir. Langkah kecil yang konsisten lebih membantu daripada menunggu yakin seratus persen.'],
 ];
 
-$page_title = 'Quarter Life Crisis: Tanda dan Cara Melewatinya di Usia 20-an | TemanCerita';
+$page_title = 'Quarter Life Crisis: Arti, Tanda, dan Cara Melewatinya';
 $page_description = 'Merasa tertinggal, bingung arah, dan sibuk membandingkan diri di usia 20-an? Kenali tanda quarter life crisis dan langkah kecil untuk melewatinya.';
 $page_jsonld = seo_artikel(
     'Quarter Life Crisis: Tanda-tanda dan Cara Melewatinya di Usia 20-an',

@@ -37,6 +37,8 @@ if ($__nav_customer && (int) ($__nav_customer['tamu'] ?? 0) === 0) {
 try { require_once __DIR__ . '/online.php'; online_sinkron_otomatis($pdo); } catch (Throwable $__onlineGalat) { }
 /* Ruang Ceri: hitung kunjungan anonim (tanpa IP). Gagal dengan diam, tidak pernah mengganggu halaman. */
 try { if (is_file(__DIR__ . '/ceri.php')) { require_once __DIR__ . '/ceri.php'; if (function_exists('ceri_hitung')) { ceri_hitung($pdo, (bool) $__nav_talent); } } } catch (Throwable $__ceriGalat) {}
+/* Asal order (26 Des 2026): ingat kanal yang membawa pengunjung, dipakai create-order.php. */
+try { if (is_file(__DIR__ . '/asal.php')) { require_once __DIR__ . '/asal.php'; asal_catat(); } } catch (Throwable $__asalGalat) {}
 ?><!DOCTYPE html>
 <html lang="<?= bahasa_aktif() ?>" class="no-js<?= tc_aplikasi() ? ' tc-app' : '' ?>">
 <!-- Kelas no-js dilepas segera oleh baris di bawah. Gunanya: kalau JavaScript

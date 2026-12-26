@@ -36,7 +36,7 @@ $tanyaJawab = [
     ],
 ];
 
-$page_title = 'Apakah Jasa Teman Ngobrol Online Aman? Cara Memeriksanya | TemanCerita';
+$page_title = 'Apakah Jasa Teman Ngobrol Online Aman? Cara Ceknya';
 $page_description = 'Ragu memesan jasa teman ngobrol atau sleep call? Ini tanda layanan yang aman, tanda yang perlu dihindari, dan apa yang sebaiknya tidak pernah kamu berikan ke siapa pun.';
 $page_jsonld = seo_artikel(
     'Apakah Jasa Teman Ngobrol Online Aman? Cara Memeriksanya',

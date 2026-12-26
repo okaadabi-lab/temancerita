@@ -156,7 +156,7 @@ function seo_remah(array $jalur): array
  *
  * @param array $tanyaJawab daftar ['tanya' => ..., 'jawab' => ...]
  */
-function seo_artikel(string $judul, string $slug, string $deskripsi, string $namaRemah, array $tanyaJawab = [], string $tanggal = '2026-09-14'): array
+function seo_artikel(string $judul, string $slug, string $deskripsi, string $namaRemah, array $tanyaJawab = [], string $tanggal = '2026-09-14', string $diubah = ''): array
 {
     $dasar = rtrim(APP_URL, '/');
     $alamat = $dasar . '/' . ltrim($slug, '/');
@@ -170,7 +170,7 @@ function seo_artikel(string $judul, string $slug, string $deskripsi, string $nam
             'description' => $deskripsi,
             'inLanguage' => 'id-ID',
             'datePublished' => $tanggal,
-            'dateModified' => $tanggal,
+            'dateModified' => $diubah !== '' ? $diubah : $tanggal,
             'author' => ['@type' => 'Organization', 'name' => 'TemanCerita'],
             'publisher' => ['@id' => $dasar . '/#organisasi'],
             'mainEntityOfPage' => $alamat,

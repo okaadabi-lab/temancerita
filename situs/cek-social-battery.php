@@ -18,7 +18,7 @@ $tanyaJawab = [
     ['tanya' => 'Apakah social battery cepat habis berarti saya introvert?', 'jawab' => 'Belum tentu. Siapa pun bisa kehabisan energi sosial, tergantung kondisi tidur, stres, dan seberapa padat harimu. Kuis ini hanya untuk refleksi ringan, bukan tes kepribadian atau diagnosis.'],
     ['tanya' => 'Bagaimana cara mengisi ulang social battery?', 'jawab' => 'Umumnya dengan waktu tenang tanpa tuntutan: tidur cukup, jeda dari notifikasi, melakukan hal yang kamu suka sendirian, atau ngobrol santai dengan satu orang yang bikin nyaman.'],
 ];
-$page_title = 'Cek Social Battery Kamu: Kuis 1 Menit bareng Ceri | TemanCerita';
+$page_title = 'Cek Social Battery Kamu: Kuis 1 Menit bareng Ceri';
 $page_description = 'Social battery kamu tinggal berapa persen? Jawab 8 pertanyaan singkat bareng Ceri, dapatkan saran ngecas yang pas, dan share hasilnya ke story.';
 $page_og_image = $dasar . ceri_aset('/assets/img/ceri/og-social-battery.jpg');
 $page_og_alt = 'Kuis cek social battery bareng Ceri';

@@ -35,7 +35,7 @@ $tanyaJawab = [
     ],
 ];
 
-$page_title = 'Teman Ngobrol Online: Cara Cari, Tarif, dan Cara Kerjanya | TemanCerita';
+$page_title = 'Teman Ngobrol Online: Cara Cari, Cara Kerja, dan Tarif';
 $page_description = 'Butuh teman ngobrol online? Ini cara memilih yang cocok, kisaran tarifnya, apa yang boleh dan tidak, serta cara memulai sesi pertama tanpa canggung.';
 $page_jsonld = seo_artikel(
     'Teman Ngobrol Online: Cara Cari, Tarif, dan Cara Kerjanya',

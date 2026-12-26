@@ -197,7 +197,7 @@ if (!$ulasanSungguhan) {
 $page_css = ['beranda.css'];
 
 require_once __DIR__ . '/includes/seo.php';
-$page_title = 'Jasa Teman Ngobrol & Sleep Call Online 24 Jam | TemanCerita';
+$page_title = 'Teman Cerita: Jasa Teman Ngobrol & Sleep Call 24 Jam';
 $page_description = 'Cari teman ngobrol, sleep call, atau teman curhat online? Pilih sendiri talentnya, tarif mulai Rp20.000 per jam, semua akun diverifikasi. Siap 24 jam.';
 $page_jsonld = [seo_faq(), seo_layanan()];
 /* Beranda adalah katalog talent, jadi membukanya sama dengan melihat produk.
@@ -229,7 +229,7 @@ email_outbox_latar(temancerita_db(), 2);
                 <style>.hero-ceri{display:inline-flex;align-items:center;gap:10px;text-decoration:none;margin:0 auto 10px;animation:ceriApung 4s ease-in-out infinite}.hero-ceri img{width:92px;height:auto;filter:drop-shadow(0 12px 20px rgba(11, 17, 39, 0.248))}.hero-ceri-bub{background:#fff;color:#090E1F;font-weight:700;font-size:14px;line-height:1.35;padding:9px 14px;border-radius:16px 16px 16px 4px;text-align:left;max-width:210px}@keyframes ceriApung{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}@media (prefers-reduced-motion:reduce){.hero-ceri{animation:none}}</style>
 <a class="hero-ceri" href="/ceri?src=beranda" aria-label="Kenalan sama Ceri di Ruang Ceri"><img src="/assets/img/ceri/ceri-melambai.webp" fetchpriority="high" width="92" height="81" alt="Ceri, maskot TemanCerita, melambai" decoding="async"><span class="hero-ceri-bub">hai, aku ceri. lagi butuh temen cerita?</span></a>
 <div class="hero-merek tj-masuk tj-masuk-1"><img src="<?= e(aset_ver('/assets/img/logo-mark.svg')) ?>" alt="" width="46" height="46"><span>TemanCerita</span></div>
-                <h1><span class="tj-baris"><?= tc_aplikasi() ? 'Teman ngobrol &amp; Sleep Call,' : 'Teman ngobrol &amp; Rental Pacar,' ?></span><span class="tj-baris"><em class="tj-apung">kapan pun</em> kamu butuh.</span></h1>
+                <h1><span class="tj-baris"><?= tc_aplikasi() ? 'Teman ngobrol &amp; Sleep Call,' : 'Teman ngobrol &amp; Rental Pacar,' ?></span> <span class="tj-baris"><em class="tj-apung">kapan pun</em> kamu butuh.</span></h1>
                 <p class="hero-sub tj-masuk tj-masuk-4">Pilih talentnya sendiri, bayar per sesi. Tanpa langganan.</p>
                 <div class="hero-pil tj-masuk tj-masuk-5"><span class="tc-titik" aria-hidden="true"></span><?= (int) count($talents) ?> talent aktif<?php if ($jumlahOnline > 0 && $jumlahOnline < count($talents)): ?>, <?= (int) $jumlahOnline ?> online sekarang<?php endif; ?></div>
 <?php if (!tc_aplikasi()): ?>                <a class="hero-rental" href="rental-offline.php">Mau ketemu langsung? <b>Rental Pacar</b> &rarr;</a>
@@ -855,6 +855,7 @@ email_outbox_latar(temancerita_db(), 2);
         <div class="baca-juga" role="navigation" aria-label="Bacaan lain">
             <h3>Baca juga</h3>
             <ul>
+                <li><a href="jasa-sleep-call.php">Jasa sleep call 24 jam</a></li>
                 <li><a href="apa-itu-sleep-call.php">Apa itu sleep call?</a></li>
                 <li><a href="tarif-sleep-call.php">Kisaran tarif sleep call</a></li>
                 <li><a href="teman-curhat-online.php">Teman curhat online</a></li>

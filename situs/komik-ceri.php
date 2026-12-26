@@ -20,7 +20,7 @@ $total = max(1, (int) ceil(count($semua) / $per));
 $hal = min($hal, $total);
 $daftar = array_slice($semua, ($hal - 1) * $per, $per);
 
-$page_title = 'Komik Ceri & Si Ruwet: Komik Relatable buat Overthinker' . ($hal > 1 ? ' (Hal. ' . $hal . ')' : '') . ' | TemanCerita';
+$page_title = 'Komik Ceri & Si Ruwet buat Overthinker' . ($hal > 1 ? ' (Hal. ' . $hal . ')' : '') . ' | TemanCerita';
 $page_description = 'Komik Ceri, maskot TemanCerita, dan Si Ruwet si wujud overthinking. Cerita pendek soal jam 2 pagi, social battery, anak rantau, dan chat yang cuma dibaca.';
 $page_og_image = $dasar . ceri_aset('/assets/img/ceri/og-komik-ceri.jpg');
 $page_og_alt = 'Komik Ceri dan Si Ruwet';

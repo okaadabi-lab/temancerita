@@ -70,6 +70,16 @@ if ($aksi === 'statistik') {
     $curhatBaru = (int) ceri_db($pdo, function (PDO $pdo) {
         return $pdo->query("SELECT COUNT(*) FROM tc_curhat WHERE status = 'baru'")->fetchColumn();
     });
+    /* Order per kanal (26 Des 2026), jumlah saja tanpa data customer. */
+    $orderAsal = [];
+    try {
+        require_once __DIR__ . '/includes/asal.php';
+        foreach (asal_rekap($pdo, $mulai) as $r) {
+            $orderAsal[$r['asal'] !== '' ? $r['asal'] : 'belum_dicatat'] = ['dibuat' => $r['dibuat'], 'dibayar' => $r['dibayar'], 'baru' => $r['baru']];
+        }
+    } catch (Throwable $e) {
+        $orderAsal = [];
+    }
     $u = array_sum(array_column(array_values($harian), 'unik'));
     ceri_api_keluar([
         'ok' => true,
@@ -81,6 +91,7 @@ if ($aksi === 'statistik') {
         'halaman_teratas' => array_slice($halaman, 0, 20, true),
         'harian' => array_values($harian),
         'curhat_baru' => $curhatBaru,
+        'order_asal' => $orderAsal,
     ]);
 }
 

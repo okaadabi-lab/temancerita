@@ -33,7 +33,7 @@ $tanyaJawab = [
     ],
 ];
 
-$page_title = 'Pacar Virtual: Apa Itu, Aturan Mainnya, dan Tarifnya | TemanCerita';
+$page_title = 'Pacar Virtual: Apa Itu, Aturan, dan Tarifnya';
 $page_description = 'Pacar virtual itu apa, apa saja yang termasuk dan tidak, berapa tarifnya, dan hal yang perlu kamu sadari sebelum memesan supaya tidak terbawa perasaan.';
 $page_jsonld = seo_artikel(
     'Pacar Virtual: Apa Itu, Aturan Mainnya, dan Tarifnya',

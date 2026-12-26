@@ -33,7 +33,7 @@ $tanyaJawab = [
     ],
 ];
 
-$page_title = 'Susah Tidur karena Overthinking: Apa yang Bisa Dilakukan | TemanCerita';
+$page_title = 'Susah Tidur karena Overthinking? Ini yang Bisa Dilakukan';
 $page_description = 'Susah tidur karena pikiran ramai? Kenapa itu terjadi, cara yang biasanya membantu, dan kapan sebaiknya berhenti mencari tips lalu memeriksakan diri ke profesional.';
 $page_jsonld = seo_artikel(
     'Susah Tidur karena Overthinking: Apa yang Bisa Dilakukan',

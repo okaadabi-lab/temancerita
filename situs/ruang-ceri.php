@@ -15,7 +15,7 @@ $pesan = ceri_pesan_hari_ini();
 $komik = array_slice(ceri_komik_daftar(), 0, 3);
 $dasar = rtrim(APP_URL, '/');
 
-$page_title = 'Ruang Ceri: Curhat Anonim, Cek Social Battery & Komik | TemanCerita';
+$page_title = 'Ruang Ceri: Curhat Anonim, Kuis, dan Komik';
 $page_description = 'Ruang Ceri dari TemanCerita: kirim curhat anonim, cek social battery kamu, baca komik Ceri & Si Ruwet, atau cari teman ngobrol dan sleep call malam ini.';
 $page_canonical = $dasar . '/ceri';
 $page_base = '/';

@@ -30,7 +30,8 @@ $kelompok = [
         ['teman-curhat-online.php', 'Teman curhat online', 'Cara kerja dan batasannya.', 'mendengarkan'],
         ['teman-ngobrol-online.php', 'Teman ngobrol online', 'Ngobrol santai tanpa harus kenal lama.', 'senang'],
         ['teman-ngobrol-malam.php', 'Teman ngobrol malam', 'Saat semua orang sudah tidur.', 'mengantuk'],
-        ['apa-itu-sleep-call.php', 'Apa itu sleep call', 'Dan kenapa orang memesannya.', 'mengantuk'],
+        ['jasa-sleep-call.php', 'Jasa sleep call 24 jam', 'Ditemani lewat telepon sampai tidur, mulai Rp20.000 per jam.', 'mengantuk'],
+        ['apa-itu-sleep-call.php', 'Sleep call artinya apa', 'Arti, contoh, manfaat, dan cara melakukannya.', 'mengantuk'],
         ['tarif-sleep-call.php', 'Tarif sleep call', 'Berapa biayanya dan cara menghitungnya.', 'mengedip'],
         ['pacar-virtual.php', 'Pacar virtual', 'Apa itu dan batasannya.', 'sayang'],
         ['rental-pacar-kondangan.php', 'Teman ke kondangan', 'Ditemani ke acara keluarga atau kondangan.', 'melambai'],
@@ -38,7 +39,7 @@ $kelompok = [
     ],
 ];
 
-$page_title = 'Bacaan: Overthinking, Susah Tidur, Social Battery & Curhat | TemanCerita';
+$page_title = 'Bacaan soal Overthinking, Susah Tidur, dan Curhat';
 $page_description = 'Kumpulan bacaan TemanCerita soal overthinking, susah tidur, social battery, kesepian, anak rantau, dan quarter life crisis. Ditulis santai, ditemani Ceri.';
 $page_og_image = $dasar . ceri_aset('/assets/img/ceri/og-ruang-ceri.jpg');
 $daftarLd = [];
@@ -59,6 +60,11 @@ echo ceri_gaya();
     <?= ceri_img('mengedip', 140, '', 'Ceri mengedip', false) ?>
     <h1>bacaan buat <em>jam 2 pagi</em></h1>
     <p>ditulis santai, tanpa menggurui. kalau kepalamu lagi ramai, mulai dari mana aja.</p>
+  </div>
+  <div style="color:#EAF0FF;font-size:15.5px;line-height:1.75;max-width:680px;margin:18px 0 0">
+    <p style="margin:0 0 14px">Kepala paling berisik biasanya datang pas lampu udah dimatiin. Chat yang belum dibales, omongan tadi siang, rencana yang belum jalan, semuanya minta dipikirin bareng. Bacaan di sini dibuat buat jam-jam itu.</p>
+    <p style="margin:0 0 14px">Kalau pikiranmu muter terus, mulai dari cara berhenti overthinking. Kalau badan capek tapi mata tetap melek, baca soal susah tidur padahal capek. Kalau yang berat justru ramai tapi tetap ngerasa sendirian, ada bacaan soal kesepian padahal punya teman.</p>
+    <p style="margin:0">Semuanya info umum, bukan nasihat medis. Kalau yang kamu rasain udah berminggu-minggu dan ganggu tidur, kerja, atau kuliah, ngobrol sama dokter atau psikolog ya.</p>
   </div>
   <?php foreach ($kelompok as $judul => $isi): ?>
   <h2 style="font-size:19px;color:#fff;margin:30px 0 12px"><?= e($judul) ?></h2>

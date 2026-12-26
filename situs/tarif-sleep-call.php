@@ -32,7 +32,7 @@ $tanyaJawab = [
     ],
 ];
 
-$page_title = 'Tarif Jasa Sleep Call: Kisaran Harga dan Cara Menghitungnya | TemanCerita';
+$page_title = 'Tarif Jasa Sleep Call per Jam: Kisaran Harga 2026';
 $page_description = 'Berapa tarif jasa sleep call di Indonesia? Kisaran harga per jam dan semalam, apa yang membuat tarifnya beda, dan tanda harga yang tidak wajar.';
 $page_jsonld = seo_artikel(
     'Tarif Jasa Sleep Call: Kisaran Harga dan Cara Menghitungnya',

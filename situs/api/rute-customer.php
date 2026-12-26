@@ -404,6 +404,13 @@ function rute_customer_order_buat(): void
         $order = $cari->fetch();
     }
 
+    try {
+        require_once __DIR__ . '/../includes/asal.php';
+        asal_simpan($pdo, (int) ($order['id'] ?? 0), 'aplikasi');
+    } catch (Throwable $e) {
+        /* catatan asal tidak boleh menggagalkan order */
+    }
+
     $talent = $pdo->prepare('SELECT name FROM talents WHERE id = ? LIMIT 1');
     $talent->execute([$talentId]);
     $namaTalent = (string) $talent->fetchColumn();

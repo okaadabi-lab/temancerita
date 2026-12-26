@@ -13,6 +13,7 @@ require_once __DIR__ . '/includes/db.php';
 require_once __DIR__ . '/includes/functions.php';
 require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/includes/seo.php';
+require_once __DIR__ . '/includes/level-customer.php';
 
 $pdo = temancerita_db();
 
@@ -30,11 +31,11 @@ $tanyaJawab = [
     ],
     [
         'tanya' => 'Berapa tarif jasa sleep call di TemanCerita?',
-        'jawab' => 'Tarifnya ditentukan masing-masing talent, mulai dari Rp20.000 per jam. Angkanya tertulis di kartu profil sebelum kamu memesan, dan tidak ada biaya tambahan di tengah sesi.',
+        'jawab' => 'Tarifnya ditentukan masing-masing talent, mulai dari Rp20.000 per jam, dan kebanyakan di bawah Rp35.000. Angkanya tertulis di kartu profil sebelum kamu memesan, dan tidak ada biaya tambahan di tengah sesi.',
     ],
     [
         'tanya' => 'Apakah harus daftar dulu sebelum memesan?',
-        'jawab' => 'Tidak harus. Kamu bisa memesan sebagai tamu cukup dengan nama dan nomor WhatsApp. Kalau kamu mendaftar, pesananmu tercatat di riwayat dan belanjamu mengumpul untuk membuka potongan sampai 7 persen.',
+        'jawab' => 'Tidak harus. Kamu bisa memesan sebagai tamu cukup dengan nama dan nomor WhatsApp. Kalau kamu mendaftar, pesananmu tercatat di riwayat dan belanjamu mengumpul untuk membuka potongan sampai ' . (int) lvc_diskon_tertinggi($pdo) . ' persen.',
     ],
     [
         'tanya' => 'Jam berapa saja bisa pesan sleep call?',
@@ -50,8 +51,8 @@ $tanyaJawab = [
     ],
 ];
 
-$page_title = 'Jasa Sleep Call Online 24 Jam, Mulai Rp20.000 | TemanCerita';
-$page_description = 'Jasa sleep call online yang ditemani sampai tidur, tersedia 24 jam termasuk dini hari. Tarif mulai Rp20.000 per jam, bisa pesan tanpa daftar.';
+$page_title = 'Jasa Sleep Call 24 Jam, Mulai Rp20.000 | TemanCerita';
+$page_description = 'Jasa sleep call online yang ditemani sampai tidur, tersedia 24 jam termasuk dini hari. Pilih sendiri talentnya, mulai Rp20.000 per jam, bisa pesan tanpa daftar.';
 $page_jsonld = seo_artikel(
     'Jasa Sleep Call Online 24 Jam',
     'jasa-sleep-call.php',
@@ -77,6 +78,8 @@ require_once __DIR__ . '/includes/gaya-artikel.php';
         mendaftar, dan tersedia dini hari waktu memang paling sepi.
     </p>
 
+    <p><a href="/#talents" class="btn btn-primary">Lihat Talent &amp; Tarifnya</a></p>
+
     <h2>Yang kamu dapat</h2>
     <div class="kotak-tarif">
         <p><strong>Ditemani sampai tidur.</strong> Telepon dibiarkan tersambung. Mau diajak ngobrol pelan dulu atau langsung hening, kamu yang menentukan.</p>
@@ -96,7 +99,8 @@ require_once __DIR__ . '/includes/gaya-artikel.php';
 
     <h2>Berapa tarifnya</h2>
     <p>
-        Di TemanCerita talent menentukan tarifnya sendiri mulai dari Rp20.000 per jam. Voice
+        Di TemanCerita talent menentukan tarifnya sendiri mulai dari Rp20.000 per jam, dan
+        kebanyakan memasang di bawah Rp35.000. Voice
         call biasanya lebih tinggi dari chat, dan video call lebih tinggi lagi. Sesi dini hari
         sering dipatok lebih mahal, dan itu wajar karena talent mengorbankan tidurnya.
     </p>
@@ -147,7 +151,8 @@ require_once __DIR__ . '/includes/gaya-artikel.php';
     <div class="baca-lagi">
         <h2>Baca juga</h2>
         <ul>
-            <li><a href="apa-itu-sleep-call.php">Apa itu sleep call dan kenapa orang memesannya</a></li>
+            <li><a href="apa-itu-sleep-call.php">Sleep call artinya apa, dan kenapa orang memesannya</a></li>
+            <li><a href="teman-curhat-online.php">Jasa teman curhat online kalau yang kamu butuhkan didengerin</a></li>
             <li><a href="tarif-sleep-call.php">Tarif sleep call: kisaran harga di pasaran</a></li>
             <li><a href="teman-ngobrol-malam.php">Teman ngobrol malam hari saat semua orang sudah tidur</a></li>
             <li><a href="apakah-jasa-teman-ngobrol-aman.php">Apakah jasa teman ngobrol online aman</a></li>

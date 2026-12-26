@@ -114,6 +114,7 @@ if (isset($GLOBALS['__tc_waktu'])) {
 $navGrup = [
     'Ringkasan' => [
         'kpi' => ['kpi.php', 'KPI', 0, 'grafik'],
+        'asal' => ['asal-order.php', 'Asal order', 0, 'pin'],
     ],
     'Harian' => [
         'order'     => ['order.php', 'Order', $navHitung['order'], 'order'],
@@ -165,7 +166,7 @@ if (admin_adalah_pemilik()) {
    require_admin_identitas(); yang di sini supaya menunya tidak menggoda untuk
    diklik, bukan sebagai pengaman utama. */
 if (!admin_boleh_uang()) {
-    unset($navGrup['Harian']['penarikan'], $navGrup['Pengaturan']['level'], $navGrup['Pengaturan']['levelc']);
+    unset($navGrup['Ringkasan']['asal'], $navGrup['Harian']['penarikan'], $navGrup['Pengaturan']['level'], $navGrup['Pengaturan']['levelc']);
 }
 if (!admin_boleh_identitas()) {
     unset($navGrup['Harian']['identitas']);

@@ -9,7 +9,7 @@ File ini catatan kerja bersama. Siapa pun yang melanjutkan pekerjaan (Claude dar
 Link baca langsung (bisa dibuka Claude mana pun):
 `https://raw.githubusercontent.com/okaadabi-lab/temancerita/main/PROGRES.md`
 
-Terakhir diperbarui: 19 Des 2026 (halaman Standar Keselamatan Anak, rilis Play 16 (2.8.4) siap); sebelumnya 18 Des 2026 (aplikasi 2.8.4 = 2.8.3 + perbaikan hasil periksa: angka di tab Chat/Pesanan, pesan lagi, profil talent bisa diklik, linimasa pesanan, Panel Admin).
+Terakhir diperbarui: 26 Des 2026 (asal order + SEO); sebelumnya 19 Des 2026 (halaman Standar Keselamatan Anak, rilis Play 16 (2.8.4) siap); sebelumnya 18 Des 2026 (aplikasi 2.8.4 = 2.8.3 + perbaikan hasil periksa: angka di tab Chat/Pesanan, pesan lagi, profil talent bisa diklik, linimasa pesanan, Panel Admin).
 
 ---
 
@@ -155,6 +155,11 @@ Terakhir diperbarui: 19 Des 2026 (halaman Standar Keselamatan Anak, rilis Play 1
 
 ### 9 Des 2026
 - Fitur retensi, dashboard lengkap, lapor & blokir, situs uji dibuat.
+
+## 26 Des 2026: asal order dan perbaikan SEO (disetujui Oka 26 Des)
+- **Asal order**: `includes/asal.php` mengingat kanal terakhir yang membawa pengunjung (cookie `tc_asal`, 30 hari) dan menyimpannya di order baru (`orders.asal`, `orders.asal_halaman`, kolom dibuat otomatis). Order dari aplikasi HP dicatat `aplikasi`. Halaman baru Admin → Asal Order (khusus pemilik): order dibuat, dibayar, pelanggan baru, dan nilainya per kanal. `ceri-api.php?aksi=statistik` ikut mengirim `order_asal` (jumlah saja). Order lama tampil "Sebelum dicatat". Uji: `tests/uji-asal-order.php` (32 lulus).
+- **SEO** (lanjutan AUDIT-SEO-30-OKT): 16 judul yang terpotong di Google dipendekkan; `apa-itu-sleep-call.php` ditulis ulang untuk "sleep call artinya"; `teman-curhat-online.php` jadi "Jasa Teman Curhat Online" (termasuk curhat lewat WhatsApp); `jasa-sleep-call.php` sekarang ditautkan dari beranda dan 3 halaman lain; pengantar di `artikel.php`; spasi H1 beranda; `seo_artikel()` bisa diberi tanggal diubah; sitemap diperbarui. Terjemahan EN ikut ditambah.
+- Belum diputuskan Oka: kalimat "Nomormu tidak dibagikan ke talent" di `jasa-sleep-call.php` dan `talent.php` perlu dicocokkan dengan alur WhatsApp yang sebenarnya.
 
 ## 15 Des 2026 (lanjutan): versi Play tanpa pembayaran di aplikasi
 - Keputusan oka: ajukan ke Play dulu tanpa isi saldo/QRIS di aplikasi; nyalakan lagi (opsi 1, QRIS di aplikasi) setelah lolos, atas perintah oka.

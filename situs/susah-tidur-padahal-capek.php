@@ -18,7 +18,7 @@ $tanyaJawab = [
     ['tanya' => 'Apakah mendengarkan suara orang bisa membantu tidur?', 'jawab' => 'Untuk sebagian orang, ya. Suara yang tenang dan obrolan pelan bisa membuat pikiran berhenti berputar. Itu sebabnya ada yang memilih sleep call. Tapi ini menemani, bukan mengobati gangguan tidur.'],
 ];
 
-$page_title = 'Susah Tidur padahal Capek? Ini Penyebab dan Cara Mengatasinya | TemanCerita';
+$page_title = 'Susah Tidur padahal Capek? Penyebab dan Cara Mengatasi';
 $page_description = 'Badan capek tapi mata tetap melek? Ini penyebab umum susah tidur padahal lelah, kebiasaan yang bisa dicoba malam ini, dan kapan sebaiknya periksa ke dokter.';
 $page_jsonld = seo_artikel(
     'Susah Tidur padahal Capek: Kenapa Bisa dan Apa yang Bisa Dilakukan',

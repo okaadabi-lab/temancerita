@@ -31,7 +31,7 @@ $tanyaJawab = [
     ],
 ];
 
-$page_title = 'Teman Ngobrol Malam Hari Saat Semua Orang Sudah Tidur | TemanCerita';
+$page_title = 'Teman Ngobrol Malam Hari Saat Semua Sudah Tidur';
 $page_description = 'Butuh teman ngobrol malam hari atau teman begadang? Kenapa malam terasa lebih berat, apa yang bisa dilakukan, dan cara mencari teman ngobrol yang memang online jam segitu.';
 $page_jsonld = seo_artikel(
     'Teman Ngobrol Malam Hari Saat Semua Orang Sudah Tidur',

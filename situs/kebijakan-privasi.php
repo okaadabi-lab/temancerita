@@ -113,6 +113,10 @@ require_once __DIR__ . '/includes/header.php';
         <li>Token notifikasi perangkat, kalau kamu mengizinkan notifikasi di
         aplikasi</li>
         <li>Statistik kunjungan lewat Google Analytics di situs</li>
+        <li>Dari mana kamu datang ke situs ini, misalnya Google atau Instagram,
+        dan halaman pertama yang kamu buka. Disimpan di cookie paling lama 30
+        hari, lalu dicatat di pesananmu kalau kamu memesan, supaya kami tahu
+        kanal mana yang berguna. Isinya bukan nama atau identitasmu</li>
         <li>Penanda kunjungan dari Meta Pixel di situs, dipakai untuk mengukur
         iklan yang kami pasang di Instagram dan Facebook. Yang dikirim ke Meta
         adalah halaman yang kamu buka dan penanda perangkat. Email dan nomor HP,

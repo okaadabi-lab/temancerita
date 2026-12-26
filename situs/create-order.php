@@ -112,6 +112,14 @@ $stmt->execute([$talentId]);
 $talent = $stmt->fetch();
 $talentName = $talent ? $talent['name'] : 'talent';
 
+/* Kanal yang membawa customer ini (Google, Instagram, dst) dicatat di order. */
+try {
+    require_once __DIR__ . '/includes/asal.php';
+    asal_simpan($pdo, (int) $result['order_id']);
+} catch (Throwable $tAsal) {
+    // sengaja didiamkan, order tetap jalan
+}
+
 /* Penanda iklan disimpan ke baris ordernya sekarang, selagi browser customer
    masih ada. Purchase baru dikirim nanti waktu kamu konfirmasi pembayaran di
    panel, dan saat itu tidak ada lagi cara menyambungkan order ini ke iklan

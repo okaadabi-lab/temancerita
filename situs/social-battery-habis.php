@@ -18,7 +18,7 @@ $tanyaJawab = [
     ['tanya' => 'Apakah salah menolak ajakan karena social battery habis?', 'jawab' => 'Tidak salah. Menolak dengan jujur dan sopan justru membantu kamu datang dengan energi yang lebih baik di kesempatan berikutnya.'],
 ];
 
-$page_title = 'Social Battery Habis: Artinya, Tanda, dan Cara Ngecas Lagi | TemanCerita';
+$page_title = 'Social Battery Habis: Arti, Tanda, dan Cara Ngecas Lagi';
 $page_description = 'Apa arti social battery habis? Kenali tandanya, kenapa bisa cepat terkuras, cara mengisinya lagi, dan kalimat untuk bilang ke teman tanpa bikin nggak enak.';
 $page_jsonld = seo_artikel(
     'Social Battery Habis: Artinya, Tanda-tandanya, dan Cara Ngecas Lagi',

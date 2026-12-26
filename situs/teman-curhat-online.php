@@ -33,14 +33,16 @@ $tanyaJawab = [
     ],
 ];
 
-$page_title = 'Teman Curhat Online: Cara Kerja, Tarif, dan Batasannya | TemanCerita';
-$page_description = 'Teman curhat online: cara kerjanya, berapa tarifnya, bedanya dengan psikolog, dan kapan sebaiknya kamu berhenti curhat ke teman bayaran dan mulai ke profesional.';
+$page_title = 'Jasa Teman Curhat Online, Didengerin Tanpa Dihakimi';
+$page_description = 'Jasa teman curhat online lewat chat, WhatsApp, atau telepon. Pilih sendiri pendengarnya, mulai Rp20.000 per jam. Ini cara kerjanya dan bedanya dengan psikolog.';
 $page_jsonld = seo_artikel(
-    'Teman Curhat Online: Cara Kerja, Tarif, dan Batasannya',
+    'Jasa Teman Curhat Online',
     'teman-curhat-online.php',
     $page_description,
     'Teman Curhat Online',
-    $tanyaJawab
+    $tanyaJawab,
+    '2026-09-14',
+    '2026-12-26'
 );
 
 require_once __DIR__ . '/includes/header.php';
@@ -51,14 +53,22 @@ require_once __DIR__ . '/includes/gaya-artikel.php';
 <article class="artikel">
     <nav class="remah"><a href="/">Beranda</a> &rsaquo; Teman Curhat Online</nav>
 
-    <h1>Teman Curhat Online: Cara Kerja, Tarif, dan Batasannya</h1>
+    <h1>Jasa Teman Curhat Online</h1>
 
     <p class="intro">
-        Curhat ke orang yang tidak mengenalmu ternyata lebih mudah daripada curhat ke orang
-        terdekat. Dari situ muncul jasa teman curhat online. Halaman ini menjelaskan cara
-        kerjanya, berapa biayanya, dan yang paling penting, batas mana yang sebaiknya kamu tahu
-        sebelum memakainya.
+        Lagi butuh cerita, tapi bingung ke siapa? Di TemanCerita kamu bisa pilih sendiri orang yang mendengarkan, pilih mau lewat chat atau telepon, lalu cerita selama waktu yang kamu pesan. Tarifnya mulai Rp20.000 per jam dan bisa dipesan tanpa mendaftar.
     </p>
+
+    <p><a href="/#talents" class="btn btn-primary">Cari Teman Cerita</a></p>
+
+    <h2>Curhat lewat chat, WhatsApp, atau telepon</h2>
+    <ul>
+        <li><strong>Chat.</strong> Cocok kalau kamu lebih gampang menulis daripada ngomong, atau lagi di tempat ramai.</li>
+        <li><strong>Telepon.</strong> Cocok kalau ceritanya panjang dan kamu butuh dengar suara orang.</li>
+        <li><strong>Voice note.</strong> Cocok kalau kamu mau cerita pelan-pelan tanpa harus dibalas saat itu juga.</li>
+        <li><strong>Sleep call.</strong> Cocok kalau yang kamu butuhkan ditemani sampai tidur, bukan cuma didengarkan.</li>
+    </ul>
+    <p>Mau cerita gratis dan tanpa nama dulu? Tulis di <a href="kotak-curhat.php">kotak curhat anonim</a>.</p>
 
     <h2>Kenapa cerita ke orang asing justru lebih ringan</h2>
     <p>
@@ -131,7 +141,7 @@ require_once __DIR__ . '/includes/gaya-artikel.php';
         Untuk layanan chat, kisarannya biasanya paling terjangkau karena balasannya tidak perlu
         seketika. Panggilan suara lebih tinggi karena perhatiannya penuh. Di TemanCerita tarif
         ditentukan masing-masing talent mulai dari
-        <?= e(format_rupiah(MIN_RATE_PER_HOUR)) ?> per jam dan tertulis di profilnya. Rincian
+        Rp20.000 per jam dan tertulis di profilnya. Rincian
         lengkapnya ada di <a href="tarif-sleep-call.php">halaman kisaran tarif</a> dan
         <a href="/#talents">daftar talent beserta tarifnya</a>.
     </p>
@@ -162,6 +172,7 @@ require_once __DIR__ . '/includes/gaya-artikel.php';
     <div class="baca-lagi">
         <h2>Baca juga</h2>
         <ul>
+            <li><a href="jasa-sleep-call.php">Jasa sleep call 24 jam</a></li>
             <li><a href="apa-itu-sleep-call.php">Apa itu sleep call dan kenapa orang memesannya</a></li>
             <li><a href="tarif-sleep-call.php">Kisaran tarif jasa sleep call di Indonesia</a></li>
             <li><a href="pacar-virtual.php">Pacar virtual: aturan mainnya dan tarifnya</a></li>

@@ -18,7 +18,7 @@ $tanyaJawab = [
     ['tanya' => 'Bagaimana kalau tidak punya teman di kota rantau?', 'jawab' => 'Mulai dari satu kegiatan rutin yang melibatkan orang lain, seperti komunitas olahraga, kelas, atau kegiatan keagamaan. Sambil membangun itu, ngobrol dengan teman cerita juga bisa menemani malam-malam yang sepi.'],
 ];
 
-$page_title = 'Homesick Anak Rantau: Cara Menghadapi Kangen Rumah | TemanCerita';
+$page_title = 'Homesick Anak Rantau: Cara Menghadapi Kangen Rumah';
 $page_description = 'Kangen rumah di perantauan itu wajar. Kenali tanda homesick, cara menghadapinya tanpa menutup diri, dan kapan perlu cerita ke orang lain.';
 $page_jsonld = seo_artikel(
     'Homesick Anak Rantau: Cara Menghadapi Kangen Rumah',

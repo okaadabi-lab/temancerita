@@ -18,7 +18,7 @@ $tanyaJawab = [
     ['tanya' => 'Apakah ngobrol dengan orang asing bisa membantu?', 'jawab' => 'Bagi sebagian orang, ya. Bercerita ke orang yang tidak menghakimi bisa terasa melegakan. Tapi tetap penting membangun koneksi di kehidupan sehari-hari.'],
 ];
 
-$page_title = 'Merasa Kesepian padahal Punya Teman? Ini Penjelasannya | TemanCerita';
+$page_title = 'Merasa Kesepian padahal Punya Teman? Ini Penjelasannya';
 $page_description = 'Kenapa bisa merasa kesepian padahal punya banyak teman? Kesepian soal kualitas koneksi, bukan jumlah. Kenali tandanya dan langkah kecil yang membantu.';
 $page_jsonld = seo_artikel(
     'Merasa Kesepian padahal Punya Teman: Kenapa Bisa Terjadi?',

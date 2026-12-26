@@ -34,7 +34,7 @@ $tanyaJawab = [
     ],
 ];
 
-$page_title = 'Rental Pacar untuk Kondangan: Aturan, Tarif, dan Amannya | TemanCerita';
+$page_title = 'Rental Pacar untuk Kondangan: Aturan dan Tarifnya';
 $page_description = 'Sewa teman untuk menemani kondangan atau acara keluarga: cara kerjanya, aturan tempat umum, kisaran tarif, dan cara menyiapkan ceritanya supaya tidak canggung.';
 $page_jsonld = seo_artikel(
     'Rental Pacar untuk Kondangan: Aturan, Tarif, dan Amannya',
