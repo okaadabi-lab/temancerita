@@ -48,6 +48,8 @@ const DOMPET_JENIS = [
     'koreksi' => 'Koreksi admin',
     'tip' => 'Tip untuk talent',
     'perpanjang' => 'Perpanjang sesi',
+    'apple' => 'Isi saldo lewat App Store',
+    'apple_tarik' => 'Pembelian App Store dikembalikan',
 ];
 
 const DOMPET_TOPUP_STATUS = [

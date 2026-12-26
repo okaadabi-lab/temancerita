@@ -265,11 +265,11 @@ function facebook_cocokkan_akun(PDO $pdo, array $p): array
  * Apakah login sosial ini akan MEMBUAT akun customer baru?
  * Dipakai untuk meminta persetujuan (18+, S&K, privasi) sebelum membuat.
  *
- * @param string $kolom google_sub | facebook_id
+ * @param string $kolom google_sub | facebook_id | apple_sub
  */
 function sosial_akan_buat_baru(PDO $pdo, string $kolom, string $idPenyedia, string $email): bool
 {
-    if (!in_array($kolom, ['google_sub', 'facebook_id'], true)) {
+    if (!in_array($kolom, ['google_sub', 'facebook_id', 'apple_sub'], true)) {
         return true;
     }
     $st = $pdo->prepare('SELECT 1 FROM customers WHERE ' . $kolom . ' = ? OR email = ? LIMIT 1');

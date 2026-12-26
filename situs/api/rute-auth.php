@@ -15,6 +15,7 @@ require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/otp.php';
 require_once __DIR__ . '/token.php';
 require_once __DIR__ . '/../includes/masuk-sosial.php';
+require_once __DIR__ . '/../includes/apple.php';
 
 /**
  * Aplikasi 2.8.0 ke atas wajib mengirim setuju=1 saat membuat akun
@@ -169,7 +170,8 @@ function rute_auth_daftar_customer(): void
     $hp    = api_teks('hp');
     $sandi = (string) (api_masukan()['password'] ?? '');
 
-    if ($nama === '' || $email === '' || $hp === '' || $sandi === '') {
+    $wajibHp = !api_toko_appstore();
+    if ($nama === '' || $email === '' || ($hp === '' && $wajibHp) || $sandi === '') {
         api_galat('isian_kurang', 'Nama, email, nomor HP, dan kata sandi wajib diisi.');
     }
     $setuju = api_teks('setuju') === '1';
@@ -178,7 +180,7 @@ function rute_auth_daftar_customer(): void
     }
 
     $pdo = api_db();
-    $hasil = auth_sesi_sementara(fn () => register_customer($pdo, $nama, $email, $hp, $sandi));
+    $hasil = auth_sesi_sementara(fn () => register_customer($pdo, $nama, $email, $hp, $sandi, $wajibHp));
 
     if (empty($hasil['success'])) {
         api_galat('daftar_gagal', $hasil['errors'][0] ?? 'Pendaftaran gagal.', 422, ['semua' => $hasil['errors'] ?? []]);
@@ -222,16 +224,20 @@ function rute_auth_sosial(): void
     $peran = api_teks('peran', 'customer');
     $setuju = api_teks('setuju') === '1';
 
-    if (!in_array($penyedia, ['google', 'facebook'], true)) {
-        api_galat('penyedia_salah', 'Pilih masuk dengan Google atau Facebook.');
+    if (!in_array($penyedia, ['google', 'facebook', 'apple'], true)) {
+        api_galat('penyedia_salah', 'Pilih masuk dengan Google, Facebook, atau Apple.');
     }
     if (!in_array($peran, ['customer', 'talent'], true)) {
         api_galat('peran_salah', 'Pilih dulu kamu masuk sebagai customer atau talent.');
     }
 
     $pdo = api_db();
-    $nama = $penyedia === 'google' ? 'Google' : 'Facebook';
-    $cek = $penyedia === 'google' ? google_periksa_id_token($pdo, $tokenSosial) : facebook_periksa_token($pdo, $tokenSosial);
+    $nama = ['google' => 'Google', 'facebook' => 'Facebook', 'apple' => 'Apple'][$penyedia];
+    $cek = match ($penyedia) {
+        'google'   => google_periksa_id_token($pdo, $tokenSosial),
+        'facebook' => facebook_periksa_token($pdo, $tokenSosial),
+        'apple'    => apple_periksa_id_token($pdo, $tokenSosial, api_teks('nonce'), api_teks('nama')),
+    };
     if (!$cek['ok']) {
         security_log($pdo, 'api_sosial_ditolak', $penyedia, (string) $cek['error']);
         api_galat('sosial_gagal', (string) $cek['error'], 401);
@@ -260,13 +266,20 @@ function rute_auth_sosial(): void
     if ($penyedia === 'facebook') {
         facebook_siap($pdo);
     }
-    $kolom = $penyedia === 'google' ? 'google_sub' : 'facebook_id';
-    $idPenyedia = $penyedia === 'google' ? (string) $p['sub'] : (string) $p['fbid'];
+    if ($penyedia === 'apple') {
+        apple_siap($pdo);
+    }
+    $kolom = ['google' => 'google_sub', 'facebook' => 'facebook_id', 'apple' => 'apple_sub'][$penyedia];
+    $idPenyedia = $penyedia === 'facebook' ? (string) $p['fbid'] : (string) $p['sub'];
     if (sosial_akan_buat_baru($pdo, $kolom, $idPenyedia, $email) && !$setuju) {
         api_galat('perlu_setuju', 'Sebelum akunmu dibuat, centang dulu pernyataan 18 tahun ke atas dan persetujuan Syarat & Ketentuan serta Kebijakan Privasi.', 422);
     }
 
-    $hasil = $penyedia === 'google' ? google_cocokkan_akun($pdo, $p) : facebook_cocokkan_akun($pdo, $p);
+    $hasil = match ($penyedia) {
+        'google'   => google_cocokkan_akun($pdo, $p),
+        'facebook' => facebook_cocokkan_akun($pdo, $p),
+        'apple'    => apple_cocokkan_akun($pdo, $p),
+    };
     if (!$hasil['ok']) {
         security_log($pdo, 'api_sosial_ditolak', $penyedia . ':' . $email, (string) $hasil['error']);
         api_galat('sosial_gagal', (string) $hasil['error'], 403);
@@ -291,7 +304,8 @@ function rute_auth_sosial(): void
         'peran'    => 'customer',
         'profil'   => auth_profil_customer($akun),
         'baru'     => (bool) $hasil['baru'],
-        'perlu_hp' => (bool) $hasil['perlu_hp'],
+        /* App Store: nomor HP tidak diminta (data yang tidak wajib). */
+        'perlu_hp' => (bool) $hasil['perlu_hp'] && !api_toko_appstore(),
     ], $hasil['baru'] ? 201 : 200);
 }
 

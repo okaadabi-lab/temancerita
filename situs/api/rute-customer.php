@@ -85,7 +85,7 @@ function cust_kartu_talent(array $t, array $rating, array $tarifKhusus = []): ar
         /* Terverifikasi = KTP sudah diperiksa, sama dengan lencana di situs.
            is_verified hanya verifikasi email waktu mendaftar. */
         'terverifikasi' => ktp_terverifikasi($t),
-        'offline'       => !api_toko_play() && offline_aktif($t),
+        'offline'       => !api_toko_resmi() && offline_aktif($t),
         /* Aplikasi native (8 Des 2026): status online sama dengan situs
            (jadwal jam aktif), ringkasan jadwal, dan paket durasi + harga
            per layanan supaya aplikasi tidak perlu menghitung sendiri. */
@@ -144,10 +144,16 @@ function rute_talent_daftar(): void
 
     if (in_array($gender, ['P', 'L'], true)) { $syarat[] = 'gender = ?'; $nilai[] = $gender; }
     if ($verif)   { $syarat[] = "ktp_status = '" . KTP_TERVERIFIKASI . "'"; }
-    if ($offline && !api_toko_play()) { $syarat[] = offline_syarat_sql(); }
+    if ($offline && !api_toko_resmi()) { $syarat[] = offline_syarat_sql(); }
     if ($minat !== '') { $syarat[] = 'minat = ?'; $nilai[] = $minat; }
     if ($umurMin >= 17) { $syarat[] = 'age >= ?'; $nilai[] = $umurMin; }
     if ($umurMaks >= 17 && $umurMaks < 99) { $syarat[] = 'age <= ?'; $nilai[] = $umurMaks; }
+
+    /* App Store: hanya talent yang menerima layanan suara. Kolom kosong berarti
+       layanan bawaan, yang sudah termasuk Voice Call dan Sleep Call. */
+    if (api_toko_appstore()) {
+        $syarat[] = "(services IS NULL OR services = '' OR services LIKE '%voice_call%' OR services LIKE '%sleep_call%')";
+    }
 
     if ($layanan !== '' && service_valid($layanan)) {
         $syarat[] = '(services = ? OR services LIKE ? OR services LIKE ? OR services LIKE ?)';
@@ -257,8 +263,8 @@ function rute_talent_detail(int $id): void
             'hobi'                => (string) $t['hobbies'],
             'jadwal'              => (object) availability_parse($t['availability'] ?? null),
             'catatan_jadwal'      => (string) ($t['availability_note'] ?? ''),
-            'tarif_offline'       => !api_toko_play() && offline_aktif($t) ? (int) $t['offline_rate_per_hour'] : 0,
-            'offline_terverifikasi'=> !api_toko_play() && offline_aktif($t),
+            'tarif_offline'       => !api_toko_resmi() && offline_aktif($t) ? (int) $t['offline_rate_per_hour'] : 0,
+            'offline_terverifikasi'=> !api_toko_resmi() && offline_aktif($t),
             /* Contoh suara yang sudah disetujui admin, atau null. */
             'contoh_suara'        => cust_contoh_suara($pdo, $id),
             /* Sampai 3 contoh suara (15 Des 2026). */
@@ -375,10 +381,11 @@ function rute_customer_order_buat(): void
     }
     /* Akun dari Google/Facebook belum punya nomor WhatsApp. Sama dengan
        website (create-order.php): pesanan ditahan sampai nomornya diisi. */
-    if (trim((string) ($sesi['akun']['phone'] ?? '')) === '') {
+    /* App Store melarang meminta data yang tidak wajib untuk memakai aplikasi. */
+    if (!api_toko_appstore() && trim((string) ($sesi['akun']['phone'] ?? '')) === '') {
         api_galat('perlu_hp', 'Isi nomor WhatsApp kamu dulu supaya admin bisa menghubungimu soal pesanan.', 422);
     }
-    if (($jenis !== 'online' && api_toko_play()) || !in_array($layanan, api_saring_layanan([$layanan]), true)) {
+    if (($jenis !== 'online' && api_toko_resmi()) || !in_array($layanan, api_saring_layanan([$layanan]), true)) {
         api_galat('layanan_tutup', 'Layanan ini tidak tersedia di aplikasi. Pilih layanan lain.', 422);
     }
 

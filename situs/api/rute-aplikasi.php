@@ -16,6 +16,7 @@ require_once __DIR__ . '/../includes/orders.php';
 require_once __DIR__ . '/../includes/qris.php';
 require_once __DIR__ . '/../includes/midtrans.php';
 require_once __DIR__ . '/../includes/dompet.php';
+require_once __DIR__ . '/../includes/apple.php';
 require_once __DIR__ . '/../includes/status.php';
 
 /** Pesanan milik customer yang sedang masuk, atau galat 404. */
@@ -257,12 +258,48 @@ function rute_apl_dompet(): void
         'qris_aktif'  => !api_play_tanpa_bayar() && ($otomatis || qris_aktif($pdo)),
         /* false di versi Play: saldo hanya ditampilkan dan dipakai. */
         'isi_tersedia'=> !api_play_tanpa_bayar(),
+        /* Versi App Store: saldo dibeli lewat Apple. null di versi lain. */
+        'apple'       => api_toko_appstore() ? apple_info_beli($pdo, $c) : null,
         'qris_merchant' => qris_merchant($pdo),
         'otomatis'    => $otomatis,
         'topup'       => apl_bentuk_topup(dompet_topup_terbuka($pdo, (int) $c['id'])),
         'riwayat'     => array_map('apl_bentuk_topup', dompet_topup_riwayat($pdo, (int) $c['id'], 8)),
         'mutasi'      => $mutasi,
     ]);
+}
+
+/**
+ * POST /dompet/apple {transaksi} : transaksi StoreKit 2 (JWS) dari iPhone.
+ * Aman dikirim berulang: satu transaksi hanya menambah saldo satu kali.
+ */
+function rute_apl_dompet_apple(): void
+{
+    api_rem('dompet_apple', 40, 3600);
+    $sesi = api_wajib_masuk('customer');
+    if (!api_toko_appstore()) {
+        api_galat('tidak_tersedia', 'Fitur ini tidak tersedia di versi aplikasi ini.', 403);
+    }
+    $pdo = api_db();
+    $h = apple_terima_pembelian($pdo, $sesi['akun'], (string) (api_masukan()['transaksi'] ?? ''));
+    if (empty($h['ok'])) {
+        security_log($pdo, 'apple_beli_ditolak', (string) $sesi['akun']['email'], (string) $h['error']);
+        api_galat('apple_gagal', (string) $h['error'], (int) ($h['status'] ?? 422));
+    }
+    if (!empty($h['baru'])) {
+        security_log($pdo, 'apple_beli', (string) $sesi['akun']['email'], $h['produk'] . ' ' . $h['transaksi']);
+    }
+    rute_apl_dompet();
+}
+
+/** POST /apple/notifikasi : App Store Server Notifications V2 (refund). */
+function rute_apple_notifikasi(): void
+{
+    api_rem('apple_notifikasi', 300, 300);
+    $h = apple_terima_notifikasi(api_db(), (string) (api_masukan()['signedPayload'] ?? ''));
+    if (empty($h['ok'])) {
+        api_galat('apple_notifikasi', (string) $h['error'], (int) ($h['status'] ?? 400));
+    }
+    api_jawab(['diterima' => true]);
 }
 
 /** POST /dompet/isi {nominal} */

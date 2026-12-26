@@ -67,8 +67,8 @@ function push_kirim(PDO $pdo, string $peran, int $userId, string $judul, string 
     $token = array_values(array_filter($token, fn($t) => push_fcm_token((string) $t) === null));
     $okFcm = false;
     foreach ($fcm as $t) {
-        [$mentah, $v2] = push_fcm_token((string) $t);
-        $okFcm = push_fcm_kirim($pdo, $mentah, $judul, $isi, $data + ['notif_id' => $idNotif], $v2) || $okFcm;
+        [$mentah, $v2] = $pt = push_fcm_token((string) $t);
+        $okFcm = push_fcm_kirim($pdo, $mentah, $judul, $isi, $data + ['notif_id' => $idNotif], $v2, !empty($pt[2])) || $okFcm;
     }
     if ($okFcm) {
         try {
@@ -153,12 +153,15 @@ function push_kirim_mentah(array $pesan): bool
 /**
  * Pisahkan token FCM dari awalannya. "fcm:" = aplikasi sampai 2.6.0,
  * "fcm2:" = aplikasi yang sudah bisa menampilkan layar dering sendiri
- * (14 Des 2026). Mengembalikan [token, v2] atau null kalau bukan token FCM.
+ * (14 Des 2026). "ios:" = iPhone (27 Des 2026); panggilan dikirim sebagai
+ * notifikasi bersuara karena iPhone tidak membangunkan aplikasi untuk pesan
+ * data. Mengembalikan [token, v2] (iPhone: [token, false, true]) atau null kalau bukan token FCM.
  */
 function push_fcm_token(string $t): ?array
 {
     if (str_starts_with($t, 'fcm2:')) { return [substr($t, 5), true]; }
     if (str_starts_with($t, 'fcm:')) { return [substr($t, 4), false]; }
+    if (str_starts_with($t, 'ios:')) { return [substr($t, 4), false, true]; }
     return null;
 }
 
@@ -189,7 +192,7 @@ function push_senyap(PDO $pdo, string $peran, int $userId, array $data): void
  * dikirim sebagai data saja (tanpa blok notification), supaya aplikasi yang
  * menampilkan layar dering penuh walaupun sedang di belakang atau tertutup.
  */
-function push_fcm_pesan(string $token, string $judul, string $isi, array $data, bool $v2): array
+function push_fcm_pesan(string $token, string $judul, string $isi, array $data, bool $v2, bool $ios = false): array
 {
     $dataTeks = [];
     foreach ($data as $k => $v) {
@@ -197,6 +200,22 @@ function push_fcm_pesan(string $token, string $judul, string $isi, array $data, 
     }
     $jenis = (string) ($data['jenis'] ?? '');
     $panggilan = $jenis === 'panggilan';
+    if ($ios) {
+        $aps = ['sound' => $panggilan ? 'dering.caf' : 'default'];
+        if ($panggilan) { $aps['interruption-level'] = 'time-sensitive'; }
+        return ['message' => [
+            'token'        => $token,
+            'notification' => ['title' => $judul, 'body' => $isi],
+            'data'         => $dataTeks,
+            'apns'         => [
+                'headers' => [
+                    'apns-priority'   => '10',
+                    'apns-expiration' => (string) (time() + ($panggilan ? 45 : 86400)),
+                ],
+                'payload' => ['aps' => $aps],
+            ],
+        ]];
+    }
     $dataSaja = $v2 && ($panggilan || $jenis === 'panggilan_batal');
     if ($dataSaja) {
         $dataTeks['judul'] = $judul;
@@ -235,7 +254,7 @@ function push_fcm_pesan(string $token, string $judul, string $isi, array $data, 
  * berlaku satu jam, jadi disimpan sementara di folder temp supaya tidak
  * diminta ulang di setiap notifikasi.
  */
-function push_fcm_kirim(PDO $pdo, string $token, string $judul, string $isi, array $data, bool $v2 = false): bool
+function push_fcm_kirim(PDO $pdo, string $token, string $judul, string $isi, array $data, bool $v2 = false, bool $ios = false): bool
 {
     try {
         require_once __DIR__ . '/mailer.php';
@@ -246,7 +265,7 @@ function push_fcm_kirim(PDO $pdo, string $token, string $judul, string $isi, arr
         $akses = push_fcm_akses($sa);
         if ($akses === '') { return false; }
 
-        $pesan = push_fcm_pesan($token, $judul, $isi, $data, $v2);
+        $pesan = push_fcm_pesan($token, $judul, $isi, $data, $v2, $ios);
 
         $ch = curl_init('https://fcm.googleapis.com/v1/projects/' . rawurlencode((string) $sa['project_id']) . '/messages:send');
         curl_setopt_array($ch, [
@@ -262,7 +281,7 @@ function push_fcm_kirim(PDO $pdo, string $token, string $judul, string $isi, arr
         curl_close($ch);
         if ($kode === 200) { return true; }
         if ($kode === 404 || str_contains((string) $badan, 'UNREGISTERED')) {
-            push_matikan_token(($v2 ? 'fcm2:' : 'fcm:') . $token);
+            push_matikan_token(($ios ? 'ios:' : ($v2 ? 'fcm2:' : 'fcm:')) . $token);
         }
         error_log('[push] FCM menolak: ' . $kode . ' ' . mb_substr((string) $badan, 0, 300));
         return false;

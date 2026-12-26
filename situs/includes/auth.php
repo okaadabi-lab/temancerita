@@ -63,7 +63,7 @@ function clear_login_attempts(PDO $pdo, string $identifier): void
 /**
  * @return array{success: bool, errors: string[]}
  */
-function register_customer(PDO $pdo, string $name, string $email, string $phone, string $password): array
+function register_customer(PDO $pdo, string $name, string $email, string $phone, string $password, bool $wajibHp = true): array
 {
     $errors = [];
     $name = sanitize_text($name);
@@ -75,6 +75,9 @@ function register_customer(PDO $pdo, string $name, string $email, string $phone,
     }
     if (!validate_email($email)) {
         $errors[] = 'Format email tidak valid.';
+    }
+    if ($phoneNorm === null && !$wajibHp && trim($phone) === '') {
+        $phoneNorm = '';   // versi App Store: nomor HP tidak diminta
     }
     if ($phoneNorm === null) {
         $errors[] = 'Nomor WhatsApp tidak valid. Gunakan format 08xxxxxxxxxx.';

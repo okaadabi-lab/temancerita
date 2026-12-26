@@ -65,12 +65,14 @@ switch (true) {
             'nama'         => APP_NAME,
             'api_versi'    => API_VERSI,
             'app_minimal'  => apl_versi_minimal(api_db(), API_APP_MINIMAL),
-            'app_terbaru'  => apl_versi_terbaru(api_db()),
-            'link_unduh'   => apl_link_unduh(api_db(), api_toko_play()),
+            /* Nomor versi terbaru diatur untuk Android; iPhone punya jadwal rilis sendiri. */
+            'app_terbaru'  => api_toko_appstore() ? '' : apl_versi_terbaru(api_db()),
+            'link_unduh'   => api_toko_appstore() ? apple_link_toko(api_db()) : apl_link_unduh(api_db(), api_toko_play()),
             /* Client ID web dan App ID Facebook memang publik (terlihat di
                halaman masuk mana pun). Kosong berarti tombolnya disembunyikan. */
             'google_client' => google_aktif(api_db()) ? google_client_id(api_db()) : '',
             'facebook'      => facebook_aktif(api_db()),
+            'apple'         => apple_masuk_aktif(api_db()),
             'situs'        => APP_URL,
             'cs_whatsapp'  => CS_WHATSAPP,
             'instagram'    => IG_URL,
@@ -141,6 +143,9 @@ switch (true) {
 
     /* ── Dompet Saldo ─────────────────────────────────────────────────── */
     case $a === 'dompet' && $b === '':                                    wajib('GET');  rute_apl_dompet();
+    /* Saldo lewat App Store (27 Des 2026). */
+    case $a === 'dompet' && $b === 'apple':                               wajib('POST'); rute_apl_dompet_apple();
+    case $a === 'apple' && $b === 'notifikasi':                           wajib('POST'); rute_apple_notifikasi();
     case $a === 'dompet' && $b === 'isi' && $c === '':                    wajib('POST'); rute_apl_dompet_isi();
     case $a === 'dompet' && $b === 'isi' && ctype_digit($c) && $d === 'qris':  wajib('GET');  rute_apl_dompet_qris((int) $c);
     case $a === 'dompet' && $b === 'isi' && ctype_digit($c) && $d === 'bukti': wajib('POST'); rute_apl_dompet_bukti((int) $c);
